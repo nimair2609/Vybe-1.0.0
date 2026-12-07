@@ -122,6 +122,9 @@ jobs:
           echo "version_code=${CI_VERSION_CODE}" >> "$GITHUB_OUTPUT"
           echo "apk_filename=VYBE-v${CI_VERSION_NAME}.apk" >> "$GITHUB_OUTPUT"
 
+      - name: Run Unit Tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
@@ -129,17 +132,21 @@ jobs:
         run: |
           if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
             cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.version.outputs.apk_filename }}"
-            echo "SUCCESS: Built ${{ steps.version.outputs.apk_filename }}!"
-            ls -lh "${{ steps.version.outputs.apk_filename }}"
+            echo "SUCCESS: Built app/build/outputs/apk/debug/app-debug.apk and ${{ steps.version.outputs.apk_filename }}!"
+            ls -lh app/build/outputs/apk/debug/app-debug.apk "${{ steps.version.outputs.apk_filename }}"
           else
-            echo "ERROR: APK file not found!"
+            echo "ERROR: APK file not found at app/build/outputs/apk/debug/app-debug.apk!"
             exit 1
           fi
 
-      - name: Run Unit Tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
-
       - name: Upload APK Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Upload Versioned APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: vybe-apk-v${{ steps.version.outputs.version_name }}
