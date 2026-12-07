@@ -26,11 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -54,40 +54,38 @@ fun VybeBrandWordmark(
   Column(modifier = modifier) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
-        text = "V",
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.Black,
-        fontSize = 21.sp,
-        color = if (palette.isDark) VybeSocialVioletBright else VybeSocialViolet,
-        letterSpacing = (-0.5).sp
-      )
-      Text(
-        text = "YBE",
+        text = "VYBE",
         fontFamily = PlusJakartaSansFontFamily,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 20.sp,
+        fontSize = if (compact) 19.sp else 21.sp,
         color = palette.textPrimary,
         letterSpacing = 0.8.sp
       )
+      if (isGrowMode) {
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = "GROW",
+          fontFamily = InterFontFamily,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 10.sp,
+          color = palette.textSecondary,
+          letterSpacing = 1.sp
+        )
+      }
     }
     if (showSubLabel) {
       Text(
-        text = "CONNECT. EXPRESS. GROW.",
+        text = "NR NEXT",
         fontFamily = InterFontFamily,
         fontSize = 9.sp,
         fontWeight = FontWeight.SemiBold,
         color = palette.textMuted,
-        letterSpacing = 1.1.sp
+        letterSpacing = 1.4.sp
       )
     }
   }
 }
 
-/**
- * Single authoritative VYBE brand header logo shared identically across Social and Grow modes.
- * Uses the unmodified official VYBE asset at a fixed 1:1 26.dp size with consistent spacing
- * and mode-invariant rendering across Light and Dark themes.
- */
 @Composable
 fun VybeBrandHeaderLogo(
   onClick: (() -> Unit)? = null,
@@ -96,7 +94,7 @@ fun VybeBrandHeaderLogo(
 ) {
   Row(
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
     modifier = modifier
       .defaultMinSize(minHeight = 48.dp)
       .clip(RoundedCornerShape(VybeTokens.Radius.sm))
@@ -118,10 +116,6 @@ fun VybeBrandHeaderLogo(
   }
 }
 
-/**
- * Fixed-geometry segmented switcher anchored at identical coordinates across all top-level tabs.
- * Never resizes or reflows between Social and Grow selections.
- */
 @Composable
 fun VybeModeSwitch(
   currentMode: VybeExperienceMode,
@@ -134,11 +128,6 @@ fun VybeModeSwitch(
     animationSpec = tween(220),
     label = "vybe_mode_pill_offset"
   )
-  val indicatorColor by animateColorAsState(
-    targetValue = if (currentMode == VybeExperienceMode.GROW) VybeGrowBlue else VybeSocialViolet,
-    animationSpec = tween(220),
-    label = "vybe_mode_pill_color"
-  )
 
   Box(
     contentAlignment = Alignment.Center,
@@ -147,26 +136,25 @@ fun VybeModeSwitch(
       .testTag("vybe_mode_switch")
   ) {
     Surface(
-      color = palette.elevated,
+      color = palette.card,
       shape = RoundedCornerShape(VybeTokens.Radius.pill),
       border = BorderStroke(1.dp, palette.border),
       modifier = Modifier
         .width(140.dp)
-        .height(38.dp)
+        .height(36.dp)
     ) {
       Box(
         modifier = Modifier
           .fillMaxSize()
           .padding(3.dp)
       ) {
-        // Sliding active pill indicator
         Box(
           modifier = Modifier
             .offset(x = indicatorOffset)
             .width(66.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-            .background(indicatorColor)
+            .background(palette.accent)
         )
 
         Row(
@@ -179,7 +167,7 @@ fun VybeModeSwitch(
           ).forEach { (mode, label) ->
             val selected = currentMode == mode
             val textColor by animateColorAsState(
-              targetValue = if (selected) Color.White else palette.textSecondary,
+              targetValue = if (selected) palette.onAccent else palette.textSecondary,
               animationSpec = tween(220),
               label = "modeText_${mode.name}"
             )
@@ -209,11 +197,6 @@ fun VybeModeSwitch(
   }
 }
 
-/**
- * Unified persistent top workspace bar shared across all Social and Grow primary tabs.
- * Keeps VYBE brand, centered VybeModeSwitch, notification bell, and profile avatar pinned
- * in invariant screen coordinates.
- */
 @Composable
 fun VybeWorkspaceTopBar(
   experienceMode: VybeExperienceMode,
@@ -223,6 +206,7 @@ fun VybeWorkspaceTopBar(
   onModeChange: (VybeExperienceMode) -> Unit,
   onNotificationsClick: () -> Unit,
   onProfileClick: () -> Unit,
+  onSearchClick: (() -> Unit)? = null,
   modifier: Modifier = Modifier
 ) {
   val palette = LocalVybePalette.current
@@ -239,45 +223,47 @@ fun VybeWorkspaceTopBar(
           .height(VybeTokens.Size.topBarHeight)
           .padding(horizontal = 16.dp)
       ) {
-        // Fixed Left Slot: Shared Authoritative VYBE Logo & Wordmark
         VybeBrandHeaderLogo(
           onClick = onBrandClick,
           modifier = Modifier.align(Alignment.CenterStart),
           testTag = "vybe_header_brand_logo"
         )
 
-        // Fixed Center Slot: Social / Grow Mode Switch
         VybeModeSwitch(
           currentMode = experienceMode,
           onModeChange = onModeChange,
           modifier = Modifier.align(Alignment.Center)
         )
 
-        // Fixed Right Slot: Notification Bell + Profile Avatar
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(2.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
           modifier = Modifier.align(Alignment.CenterEnd)
         ) {
+          if (onSearchClick != null) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(palette.elevated)
+                .border(0.8.dp, palette.border, CircleShape)
+                .clickable(onClick = onSearchClick)
+                .testTag("workspace_search_button")
+            ) {
+              Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = "Search",
+                tint = palette.textPrimary,
+                modifier = Modifier.size(18.dp)
+              )
+            }
+          }
           VybeNotificationBellButton(
             unreadCount = unreadNotificationsCount,
             onClick = onNotificationsClick,
             testTag = "workspace_notifications_button"
           )
-          if (currentUser != null) {
-            Box(
-              modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onProfileClick)
-                .testTag("workspace_profile_avatar_button"),
-              contentAlignment = Alignment.Center
-            ) {
-              VybeAvatar(user = currentUser, size = 30.dp, showPulseDot = false)
-            }
-          } else {
-            Spacer(modifier = Modifier.width(44.dp))
-          }
         }
       }
       HorizontalDivider(thickness = 0.6.dp, color = palette.border)
@@ -303,7 +289,7 @@ fun VybeSubScreenTopBar(
         modifier = Modifier
           .fillMaxWidth()
           .heightIn(min = VybeTokens.Size.topBarHeight)
-          .padding(horizontal = 8.dp, vertical = 6.dp),
+          .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
         IconButton(
@@ -348,7 +334,7 @@ fun VybeSubScreenTopBar(
           content = actions
         )
       }
-      HorizontalDivider(thickness = 0.8.dp, color = palette.border)
+      HorizontalDivider(thickness = 0.6.dp, color = palette.border)
     }
   }
 }
@@ -361,16 +347,21 @@ fun VybeNotificationBellButton(
 ) {
   val palette = LocalVybePalette.current
   Box(contentAlignment = Alignment.Center) {
-    IconButton(
-      onClick = onClick,
+    Box(
+      contentAlignment = Alignment.Center,
       modifier = Modifier
-        .size(48.dp)
+        .size(40.dp)
+        .clip(CircleShape)
+        .background(palette.elevated)
+        .border(0.8.dp, palette.border, CircleShape)
+        .clickable(onClick = onClick)
         .testTag(testTag)
     ) {
       Icon(
         imageVector = Icons.Outlined.Notifications,
         contentDescription = "Notifications",
-        tint = palette.textPrimary
+        tint = palette.textPrimary,
+        modifier = Modifier.size(19.dp)
       )
     }
     if (unreadCount > 0) {
@@ -378,15 +369,15 @@ fun VybeNotificationBellButton(
         contentAlignment = Alignment.Center,
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .padding(top = 6.dp, end = 6.dp)
-          .sizeIn(minWidth = 17.dp, minHeight = 17.dp)
+          .offset(x = 2.dp, y = (-2).dp)
+          .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
           .clip(CircleShape)
-          .background(palette.danger)
+          .background(palette.accent)
           .padding(horizontal = 4.dp)
       ) {
         Text(
           text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-          color = Color.White,
+          color = palette.onAccent,
           fontSize = 9.sp,
           fontWeight = FontWeight.Bold
         )
@@ -399,7 +390,7 @@ fun VybeNotificationBellButton(
 fun VybeSurfaceCard(
   modifier: Modifier = Modifier,
   onClick: (() -> Unit)? = null,
-  cornerRadius: Dp = VybeTokens.Radius.lg,
+  cornerRadius: Dp = VybeTokens.Radius.md,
   borderColor: Color? = null,
   containerColor: Color? = null,
   elevated: Boolean = false,
@@ -416,7 +407,7 @@ fun VybeSurfaceCard(
     color = containerColor ?: if (elevated) palette.elevated else palette.card,
     contentColor = palette.textPrimary,
     shape = shape,
-    border = BorderStroke(1.dp, borderColor ?: palette.border),
+    border = BorderStroke(0.8.dp, borderColor ?: palette.border),
     tonalElevation = 0.dp,
     modifier = cardModifier
   ) {
@@ -440,8 +431,8 @@ fun VybeSearchBar(
   val palette = LocalVybePalette.current
   Surface(
     color = palette.elevated,
-    shape = RoundedCornerShape(VybeTokens.Radius.md),
-    border = BorderStroke(1.dp, palette.border),
+    shape = RoundedCornerShape(VybeTokens.Radius.pill),
+    border = BorderStroke(0.8.dp, palette.border),
     modifier = modifier
       .fillMaxWidth()
       .heightIn(min = VybeTokens.Size.inputHeight)
@@ -449,14 +440,14 @@ fun VybeSearchBar(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 14.dp, vertical = 10.dp),
+        .padding(horizontal = 16.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
       Icon(
         imageVector = Icons.Default.Search,
         contentDescription = null,
         tint = palette.textMuted,
-        modifier = Modifier.size(20.dp)
+        modifier = Modifier.size(18.dp)
       )
       Spacer(modifier = Modifier.width(10.dp))
       Box(modifier = Modifier.weight(1f)) {
@@ -516,7 +507,7 @@ fun VybeUnderlineTabs(
         .fillMaxWidth()
         .horizontalScroll(rememberScrollState())
         .padding(horizontal = 12.dp),
-      horizontalArrangement = Arrangement.spacedBy(20.dp)
+      horizontalArrangement = Arrangement.spacedBy(22.dp)
     ) {
       tabs.forEachIndexed { index, label ->
         val selected = index == selectedIndex
@@ -538,14 +529,14 @@ fun VybeUnderlineTabs(
           Box(
             modifier = Modifier
               .width(36.dp)
-              .height(2.5.dp)
+              .height(2.dp)
               .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-              .background(if (selected) palette.accent else Color.Transparent)
+              .background(if (selected) palette.textPrimary else Color.Transparent)
           )
         }
       }
     }
-    HorizontalDivider(thickness = 0.8.dp, color = palette.border)
+    HorizontalDivider(thickness = 0.6.dp, color = palette.border)
   }
 }
 
@@ -561,24 +552,27 @@ fun VybePrimaryButton(
   testTag: String? = null
 ) {
   val palette = LocalVybePalette.current
+  val resolvedContainer = containerColor ?: palette.accent
+  val resolvedContent = if (resolvedContainer.luminance() > 0.55f) Color.Black else Color.White
+
   Button(
     onClick = onClick,
     enabled = enabled && !isLoading,
     colors = ButtonDefaults.buttonColors(
-      containerColor = containerColor ?: palette.accent,
-      contentColor = Color.White,
+      containerColor = resolvedContainer,
+      contentColor = resolvedContent,
       disabledContainerColor = palette.elevated,
       disabledContentColor = palette.textMuted
     ),
-    shape = RoundedCornerShape(VybeTokens.Radius.md),
-    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+    shape = RoundedCornerShape(VybeTokens.Radius.pill),
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     modifier = modifier
       .heightIn(min = VybeTokens.Size.buttonHeight)
       .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
   ) {
     if (isLoading) {
       CircularProgressIndicator(
-        color = Color.White,
+        color = resolvedContent,
         strokeWidth = 2.dp,
         modifier = Modifier.size(18.dp)
       )
@@ -587,6 +581,7 @@ fun VybePrimaryButton(
       Icon(
         imageVector = icon,
         contentDescription = null,
+        tint = resolvedContent,
         modifier = Modifier.size(18.dp)
       )
       Spacer(modifier = Modifier.width(8.dp))
@@ -615,13 +610,13 @@ fun VybeSecondaryButton(
   OutlinedButton(
     onClick = onClick,
     enabled = enabled,
-    border = BorderStroke(1.dp, palette.border),
+    border = BorderStroke(0.8.dp, palette.border),
     colors = ButtonDefaults.outlinedButtonColors(
       containerColor = palette.elevated,
       contentColor = palette.textPrimary
     ),
-    shape = RoundedCornerShape(VybeTokens.Radius.md),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    shape = RoundedCornerShape(VybeTokens.Radius.pill),
+    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
     modifier = modifier
       .heightIn(min = VybeTokens.Size.buttonHeight)
       .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
@@ -656,53 +651,50 @@ fun VybeEmptyState(
   modifier: Modifier = Modifier
 ) {
   val palette = LocalVybePalette.current
-  VybeSurfaceCard(
-    modifier = modifier.fillMaxWidth(),
-    contentPadding = PaddingValues(24.dp)
+  Column(
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(horizontal = 24.dp, vertical = 32.dp),
+    horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    Column(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+      modifier = Modifier
+        .size(52.dp)
+        .clip(CircleShape)
+        .background(palette.elevated)
+        .border(0.8.dp, palette.border, CircleShape),
+      contentAlignment = Alignment.Center
     ) {
-      Box(
-        modifier = Modifier
-          .size(56.dp)
-          .clip(RoundedCornerShape(VybeTokens.Radius.lg))
-          .background(palette.accent.copy(alpha = 0.14f))
-          .border(1.dp, palette.accent.copy(alpha = 0.3f), RoundedCornerShape(VybeTokens.Radius.lg)),
-        contentAlignment = Alignment.Center
-      ) {
-        Icon(
-          imageVector = icon,
-          contentDescription = null,
-          tint = palette.accent,
-          modifier = Modifier.size(28.dp)
-        )
-      }
-      Spacer(modifier = Modifier.height(14.dp))
-      Text(
-        text = title,
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 16.sp,
-        color = palette.textPrimary,
-        textAlign = TextAlign.Center
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = palette.textPrimary,
+        modifier = Modifier.size(24.dp)
       )
-      Spacer(modifier = Modifier.height(6.dp))
-      Text(
-        text = subtitle,
-        fontSize = 13.sp,
-        color = palette.textSecondary,
-        textAlign = TextAlign.Center,
-        lineHeight = 18.sp
+    }
+    Spacer(modifier = Modifier.height(14.dp))
+    Text(
+      text = title,
+      fontFamily = PlusJakartaSansFontFamily,
+      fontWeight = FontWeight.Bold,
+      fontSize = 16.sp,
+      color = palette.textPrimary,
+      textAlign = TextAlign.Center
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    Text(
+      text = subtitle,
+      fontSize = 13.sp,
+      color = palette.textSecondary,
+      textAlign = TextAlign.Center,
+      lineHeight = 18.sp
+    )
+    if (!actionLabel.isNullOrBlank() && onAction != null) {
+      Spacer(modifier = Modifier.height(16.dp))
+      VybePrimaryButton(
+        text = actionLabel,
+        onClick = onAction
       )
-      if (!actionLabel.isNullOrBlank() && onAction != null) {
-        Spacer(modifier = Modifier.height(16.dp))
-        VybePrimaryButton(
-          text = actionLabel,
-          onClick = onAction
-        )
-      }
     }
   }
 }
@@ -713,7 +705,7 @@ fun VybeProgressRing(
   label: String,
   modifier: Modifier = Modifier,
   size: Dp = 76.dp,
-  strokeWidth: Dp = 7.dp
+  strokeWidth: Dp = 6.dp
 ) {
   val palette = LocalVybePalette.current
   val clamped = progress.coerceIn(0f, 1f)
@@ -731,7 +723,7 @@ fun VybeProgressRing(
         style = stroke
       )
       drawArc(
-        brush = Brush.sweepGradient(listOf(VybeGrowBlue, VybeGrowBlueBright, VybeSocialVioletBright)),
+        color = palette.accent,
         startAngle = -90f,
         sweepAngle = 360f * clamped,
         useCenter = false,
@@ -761,7 +753,7 @@ fun VybeActivityMiniBars(
   ) {
     values.forEachIndexed { idx, value ->
       val ratio = value.coerceIn(0.12f, 1f)
-      val barColor = if (idx == values.lastIndex) palette.accent else palette.accent.copy(alpha = 0.42f)
+      val barColor = if (idx == values.lastIndex) palette.textPrimary else palette.textMuted.copy(alpha = 0.45f)
       Box(
         modifier = Modifier
           .width(7.dp)

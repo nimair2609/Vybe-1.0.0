@@ -18,12 +18,17 @@ export const VybeBrandMark: React.FC<{
         <img
           src="/brand/vybe_app_icon_clean.png"
           alt="VYBE Logo"
-          className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[var(--vybe-border)] shadow-sm"
+          className="w-7 h-7 rounded-lg object-cover shrink-0 border border-[var(--vybe-border)]"
         />
       )}
       <div className="leading-none">
-        <span className="text-[18px] font-extrabold tracking-tight brand-font text-[var(--vybe-text)] flex items-baseline gap-1">
+        <span className="text-[18px] font-extrabold tracking-tight brand-font text-[var(--vybe-text)] flex items-baseline gap-1.5">
           <span>VYBE</span>
+          {isGrow && (
+            <span className="text-[10px] font-semibold tracking-wider uppercase text-[var(--vybe-text-secondary)]">
+              Grow
+            </span>
+          )}
         </span>
         {subtitle && (
           <span className="block text-[10px] font-semibold tracking-wider uppercase text-[var(--vybe-text-secondary)] mt-0.5">
@@ -44,18 +49,18 @@ export const VybeModeSwitch: React.FC<{
     <div
       role="tablist"
       aria-label="VYBE Experience Mode"
-      className="inline-flex items-center p-[3px] rounded-full border border-[var(--vybe-border)] bg-[var(--vybe-elevated)]"
+      className="inline-flex items-center p-[3px] rounded-full border border-[var(--vybe-border)] bg-[var(--vybe-surface)]"
     >
       <button
         type="button"
         role="tab"
         aria-selected={mode === 'SOCIAL'}
         onClick={() => onChange('SOCIAL')}
-        className={`rounded-full font-bold transition-all duration-200 ${
+        className={`rounded-full font-semibold transition-all duration-200 ${
           compact ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-[13px]'
         } ${
           mode === 'SOCIAL'
-            ? 'bg-[#7C3AED] text-white keep-white shadow-sm'
+            ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
             : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
         }`}
       >
@@ -66,15 +71,15 @@ export const VybeModeSwitch: React.FC<{
         role="tab"
         aria-selected={mode === 'GROW'}
         onClick={() => onChange('GROW')}
-        className={`rounded-full font-bold transition-all duration-200 ${
+        className={`inline-flex items-center gap-1 rounded-full font-semibold transition-all duration-200 ${
           compact ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-[13px]'
         } ${
           mode === 'GROW'
-            ? 'bg-[#2563EB] text-white keep-white shadow-sm'
+            ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
             : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
         }`}
       >
-        Grow
+        <span>Grow</span>
       </button>
     </div>
   );
@@ -96,13 +101,13 @@ export const VybeUnderlineTabs: React.FC<{
             onClick={() => onSelect(t.id)}
             className={`flex-1 py-2.5 text-center text-[13px] font-semibold relative transition-colors ${
               isActive
-                ? 'text-[var(--vybe-accent)] font-bold'
+                ? 'text-[var(--vybe-text)] font-bold'
                 : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
             }`}
           >
             {t.label}
             {isActive && (
-              <span className="absolute bottom-0 inset-x-4 h-[2.5px] rounded-full bg-[var(--vybe-accent)]" />
+              <span className="absolute bottom-0 inset-x-4 h-[2px] rounded-full bg-[var(--vybe-text)]" />
             )}
           </button>
         );
@@ -133,17 +138,17 @@ export const VybeButton: React.FC<VybeButtonProps> = ({
   ...rest
 }) => {
   const variantClasses: Record<VybeButtonVariant, string> = {
-    primary: 'bg-[var(--vybe-accent)] hover:opacity-95 text-white keep-white shadow-sm',
-    secondary: 'bg-[var(--vybe-elevated)] hover:border-[var(--vybe-accent)] text-[var(--vybe-text)] border border-[var(--vybe-border)]',
+    primary: 'bg-[var(--vybe-accent)] hover:opacity-90 text-[var(--vybe-on-accent)]',
+    secondary: 'bg-[var(--vybe-elevated)] hover:border-[var(--vybe-text-secondary)] text-[var(--vybe-text)] border border-[var(--vybe-border)]',
     ghost: 'bg-transparent hover:bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]',
-    danger: 'bg-red-600 hover:bg-red-700 text-white keep-white shadow-sm',
-    success: 'bg-emerald-600 hover:bg-emerald-700 text-white keep-white shadow-sm',
+    danger: 'bg-red-600 hover:bg-red-700 text-white keep-white',
+    success: 'bg-emerald-600 hover:bg-emerald-700 text-white keep-white',
   };
 
   const sizeClasses: Record<VybeButtonSize, string> = {
-    sm: 'min-h-[34px] px-3 py-1.5 text-xs rounded-lg gap-1.5',
-    md: 'min-h-[40px] px-4 py-2 text-xs rounded-xl gap-2',
-    lg: 'min-h-[44px] px-5 py-2.5 text-sm rounded-xl gap-2',
+    sm: 'min-h-[34px] px-3 py-1.5 text-xs rounded-full gap-1.5',
+    md: 'min-h-[40px] px-4 py-2 text-xs rounded-full gap-2',
+    lg: 'min-h-[44px] px-5 py-2.5 text-sm rounded-full gap-2',
   };
 
   return (
@@ -163,6 +168,9 @@ export const VybeButton: React.FC<VybeButtonProps> = ({
   );
 };
 
+/**
+ * Minimal open surface / divider wrapper (prefers open flat layout over nested decorative cards).
+ */
 export const VybeCard: React.FC<{
   children: React.ReactNode;
   className?: string;
@@ -170,14 +178,14 @@ export const VybeCard: React.FC<{
 }> = ({ children, className = '', padding = 'md' }) => {
   const padClass = {
     none: '',
-    sm: 'p-3.5',
-    md: 'p-5',
-    lg: 'p-6',
+    sm: 'py-3',
+    md: 'py-4',
+    lg: 'py-6',
   }[padding];
 
   return (
     <div
-      className={`rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] transition-colors ${padClass} ${className}`}
+      className={`border-b border-[var(--vybe-border)] text-[var(--vybe-text)] transition-colors ${padClass} ${className}`}
     >
       {children}
     </div>
@@ -193,11 +201,11 @@ export const VybeStatusChip: React.FC<{
 }> = ({ tone = 'neutral', children, className = '' }) => {
   const toneClasses: Record<VybeChipTone, string> = {
     neutral: 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] border-[var(--vybe-border)]',
-    accent: 'bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] border-[var(--vybe-accent)]/30',
-    success: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
-    warning: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/30',
-    danger: 'bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/30',
-    info: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/30',
+    accent: 'bg-[var(--vybe-accent-soft)] text-[var(--vybe-text)] border-[var(--vybe-border)]',
+    success: 'bg-emerald-500/12 text-emerald-500 border-emerald-500/30',
+    warning: 'bg-amber-500/12 text-amber-500 border-amber-500/30',
+    danger: 'bg-red-500/12 text-red-500 border-red-500/30',
+    info: 'bg-sky-500/12 text-sky-400 border-sky-500/30',
   };
 
   return (
@@ -234,7 +242,7 @@ export const VybeInput: React.FC<VybeInputProps> = ({
         )}
         <input
           id={id}
-          className={`w-full min-h-[40px] ${LeftIcon ? 'pl-10 pr-3.5' : 'px-3.5'} py-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)] transition-colors ${className}`}
+          className={`w-full min-h-[42px] ${LeftIcon ? 'pl-10 pr-3.5' : 'px-3.5'} py-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-text-secondary)] transition-colors ${className}`}
           {...rest}
         />
       </div>
@@ -262,7 +270,7 @@ export const VybeSelect: React.FC<VybeSelectProps> = ({
       )}
       <select
         id={id}
-        className={`min-h-[40px] px-3 py-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)] transition-colors ${className}`}
+        className={`min-h-[40px] px-3 py-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-text-secondary)] transition-colors ${className}`}
         {...rest}
       >
         {children}
@@ -292,7 +300,7 @@ export const VybeModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fade-in"
       onClick={onClose}
     >
       <div
@@ -300,7 +308,7 @@ export const VybeModal: React.FC<{
         aria-modal="true"
         aria-label={title}
         onClick={e => e.stopPropagation()}
-        className={`relative w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl shadow-2xl p-6 text-[var(--vybe-text)] no-scrollbar`}
+        className={`relative w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl p-6 text-[var(--vybe-text)] no-scrollbar`}
       >
         <div className="flex items-start justify-between gap-3 pb-3 mb-4 border-b border-[var(--vybe-border)]">
           <div>
@@ -313,7 +321,7 @@ export const VybeModal: React.FC<{
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-2 -mr-1 -mt-1 rounded-lg text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
+            className="p-2 -mr-1 -mt-1 rounded-full text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -377,7 +385,7 @@ export const VybeToast: React.FC<{
   const toneStyles = {
     success: 'border-emerald-500/40 text-emerald-500',
     error: 'border-red-500/40 text-red-500',
-    info: 'border-[var(--vybe-accent)]/40 text-[var(--vybe-accent)]',
+    info: 'border-[var(--vybe-border)] text-[var(--vybe-text)]',
   }[tone];
 
   const Icon = tone === 'success' ? CheckCircle2 : tone === 'error' ? AlertTriangle : Info;
@@ -386,7 +394,7 @@ export const VybeToast: React.FC<{
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-5 right-5 z-50 max-w-sm bg-[var(--vybe-surface)] border ${toneStyles} px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs animate-fade-in`}
+      className={`fixed bottom-20 right-5 z-50 max-w-sm bg-[var(--vybe-surface)] border ${toneStyles} px-4 py-3 rounded-2xl flex items-center gap-2.5 text-xs animate-fade-in`}
     >
       <Icon className="w-4 h-4 shrink-0" />
       <span className="text-[var(--vybe-text)] font-medium flex-1">{message}</span>
@@ -406,7 +414,7 @@ export const VybeToast: React.FC<{
 
 export const VybeLoader: React.FC<{ label?: string }> = ({ label = 'Loading...' }) => (
   <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-xs text-[var(--vybe-text-secondary)]">
-    <Loader2 className="w-5 h-5 animate-spin text-[var(--vybe-accent)]" />
+    <Loader2 className="w-5 h-5 animate-spin text-[var(--vybe-text)]" />
     <span>{label}</span>
   </div>
 );
@@ -419,9 +427,9 @@ export const VybeEmptyState: React.FC<{
   onAction?: () => void;
 }> = ({ icon: Icon, title, subtitle, actionLabel, onAction }) => {
   return (
-    <div className="p-8 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-center flex flex-col items-center">
-      <div className="w-12 h-12 rounded-full bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] flex items-center justify-center mb-3">
-        <Icon className="w-6 h-6" />
+    <div className="py-12 px-6 text-center flex flex-col items-center">
+      <div className="w-12 h-12 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] flex items-center justify-center mb-3">
+        <Icon className="w-5 h-5" />
       </div>
       <h3 className="text-base font-bold text-[var(--vybe-text)]">{title}</h3>
       <p className="text-xs text-[var(--vybe-text-secondary)] mt-1 max-w-xs leading-relaxed">
@@ -431,7 +439,7 @@ export const VybeEmptyState: React.FC<{
         <button
           type="button"
           onClick={onAction}
-          className="mt-4 px-5 py-2.5 rounded-xl bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold hover:opacity-95 transition-opacity"
+          className="mt-4 px-5 py-2.5 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold hover:opacity-90 transition-opacity"
         >
           {actionLabel}
         </button>
@@ -445,7 +453,7 @@ export const VybeProgressRing: React.FC<{
   size?: number;
 }> = ({ percent, size = 72 }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-  const stroke = 6;
+  const stroke = 5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
@@ -469,7 +477,7 @@ export const VybeProgressRing: React.FC<{
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="var(--vybe-accent)"
+          stroke="var(--vybe-text)"
           strokeWidth={stroke}
           strokeDasharray={circumference}
           strokeDashoffset={offset}
@@ -496,7 +504,7 @@ export const VybeActivityMiniBars: React.FC<{ values: number[] }> = ({ values })
             className="flex-1 rounded-full transition-all"
             style={{
               height: `${pct}%`,
-              backgroundColor: strong ? 'var(--vybe-accent)' : 'rgba(37, 99, 235, 0.28)'
+              backgroundColor: strong ? 'var(--vybe-text)' : 'var(--vybe-border)'
             }}
           />
         );

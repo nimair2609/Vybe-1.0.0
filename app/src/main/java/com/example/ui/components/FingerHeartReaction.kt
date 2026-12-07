@@ -81,18 +81,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
-// Signature VYBE Universal Reaction Blue-Purple Palette
-val VybePulseBlueStart = Color(0xFF00C6FF)
-val VybePulseIndigoMid = Color(0xFF4F46E5)
-val VybePulseVioletGlow = Color(0xFF8B5CF6)
-val VybePulsePurpleEnd = Color(0xFFA855F7)
+// Pure Black & High-Contrast Palette (preserving legacy constant names for binary compatibility)
+val VybePulseBlueStart = Color(0xFFFFFFFF)
+val VybePulseIndigoMid = Color(0xFFE5E5E5)
+val VybePulseVioletGlow = Color(0xFFFF3B5C)
+val VybePulsePurpleEnd = Color(0xFFFFFFFF)
 
-// Preserved color aliases mapped to the VYBE Blue-Purple signature palette for full compatibility
-val FingerHeartPinkStart = VybePulseIndigoMid
+val FingerHeartPinkStart = VybePulseVioletGlow
 val FingerHeartMagentaMid = VybePulseVioletGlow
-val FingerHeartGlowPurple = VybePulsePurpleEnd
+val FingerHeartGlowPurple = Color(0xFFFFFFFF)
 
-private val LightModeOutlineColor = Color(0xFF0F172A)
+private val LightModeOutlineColor = Color(0xFF0A0A0A)
 private val DarkModeOutlineColor = Color(0xFFFFFFFF)
 
 internal enum class ReactionGestureOutcome {
@@ -206,123 +205,55 @@ private fun DrawScope.drawVybeUniversalReactionVector(
 ) {
     val w = size.width
     val h = size.height
-    val strokePx = (w * 0.082f).coerceAtLeast(1.65f)
-    val pulseStrokePx = (w * 0.074f).coerceAtLeast(1.45f)
+    val strokePx = (w * 0.085f).coerceAtLeast(1.75f)
 
-    // Subtle blue-purple radial aura glow when active
-    if (isActive) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    VybePulseBlueStart.copy(alpha = 0.28f),
-                    VybePulseVioletGlow.copy(alpha = 0.26f),
-                    VybePulsePurpleEnd.copy(alpha = 0.10f),
-                    Color.Transparent
-                ),
-                center = Offset(w * 0.50f, h * 0.48f),
-                radius = w * 0.62f
-            ),
-            radius = w * 0.62f,
-            center = Offset(w * 0.50f, h * 0.48f)
-        )
-    }
-
-    // 1. Proprietary Sculpted V-Shaped Heart Crest:
-    // Sharp VYBE central V-dip at top + aerodynamic upper wings + crisp straight V-blade lower edges
-    val vHeartCrestPath = Path().apply {
-        // Bottom sharp "V" apex
-        moveTo(w * 0.50f, h * 0.90f)
-        // Crisp lower-left "V" blade up to outer left wing
-        lineTo(w * 0.12f, h * 0.43f)
-        // Sculpted upper-left crest curve
+    // Minimalist modern sculpted heart silhouette (pure crisp vector, no emojis or gradients)
+    val heartPath = Path().apply {
+        moveTo(w * 0.50f, h * 0.87f)
         cubicTo(
-            w * 0.06f, h * 0.29f,
-            w * 0.14f, h * 0.12f,
-            w * 0.30f, h * 0.12f
+            w * 0.24f, h * 0.68f,
+            w * 0.10f, h * 0.51f,
+            w * 0.10f, h * 0.34f
         )
-        // Angled V-shoulder into central V-notch
         cubicTo(
-            w * 0.39f, h * 0.12f,
-            w * 0.45f, h * 0.18f,
-            w * 0.50f, h * 0.28f
+            w * 0.10f, h * 0.20f,
+            w * 0.21f, h * 0.12f,
+            w * 0.33f, h * 0.12f
         )
-        // Central V-notch rising to right V-shoulder
         cubicTo(
-            w * 0.55f, h * 0.18f,
-            w * 0.61f, h * 0.12f,
-            w * 0.70f, h * 0.12f
+            w * 0.42f, h * 0.12f,
+            w * 0.47f, h * 0.17f,
+            w * 0.50f, h * 0.24f
         )
-        // Sculpted upper-right crest curve
         cubicTo(
-            w * 0.86f, h * 0.12f,
-            w * 0.94f, h * 0.29f,
-            w * 0.88f, h * 0.43f
+            w * 0.53f, h * 0.17f,
+            w * 0.58f, h * 0.12f,
+            w * 0.67f, h * 0.12f
         )
-        // Crisp lower-right "V" blade back to apex
+        cubicTo(
+            w * 0.79f, h * 0.12f,
+            w * 0.90f, h * 0.20f,
+            w * 0.90f, h * 0.34f
+        )
+        cubicTo(
+            w * 0.90f, h * 0.51f,
+            w * 0.76f, h * 0.68f,
+            w * 0.50f, h * 0.87f
+        )
         close()
     }
 
-    // 2. Signature VYBE Energy-Pulse Waveform spanning across the V-Heart core
-    val energyPulsePath = Path().apply {
-        moveTo(w * 0.20f, h * 0.48f)
-        lineTo(w * 0.35f, h * 0.48f)
-        lineTo(w * 0.43f, h * 0.31f)
-        lineTo(w * 0.52f, h * 0.64f)
-        lineTo(w * 0.60f, h * 0.39f)
-        lineTo(w * 0.66f, h * 0.48f)
-        lineTo(w * 0.80f, h * 0.48f)
-    }
-
-    val activeFillBrush = Brush.linearGradient(
-        colors = listOf(
-            VybePulseBlueStart,
-            VybePulseIndigoMid,
-            VybePulseVioletGlow,
-            VybePulsePurpleEnd
-        ),
-        start = Offset(w * 0.12f, h * 0.10f),
-        end = Offset(w * 0.88f, h * 0.90f)
-    )
-
-    val activeBorderBrush = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF7DD3FC),
-            VybePulseVioletGlow,
-            Color(0xFFD8B4FE)
-        ),
-        start = Offset(0f, 0f),
-        end = Offset(w, h)
-    )
-
     if (isActive) {
-        drawPath(path = vHeartCrestPath, brush = activeFillBrush, style = Fill)
         drawPath(
-            path = vHeartCrestPath,
-            brush = activeBorderBrush,
-            style = Stroke(width = strokePx * 0.55f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        // Subtle blue-cyan inner glow behind the energy pulse trace
-        drawPath(
-            path = energyPulsePath,
-            color = VybePulseBlueStart.copy(alpha = 0.45f),
-            style = Stroke(width = pulseStrokePx * 1.65f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        // Crisp luminous white-cyan energy-pulse waveform inside the active V-Heart
-        drawPath(
-            path = energyPulsePath,
-            color = Color(0xFFF8FAFC),
-            style = Stroke(width = pulseStrokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path = heartPath,
+            color = Color(0xFFFF3B5C),
+            style = Fill
         )
     } else {
         drawPath(
-            path = vHeartCrestPath,
+            path = heartPath,
             color = inactiveStrokeColor,
             style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        drawPath(
-            path = energyPulsePath,
-            color = inactiveStrokeColor.copy(alpha = 0.92f),
-            style = Stroke(width = pulseStrokePx * 0.90f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
 }
@@ -498,16 +429,11 @@ fun FingerHeartReaction(
                 )
             ) {
                 Surface(
-                    color = if (isLightTheme) Color(0xFFF8FAFC).copy(alpha = 0.98f) else Color(0xFF0B1022).copy(alpha = 0.98f),
+                    color = if (isLightTheme) Color(0xFFFFFFFF) else Color(0xFF171717),
                     shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(
                         1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                VybePulseBlueStart.copy(alpha = 0.65f),
-                                VybePulseVioletGlow.copy(alpha = 0.65f)
-                            )
-                        )
+                        if (isLightTheme) Color(0xFFE5E5E5) else Color(0xFF242424)
                     ),
                     shadowElevation = 18.dp,
                     modifier = Modifier.testTag(
@@ -546,8 +472,8 @@ fun FingerHeartReaction(
                                         .clip(CircleShape)
                                         .background(
                                             when {
-                                                isHovered -> rColor.copy(alpha = 0.28f)
-                                                isCurrent -> rColor.copy(alpha = 0.16f)
+                                                isHovered -> rColor.copy(alpha = 0.22f)
+                                                isCurrent -> rColor.copy(alpha = 0.14f)
                                                 else -> Color.Transparent
                                             }
                                         )
@@ -557,14 +483,14 @@ fun FingerHeartReaction(
                                     if (rx == VybeReaction.LOVE) {
                                         VybeUniversalReactionIcon(
                                             isActive = true,
-                                            size = 23.dp,
+                                            size = 22.dp,
                                             forceDarkSurface = !isLightTheme
                                         )
                                     } else {
                                         VybeReactionOutlineIcon(
                                             reaction = rx,
-                                            size = 23.dp,
-                                            tint = if (isHovered || isCurrent) rColor else if (isLightTheme) Color(0xFF0F172A) else Color.White
+                                            size = 22.dp,
+                                            tint = if (isHovered || isCurrent) rColor else if (isLightTheme) Color(0xFF0A0A0A) else Color.White
                                         )
                                     }
                                 }
@@ -575,24 +501,17 @@ fun FingerHeartReaction(
             }
         }
 
-        // Expanding blue-purple energy pulse ring on tap
+        // Expanding monochrome pulse ring on tap
         val ringVal = pulseRing.value
         if (ringVal > 0f && ringVal < 1f) {
             Canvas(
-                modifier = Modifier.size(iconSize * 2.1f)
+                modifier = Modifier.size(iconSize * 2.0f)
             ) {
                 val ringRadius = (size.minDimension * 0.24f) + (size.minDimension * 0.26f * ringVal)
                 drawCircle(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            VybePulseBlueStart.copy(alpha = (1f - ringVal) * 0.7f),
-                            VybePulseVioletGlow.copy(alpha = (1f - ringVal) * 0.7f),
-                            VybePulsePurpleEnd.copy(alpha = (1f - ringVal) * 0.7f),
-                            VybePulseBlueStart.copy(alpha = (1f - ringVal) * 0.7f)
-                        )
-                    ),
+                    color = activeAccentColor.copy(alpha = (1f - ringVal) * 0.65f),
                     radius = ringRadius,
-                    style = Stroke(width = (2.2f * (1f - ringVal * 0.5f)).coerceAtLeast(0.8f))
+                    style = Stroke(width = (2.0f * (1f - ringVal * 0.5f)).coerceAtLeast(0.8f))
                 )
             }
         }
@@ -669,7 +588,7 @@ fun FingerHeartReaction(
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
 
                                         val barStartX = -16f * density
-                                        val barEndX = 224f * density
+                                        val barEndX = 186f * density
                                         val cancelMinY = -105f * density
                                         val cancelMaxY = 72f * density
 
@@ -869,14 +788,14 @@ fun FingerHeartDoubleTapOverlay(
         contentAlignment = Alignment.Center
     ) {
         val p = particleProgress.value
-        // Expanding blue-purple pulse halo
+        // Expanding neutral pulse halo
         Canvas(modifier = Modifier.size(156.dp)) {
-            val haloAlpha = (1f - p).coerceIn(0f, 1f) * 0.6f
+            val haloAlpha = (1f - p).coerceIn(0f, 1f) * 0.45f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        VybePulseBlueStart.copy(alpha = haloAlpha),
-                        VybePulseVioletGlow.copy(alpha = haloAlpha * 0.65f),
+                        Color(0xFFFF3B5C).copy(alpha = haloAlpha),
+                        Color.White.copy(alpha = haloAlpha * 0.35f),
                         Color.Transparent
                     )
                 ),

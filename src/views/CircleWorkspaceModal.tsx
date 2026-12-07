@@ -513,7 +513,7 @@ export const CircleWorkspaceModal: React.FC<CircleWorkspaceModalProps> = ({ circ
                           <h4 className="text-xs font-bold">{pl.question}</h4>
                           <div className="space-y-1.5">
                             {pl.options.map((opt, idx) => {
-                              const picked = pl.mySelectedOptionIds.includes(opt.id);
+                              const picked = (pl.mySelectedOptionIds || []).includes(opt.id);
                               const pct = Math.round((opt.votesCount / totalVotes) * 100);
                               return (
                                 <button

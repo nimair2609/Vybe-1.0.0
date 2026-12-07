@@ -1,9 +1,11 @@
-import React, { useState, useId, useRef } from 'react';
+import React, { useState, useRef } from 'react';
+import { Flame, Sparkles } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
 import { VYBE_REACTIONS, VybeReaction } from '../types';
 
 export interface FingerHeartIconProps {
   isLiked: boolean;
+  reaction?: VybeReaction;
   size?: number;
   forceDarkSurface?: boolean;
   forceDarkOverlay?: boolean;
@@ -12,13 +14,13 @@ export interface FingerHeartIconProps {
 }
 
 /**
- * Proprietary VYBE Universal Reaction Icon (SVG):
- * Sculpted geometric V-shaped heart crest converging into a sharp VYBE "V" apex,
- * fused with an integrated electric energy-pulse waveform and blue-purple aura glow.
+ * Minimal Clean Vector Icon for VYBE Reactions (Love, Clap, Fire, Respect).
+ * Monochrome-first for pure black aesthetic, zero cartoon emoji clutter.
  */
 export const VybeUniversalReactionIcon: React.FC<FingerHeartIconProps> = ({
   isLiked,
-  size = 22,
+  reaction = 'LOVE',
+  size = 21,
   forceDarkSurface = false,
   forceDarkOverlay = false,
   isLightMode,
@@ -29,18 +31,68 @@ export const VybeUniversalReactionIcon: React.FC<FingerHeartIconProps> = ({
     const ctx = useVybe();
     contextLightMode = ctx.themeMode === 'light';
   } catch {
-    // Allow standalone rendering outside VybeProvider
+    // Allow standalone rendering
   }
 
-  const uid = useId().replace(/:/g, '');
-  const gradId = `vybe-univ-grad-${uid}`;
-  const borderGradId = `vybe-univ-border-${uid}`;
-  const glowId = `vybe-univ-glow-${uid}`;
   const resolvedLightMode = isLightMode ?? contextLightMode;
   const forceDark = forceDarkSurface || forceDarkOverlay;
-  const useDarkOutline = !forceDark && resolvedLightMode;
-  const inactiveStroke = useDarkOutline ? '#0F172A' : '#FFFFFF';
+  const inactiveStroke = !forceDark && resolvedLightMode ? '#101010' : '#FFFFFF';
 
+  if (reaction === 'CLAP') {
+    const stroke = isLiked ? '#FFFFFF' : inactiveStroke;
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+        aria-hidden="true"
+      >
+        <path
+          d="M7.5 19.5L4.8 14.3C4.2 13.1 4.7 11.7 5.8 11.2C6.8 10.7 7.9 11.2 8.5 12.2L9.8 14.4L8.3 8.1C8 7 8.8 6 9.9 6C10.8 6 11.6 6.6 11.8 7.5L12.7 11.5L13.5 5.6C13.7 4.6 14.6 3.9 15.6 4.1C16.5 4.3 17.2 5.2 17 6.2L15.8 12.4L17.9 8.8C18.4 7.9 19.6 7.7 20.4 8.3C21.1 8.9 21.2 9.9 20.7 10.7L16.4 17.9C15.5 19.3 13.9 20.2 12.2 20.2H9.3C8.5 20.2 7.8 19.9 7.5 19.5Z"
+          fill={isLiked ? '#FFFFFF' : 'none'}
+          stroke={isLiked ? '#FFFFFF' : stroke}
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M5 5L6.5 6.8M9 3.5V5.5M3.5 8.5H5.5"
+          stroke={isLiked ? '#FFFFFF' : inactiveStroke}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (reaction === 'FLAME') {
+    return (
+      <Flame
+        size={size}
+        className={className}
+        strokeWidth={1.85}
+        color={isLiked ? '#FB923C' : inactiveStroke}
+        fill={isLiked ? '#FB923C' : 'none'}
+      />
+    );
+  }
+
+  if (reaction === 'RESPECT') {
+    return (
+      <Sparkles
+        size={size}
+        className={className}
+        strokeWidth={1.85}
+        color={isLiked ? '#FFFFFF' : inactiveStroke}
+        fill={isLiked ? '#FFFFFF' : 'none'}
+      />
+    );
+  }
+
+  // Default LOVE: Crisp Heart Silhouette (outline-to-filled monochrome/rose)
   return (
     <svg
       width={size}
@@ -49,60 +101,13 @@ export const VybeUniversalReactionIcon: React.FC<FingerHeartIconProps> = ({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
-      style={
-        isLiked
-          ? { filter: 'drop-shadow(0 0 7px rgba(139, 92, 246, 0.58))' }
-          : undefined
-      }
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={gradId} x1="3" y1="2.5" x2="21" y2="21.5" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#00C6FF" />
-          <stop offset="38%" stopColor="#4F46E5" />
-          <stop offset="72%" stopColor="#8B5CF6" />
-          <stop offset="100%" stopColor="#A855F7" />
-        </linearGradient>
-        <linearGradient id={borderGradId} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#7DD3FC" />
-          <stop offset="50%" stopColor="#8B5CF6" />
-          <stop offset="100%" stopColor="#D8B4FE" />
-        </linearGradient>
-        <radialGradient id={glowId} cx="50%" cy="48%" r="55%">
-          <stop offset="0%" stopColor="#00C6FF" stopOpacity="0.28" />
-          <stop offset="55%" stopColor="#8B5CF6" stopOpacity="0.24" />
-          <stop offset="100%" stopColor="#A855F7" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {isLiked && <circle cx="12" cy="11.5" r="11.2" fill={`url(#${glowId})`} />}
-
-      {/* Sculpted V-Shaped Heart Crest converging into sharp bottom V apex */}
       <path
-        d="M12 21.5L2.9 10.3C1.5 6.9 3.4 2.9 7.2 2.9C9.4 2.9 10.8 4.3 12 6.7C13.2 4.3 14.6 2.9 16.8 2.9C20.6 2.9 22.5 6.9 21.1 10.3L12 21.5Z"
-        fill={isLiked ? `url(#${gradId})` : 'none'}
-        stroke={isLiked ? `url(#${borderGradId})` : inactiveStroke}
-        strokeWidth={isLiked ? '1.15' : '1.9'}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Signature VYBE Energy-Pulse Waveform spanning across the V-Heart core */}
-      {isLiked && (
-        <path
-          d="M4.8 11.5H8.4L10.3 7.4L12.5 15.3L14.4 9.4L15.8 11.5H19.2"
-          fill="none"
-          stroke="rgba(0, 198, 255, 0.45)"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      )}
-      <path
-        d="M4.8 11.5H8.4L10.3 7.4L12.5 15.3L14.4 9.4L15.8 11.5H19.2"
-        fill="none"
-        stroke={isLiked ? '#F8FAFC' : inactiveStroke}
-        strokeWidth="1.7"
+        d="M12 20.6C11.6 20.6 11.2 20.45 10.9 20.2C5.2 15.3 2.5 11.9 2.5 8.3C2.5 5.2 4.9 3 7.8 3C9.6 3 11.1 3.9 12 5.2C12.9 3.9 14.4 3 16.2 3C19.1 3 21.5 5.2 21.5 8.3C21.5 11.9 18.8 15.3 13.1 20.2C12.8 20.45 12.4 20.6 12 20.6Z"
+        fill={isLiked ? '#FF3B5C' : 'none'}
+        stroke={isLiked ? '#FF3B5C' : inactiveStroke}
+        strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -147,14 +152,14 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
   count,
   showCount,
   showZeroCount = false,
-  size = 22,
+  size = 21,
   forceDarkSurface = false,
   forceDarkOverlay = false,
   verticalLayout = false,
   isLightMode,
   className = '',
   countClassName = '',
-  title = 'VYBE Reaction',
+  title = 'React',
 }) => {
   let contextLightMode = false;
   try {
@@ -184,16 +189,15 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
     setAnimating(true);
     const now = Date.now();
     const burst: Particle[] = [
-      { id: now + 1, dx: -14, dy: -28, size: 11 },
-      { id: now + 2, dx: 13, dy: -34, size: 12 },
-      { id: now + 3, dx: -4, dy: -38, size: 10 },
-      { id: now + 4, dx: 16, dy: -24, size: 10 },
+      { id: now + 1, dx: -12, dy: -26, size: 10 },
+      { id: now + 2, dx: 12, dy: -30, size: 11 },
+      { id: now + 3, dx: 0, dy: -34, size: 9 },
     ];
     setParticles((prev) => [...prev, ...burst]);
-    window.setTimeout(() => setAnimating(false), 410);
+    window.setTimeout(() => setAnimating(false), 360);
     window.setTimeout(() => {
       setParticles((prev) => prev.filter((p) => !burst.some((b) => b.id === p.id)));
-    }, 460);
+    }, 420);
   };
 
   const clearHoldTimer = () => {
@@ -216,10 +220,10 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
           setSelectorOpen(true);
           setHoveredIdx(0);
           if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-            try { navigator.vibrate(18); } catch {}
+            try { navigator.vibrate(14); } catch {}
           }
         }
-      }, 360);
+      }, 340);
     }
   };
 
@@ -230,7 +234,6 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
     if (!longPressTriggeredRef.current) {
       const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
       if (dist > 10) {
-        // Scroll / pan movement detected -> cancel reaction gesture immediately
         scrolledRef.current = true;
         clearHoldTimer();
       }
@@ -266,7 +269,7 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
       e.stopPropagation();
       if (hoveredIdx !== null && VYBE_REACTIONS[hoveredIdx] && onReact) {
         const chosen = VYBE_REACTIONS[hoveredIdx].id;
-        if (effectiveReaction !== chosen) triggerBurst();
+        if (effectiveReaction !== chosen && chosen !== 'CLAP') triggerBurst();
         onReact(chosen);
       }
       setSelectorOpen(false);
@@ -291,7 +294,7 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
 
     const becomingLiked = !isActive;
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try { navigator.vibrate(12); } catch {}
+      try { navigator.vibrate(10); } catch {}
     }
 
     if (becomingLiked) {
@@ -316,11 +319,6 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
           : `${count}`
       : null;
 
-  const nonDefaultReaction =
-    effectiveReaction && effectiveReaction !== 'LOVE'
-      ? VYBE_REACTIONS.find((r) => r.id === effectiveReaction)
-      : undefined;
-
   return (
     <div className="relative inline-flex items-center">
       {selectorOpen && onReact && (
@@ -328,7 +326,7 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
           ref={barRef}
           className={`absolute ${
             verticalLayout ? 'right-14 top-0' : 'bottom-11 left-0'
-          } flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[#8B5CF6]/50 bg-[#0B1022]/95 backdrop-blur-xl shadow-2xl z-40 select-none`}
+          } flex items-center gap-1 px-2 py-1.5 rounded-full border border-[#242424] bg-[#101010]/95 backdrop-blur-xl shadow-2xl z-40 select-none`}
         >
           {VYBE_REACTIONS.map((rx, idx) => {
             const isHovered = hoveredIdx === idx;
@@ -339,25 +337,23 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
                 type="button"
                 onClick={(ev) => {
                   ev.stopPropagation();
-                  if (effectiveReaction !== rx.id) triggerBurst();
+                  if (effectiveReaction !== rx.id && rx.id !== 'CLAP') triggerBurst();
                   onReact(rx.id);
                   setSelectorOpen(false);
                   setHoveredIdx(null);
                 }}
                 title={rx.label}
-                className={`w-9 h-9 rounded-full flex items-center justify-center transition-transform duration-150 ${
+                aria-label={rx.label}
+                className={`h-9 px-2.5 rounded-full flex items-center justify-center gap-1.5 transition-transform duration-150 ${
                   isHovered
-                    ? 'scale-125 bg-[#8B5CF6]/30'
+                    ? 'scale-110 bg-white/15'
                     : isSelected
-                      ? 'scale-110 bg-[#8B5CF6]/20'
-                      : 'hover:scale-110 hover:bg-white/10'
+                      ? 'bg-white/12'
+                      : 'hover:bg-white/10'
                 }`}
               >
-                {rx.id === 'LOVE' ? (
-                  <VybeUniversalReactionIcon isLiked={true} size={21} forceDarkOverlay={true} />
-                ) : (
-                  <span className="text-lg leading-none">{rx.emoji}</span>
-                )}
+                <VybeUniversalReactionIcon isLiked={true} reaction={rx.id} size={18} forceDarkOverlay={true} />
+                <span className="text-[11px] font-medium text-white keep-white">{rx.label}</span>
               </button>
             );
           })}
@@ -383,49 +379,46 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
             key={p.id}
             className="pointer-events-none absolute left-2 top-1 z-20"
             style={{
-              animation: 'vybeFingerHeartFloat 430ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
+              animation: 'vybeFingerHeartFloat 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
               ['--fh-dx' as string]: `${p.dx}px`,
               ['--fh-dy' as string]: `${p.dy}px`,
             }}
           >
-            <VybeUniversalReactionIcon isLiked={true} size={p.size} forceDarkSurface={true} />
+            <VybeUniversalReactionIcon
+              isLiked={true}
+              reaction={effectiveReaction || 'LOVE'}
+              size={p.size}
+              forceDarkSurface={true}
+            />
           </span>
         ))}
 
         <span
           className={`inline-flex items-center justify-center ${
-            verticalLayout ? 'p-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10' : ''
+            verticalLayout ? 'w-11 h-11 rounded-full bg-black/45 border border-white/12 backdrop-blur-md' : ''
           }`}
           style={{
-            transition: 'transform 390ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-            transform: animating ? 'scale(1.34) rotate(-8deg)' : 'scale(1)',
+            transition: 'transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+            transform: animating ? 'scale(1.28)' : 'scale(1)',
           }}
         >
-          {nonDefaultReaction ? (
-            <span
-              style={{ fontSize: `${Math.round(size * 0.85)}px`, lineHeight: 1 }}
-              className="inline-flex items-center justify-center"
-            >
-              {nonDefaultReaction.emoji}
-            </span>
-          ) : (
-            <VybeUniversalReactionIcon
-              isLiked={isActive}
-              size={size}
-              forceDarkSurface={forceDark}
-              isLightMode={resolvedLightMode}
-            />
-          )}
+          <VybeUniversalReactionIcon
+            isLiked={isActive}
+            reaction={effectiveReaction || 'LOVE'}
+            size={size}
+            forceDarkSurface={forceDark}
+            isLightMode={resolvedLightMode}
+          />
         </span>
 
         {formattedCount !== null && (
           <span
-            className={`text-xs font-semibold tabular-nums transition-all duration-200 ${
+            className={`text-xs font-medium tabular-nums transition-all duration-200 ${
               isActive
-                ? 'text-[#8B5CF6]'
+                ? 'text-white keep-white'
                 : forceDark || !resolvedLightMode
-                  ? 'text-slate-200 keep-white'
-                  : 'text-slate-900'
+                  ? 'text-[#A1A1A1]'
+                  : 'text-[#525252]'
             } ${countClassName}`}
           >
             {formattedCount}
@@ -438,39 +431,17 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
 
 export const FingerHeartBurstOverlay: React.FC<{ visible: boolean }> = ({ visible }) => {
   if (!visible) return null;
-  const offsets = [
-    { dx: -42, dy: -48 },
-    { dx: 44, dy: -46 },
-    { dx: -52, dy: -10 },
-    { dx: 54, dy: -8 },
-    { dx: -18, dy: -64 },
-    { dx: 22, dy: -62 },
-  ];
-
   return (
     <div
       className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
       data-testid="finger-heart-double-tap-overlay"
     >
-      {offsets.map((o, i) => (
-        <span
-          key={i}
-          className="absolute"
-          style={{
-            animation: 'vybeFingerHeartFloat 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
-            ['--fh-dx' as string]: `${o.dx}px`,
-            ['--fh-dy' as string]: `${o.dy}px`,
-          }}
-        >
-          <VybeUniversalReactionIcon isLiked={true} size={20} forceDarkSurface={true} />
-        </span>
-      ))}
       <div
         style={{
-          animation: 'vybeFingerHeartCenterBurst 620ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+          animation: 'vybeFingerHeartCenterBurst 580ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
         }}
       >
-        <VybeUniversalReactionIcon isLiked={true} size={92} forceDarkSurface={true} />
+        <VybeUniversalReactionIcon isLiked={true} reaction="LOVE" size={84} forceDarkSurface={true} />
       </div>
     </div>
   );
@@ -493,7 +464,7 @@ export const FingerHeartDoubleTapOverlay: React.FC<FingerHeartDoubleTapOverlayPr
   const triggerBurst = () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
-        navigator.vibrate([12, 24, 16]);
+        navigator.vibrate([12, 20]);
       } catch {
         // ignore
       }
@@ -502,7 +473,7 @@ export const FingerHeartDoubleTapOverlay: React.FC<FingerHeartDoubleTapOverlayPr
     onDoubleTap();
     window.setTimeout(() => {
       setBurstVisible(false);
-    }, 640);
+    }, 600);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {

@@ -8,60 +8,69 @@ export const StoryCarousel: React.FC = () => {
 
   return (
     <div className="py-3 px-4 border-b border-[var(--vybe-border)] bg-[var(--vybe-bg)] overflow-x-auto no-scrollbar transition-colors">
-      <div className="max-w-xl mx-auto flex items-center gap-3.5 min-w-max">
+      <div className="max-w-xl mx-auto lg:max-w-6xl flex items-center gap-4 min-w-max">
         {/* Your Story */}
         <button
           type="button"
           onClick={() => openModal('CREATE_STORY')}
-          className="flex flex-col items-center gap-1.5 cursor-pointer group"
+          className="flex flex-col items-center gap-1.5 cursor-pointer group shrink-0"
         >
           <div className="relative">
-            <div className="w-[60px] h-[60px] rounded-full p-[2px] border border-[var(--vybe-border)] group-hover:border-[var(--vybe-accent)] transition-colors flex items-center justify-center">
+            <div className="w-[58px] h-[58px] rounded-full p-[2px] border border-[var(--vybe-border)] group-hover:border-[var(--vybe-text-secondary)] transition-colors flex items-center justify-center">
               <VybeAvatar
                 src={currentUser?.avatarUrl}
-                name={currentUser?.displayName || 'Your Story'}
-                size={54}
-                className="w-[54px] h-[54px]"
+                name={currentUser?.displayName || 'You'}
+                size={52}
+                className="w-[52px] h-[52px]"
               />
             </div>
-            <div className="absolute bottom-0 right-0 p-1 rounded-full bg-[var(--vybe-accent)] text-white keep-white shadow-sm border-2 border-[var(--vybe-bg)]">
+            <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] flex items-center justify-center border-2 border-[var(--vybe-bg)]">
               <Plus className="w-3 h-3 stroke-[3]" />
             </div>
           </div>
-          <span className="text-[11px] text-[var(--vybe-text-secondary)] font-medium truncate max-w-[64px]">
-            Your Story
+          <span className="text-[11px] text-[var(--vybe-text-secondary)] font-medium truncate max-w-[62px]">
+            You
           </span>
         </button>
 
         {/* Peer Stories */}
-        {stories.map((story, idx) => (
-          <button
-            type="button"
-            key={story.id}
-            onClick={() => openStoryViewer(story.author.id, idx)}
-            className="flex flex-col items-center gap-1.5 cursor-pointer group"
-          >
-            <div
-              className={`w-[60px] h-[60px] rounded-full p-[2px] transition-transform group-hover:scale-[1.03] ${
-                story.isViewed
-                  ? 'bg-[var(--vybe-border)]'
-                  : 'bg-gradient-to-tr from-[#7C3AED] via-[#8B5CF6] to-[#2563EB]'
-              }`}
+        {stories.map((story, idx) => {
+          const handleLabel = story.author.username
+            ? `@${story.author.username}`
+            : story.author.displayName.split(' ')[0] || 'member';
+          return (
+            <button
+              type="button"
+              key={story.id}
+              onClick={() => openStoryViewer(story.author.id, idx)}
+              className="flex flex-col items-center gap-1.5 cursor-pointer group shrink-0"
             >
-              <div className="w-full h-full p-[1.5px] bg-[var(--vybe-bg)] rounded-full flex items-center justify-center">
-                <VybeAvatar
-                  src={story.author.avatarUrl}
-                  name={story.author.displayName || story.author.username}
-                  size={52}
-                  className="w-[52px] h-[52px]"
-                />
+              <div
+                className={`w-[58px] h-[58px] rounded-full p-[2px] transition-transform group-hover:scale-[1.03] ${
+                  story.isViewed
+                    ? 'bg-[var(--vybe-border)]'
+                    : 'bg-[var(--vybe-text)]'
+                }`}
+              >
+                <div className="w-full h-full p-[2px] bg-[var(--vybe-bg)] rounded-full flex items-center justify-center">
+                  <VybeAvatar
+                    src={story.author.avatarUrl}
+                    name={story.author.displayName || story.author.username}
+                    size={50}
+                    className="w-[50px] h-[50px]"
+                  />
+                </div>
               </div>
-            </div>
-            <span className="text-[11px] text-[var(--vybe-text)] font-medium truncate max-w-[64px]">
-              {story.author.displayName.split(' ')[0] || story.author.username}
-            </span>
-          </button>
-        ))}
+              <span
+                className={`text-[11px] font-medium truncate max-w-[64px] ${
+                  story.isViewed ? 'text-[var(--vybe-text-muted)]' : 'text-[var(--vybe-text-secondary)]'
+                }`}
+              >
+                {handleLabel}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

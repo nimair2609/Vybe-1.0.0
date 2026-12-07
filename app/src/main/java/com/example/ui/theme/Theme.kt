@@ -32,8 +32,8 @@ object VybeTokens {
     val xs = 6.dp
     val sm = 10.dp
     val md = 14.dp
-    val lg = 18.dp
-    val xl = 22.dp
+    val lg = 16.dp
+    val xl = 20.dp
     val pill = 999.dp
   }
 
@@ -57,6 +57,7 @@ data class VybePalette(
   val textSecondary: Color,
   val textMuted: Color,
   val accent: Color,
+  val onAccent: Color,
   val accentSecondary: Color,
   val success: Color,
   val warning: Color,
@@ -73,8 +74,9 @@ val SocialDarkPalette = VybePalette(
   textPrimary = SocialDarkTextPrimary,
   textSecondary = SocialDarkTextSecondary,
   textMuted = SocialDarkTextMuted,
-  accent = VybeSocialVioletBright,
-  accentSecondary = VybeGrowBlueBright,
+  accent = VybePureWhiteAccent,
+  onAccent = Color.Black,
+  accentSecondary = VybeNeutralSilver,
   success = VybeOnlineGreen,
   warning = VybeWarningAmber,
   danger = VybeDanger
@@ -90,8 +92,9 @@ val SocialLightPalette = VybePalette(
   textPrimary = SocialLightTextPrimary,
   textSecondary = SocialLightTextSecondary,
   textMuted = SocialLightTextMuted,
-  accent = VybeSocialViolet,
-  accentSecondary = VybeGrowBlue,
+  accent = Color(0xFF0A0A0A),
+  onAccent = Color.White,
+  accentSecondary = Color(0xFF525252),
   success = Color(0xFF16A34A),
   warning = Color(0xFFD97706),
   danger = Color(0xFFDC2626)
@@ -107,8 +110,9 @@ val GrowLightPalette = VybePalette(
   textPrimary = GrowLightTextPrimary,
   textSecondary = GrowLightTextSecondary,
   textMuted = GrowLightTextMuted,
-  accent = VybeGrowBlue,
-  accentSecondary = VybeGrowBlueBright,
+  accent = Color(0xFF0A0A0A),
+  onAccent = Color.White,
+  accentSecondary = Color(0xFF525252),
   success = Color(0xFF16A34A),
   warning = Color(0xFFD97706),
   danger = Color(0xFFDC2626)
@@ -124,8 +128,9 @@ val GrowDarkPalette = VybePalette(
   textPrimary = GrowDarkTextPrimary,
   textSecondary = GrowDarkTextSecondary,
   textMuted = GrowDarkTextMuted,
-  accent = Color(0xFF3B82F6),
-  accentSecondary = Color(0xFF38BDF8),
+  accent = VybePureWhiteAccent,
+  onAccent = Color.Black,
+  accentSecondary = VybeNeutralSilver,
   success = VybeOnlineGreen,
   warning = VybeWarningAmber,
   danger = VybeDanger
@@ -136,44 +141,44 @@ val LocalVybeExperienceMode = staticCompositionLocalOf { VybeExperienceMode.SOCI
 val LocalVybePalette = staticCompositionLocalOf { SocialDarkPalette }
 
 private val SocialDarkColorScheme = darkColorScheme(
-  primary = VybeSocialVioletBright,
-  onPrimary = Color.White,
-  primaryContainer = Color(0xFF2E1065),
+  primary = Color.White,
+  onPrimary = Color.Black,
+  primaryContainer = Color(0xFF171717),
   onPrimaryContainer = Color.White,
-  secondary = VybeBrandMagenta,
-  onSecondary = Color.White,
-  secondaryContainer = Color(0xFF831843),
+  secondary = Color(0xFFA1A1A1),
+  onSecondary = Color.Black,
+  secondaryContainer = Color(0xFF171717),
   onSecondaryContainer = Color.White,
-  tertiary = VybeGrowBlueBright,
-  onTertiary = Color.White,
+  tertiary = Color(0xFFA1A1A1),
+  onTertiary = Color.Black,
   background = SocialDarkBackground,
   onBackground = SocialDarkTextPrimary,
   surface = SocialDarkSurface,
   onSurface = SocialDarkTextPrimary,
   surfaceVariant = SocialDarkElevated,
   onSurfaceVariant = SocialDarkTextSecondary,
-  surfaceContainerLowest = Color(0xFF05060A),
-  surfaceContainerLow = Color(0xFF0D0F16),
+  surfaceContainerLowest = Color.Black,
+  surfaceContainerLow = Color(0xFF0A0A0A),
   surfaceContainer = SocialDarkSurface,
   surfaceContainerHigh = SocialDarkElevated,
-  surfaceContainerHighest = Color(0xFF23293A),
+  surfaceContainerHighest = Color(0xFF1F1F1F),
   outline = SocialDarkBorder,
-  outlineVariant = Color(0xFF1C2130),
-  inverseSurface = Color(0xFFF8FAFC),
-  inverseOnSurface = Color(0xFF0F172A),
+  outlineVariant = Color(0xFF1A1A1A),
+  inverseSurface = Color.White,
+  inverseOnSurface = Color.Black,
   error = VybeDanger
 )
 
 private val SocialLightColorScheme = lightColorScheme(
-  primary = VybeSocialViolet,
+  primary = Color(0xFF0A0A0A),
   onPrimary = Color.White,
-  primaryContainer = Color(0xFFEDE9FE),
-  onPrimaryContainer = Color(0xFF2E1065),
-  secondary = VybeBrandMagenta,
+  primaryContainer = Color(0xFFE5E5E5),
+  onPrimaryContainer = Color(0xFF0A0A0A),
+  secondary = Color(0xFF525252),
   onSecondary = Color.White,
-  secondaryContainer = Color(0xFFFCE7F3),
-  onSecondaryContainer = Color(0xFF831843),
-  tertiary = VybeGrowBlue,
+  secondaryContainer = Color(0xFFF2F2F2),
+  onSecondaryContainer = Color(0xFF0A0A0A),
+  tertiary = Color(0xFF525252),
   onTertiary = Color.White,
   background = SocialLightBackground,
   onBackground = SocialLightTextPrimary,
@@ -182,70 +187,19 @@ private val SocialLightColorScheme = lightColorScheme(
   surfaceVariant = SocialLightElevated,
   onSurfaceVariant = SocialLightTextSecondary,
   surfaceContainerLowest = Color.White,
-  surfaceContainerLow = Color(0xFFF8FAFC),
-  surfaceContainer = Color(0xFFF1F5F9),
-  surfaceContainerHigh = Color(0xFFE2E8F0),
-  surfaceContainerHighest = Color(0xFFCBD5E1),
+  surfaceContainerLow = Color(0xFFFAFAFA),
+  surfaceContainer = Color(0xFFF2F2F2),
+  surfaceContainerHigh = Color(0xFFE5E5E5),
+  surfaceContainerHighest = Color(0xFFD4D4D4),
   outline = SocialLightBorder,
-  outlineVariant = Color(0xFFE2E8F0),
-  inverseSurface = Color(0xFF0F172A),
-  inverseOnSurface = Color(0xFFF8FAFC),
+  outlineVariant = Color(0xFFE5E5E5),
+  inverseSurface = Color(0xFF0A0A0A),
+  inverseOnSurface = Color.White,
   error = Color(0xFFDC2626)
 )
 
-private val GrowDarkColorScheme = darkColorScheme(
-  primary = Color(0xFF3B82F6),
-  onPrimary = Color.White,
-  primaryContainer = Color(0xFF1E3A8A),
-  onPrimaryContainer = Color.White,
-  secondary = Color(0xFF38BDF8),
-  onSecondary = Color(0xFF082F49),
-  tertiary = VybeSocialVioletBright,
-  onTertiary = Color.White,
-  background = GrowDarkBackground,
-  onBackground = GrowDarkTextPrimary,
-  surface = GrowDarkSurface,
-  onSurface = GrowDarkTextPrimary,
-  surfaceVariant = GrowDarkElevated,
-  onSurfaceVariant = GrowDarkTextSecondary,
-  surfaceContainerLowest = Color(0xFF070B13),
-  surfaceContainerLow = Color(0xFF0F1523),
-  surfaceContainer = GrowDarkSurface,
-  surfaceContainerHigh = GrowDarkElevated,
-  surfaceContainerHighest = Color(0xFF263349),
-  outline = GrowDarkBorder,
-  outlineVariant = Color(0xFF1E293B),
-  inverseSurface = Color(0xFFF8FAFC),
-  inverseOnSurface = Color(0xFF0F172A),
-  error = VybeDanger
-)
-
-private val GrowLightColorScheme = lightColorScheme(
-  primary = VybeGrowBlue,
-  onPrimary = Color.White,
-  primaryContainer = Color(0xFFDBEAFE),
-  onPrimaryContainer = Color(0xFF1E3A8A),
-  secondary = VybeGrowBlueBright,
-  onSecondary = Color.White,
-  tertiary = VybeSocialViolet,
-  onTertiary = Color.White,
-  background = GrowLightBackground,
-  onBackground = GrowLightTextPrimary,
-  surface = GrowLightSurface,
-  onSurface = GrowLightTextPrimary,
-  surfaceVariant = GrowLightElevated,
-  onSurfaceVariant = GrowLightTextSecondary,
-  surfaceContainerLowest = Color.White,
-  surfaceContainerLow = GrowLightBackground,
-  surfaceContainer = GrowLightElevated,
-  surfaceContainerHigh = Color(0xFFE2E8F0),
-  surfaceContainerHighest = Color(0xFFCBD5E1),
-  outline = GrowLightBorder,
-  outlineVariant = GrowLightBorder,
-  inverseSurface = Color(0xFF0F172A),
-  inverseOnSurface = Color(0xFFF8FAFC),
-  error = Color(0xFFDC2626)
-)
+private val GrowDarkColorScheme = SocialDarkColorScheme
+private val GrowLightColorScheme = SocialLightColorScheme
 
 @Composable
 fun VybeTheme(

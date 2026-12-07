@@ -44,6 +44,7 @@ export async function fetchAudioTracksCatalog(): Promise<AudioTrack[]> {
         genre: r.genre || 'Ambient',
         durationSec: Number(r.duration_sec || 30),
         audioUrl: resolveMediaUrl(r.stream_url),
+        streamUrl: resolveMediaUrl(r.stream_url),
         coverUrl: r.cover_url ? resolveMediaUrl(r.cover_url) : undefined,
         isActive: r.is_active !== false
       }));
@@ -83,14 +84,18 @@ export async function fetchStoryViewersRpc(storyId: string): Promise<StoryViewer
     if (!res.ok) return [];
     const rows = await res.json();
     if (!Array.isArray(rows)) return [];
-    return rows.map((r: any) => ({
-      viewerId: r.viewer_id,
-      username: r.username || 'vybe_member',
-      displayName: r.display_name || r.username || 'VYBE Member',
-      avatarUrl: resolveMediaUrl(r.avatar_url || ''),
-      isVerified: Boolean(r.is_verified),
-      viewedAt: formatRelativeTime(r.viewed_at)
-    }));
+    return rows.map((r: any) => {
+      const ts = formatRelativeTime(r.viewed_at);
+      return {
+        viewerId: r.viewer_id,
+        username: r.username || 'vybe_member',
+        displayName: r.display_name || r.username || 'VYBE Member',
+        avatarUrl: resolveMediaUrl(r.avatar_url || ''),
+        isVerified: Boolean(r.is_verified),
+        viewedAt: ts,
+        timestamp: ts
+      };
+    });
   } catch {
     return [];
   }
@@ -119,11 +124,16 @@ export async function fetchStoryComments(storyId: string): Promise<StoryComment[
 }
 
 export async function submitStoryComment(
-  storyId: string,
-  authorId: string,
-  content: string
-): Promise<StoryComment | null> {
-  if (!UUID_REGEX.test(storyId) || !UUID_REGEX.test(authorId) || !content.trim()) return null;
+  arg1: string | { storyId: string; authorId: string; content: string },
+  storyAuthorId?: string,
+  storyContent?: string
+): Promise<{ ok: boolean; comment?: StoryComment }> {
+  const storyId = typeof arg1 === 'string' ? arg1 : arg1.storyId;
+  const authorId = typeof arg1 === 'string' ? (storyAuthorId || '') : arg1.authorId;
+  const content = typeof arg1 === 'string' ? (storyContent || '') : arg1.content;
+  if (!UUID_REGEX.test(storyId) || !UUID_REGEX.test(authorId) || !content.trim()) {
+    return { ok: false };
+  }
   try {
     const res = await authedFetch(
       `${SUPABASE_URL}/rest/v1/story_comments?select=id,story_id,author_id,content,created_at,profiles:author_id(${STORY_PROFILE_COLUMNS})`,
@@ -137,20 +147,23 @@ export async function submitStoryComment(
       },
       { Prefer: 'return=representation' }
     );
-    if (!res.ok) return null;
+    if (!res.ok) return { ok: false };
     const rows = await res.json();
     const r = Array.isArray(rows) ? rows[0] : rows;
-    if (!r?.id) return null;
+    if (!r?.id) return { ok: false };
     return {
-      id: r.id,
-      storyId: r.story_id,
-      author: r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(authorId),
-      content: r.content || content.trim(),
-      createdAtIso: r.created_at || new Date().toISOString(),
-      timestamp: 'Just now'
+      ok: true,
+      comment: {
+        id: r.id,
+        storyId: r.story_id,
+        author: r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(authorId),
+        content: r.content || content.trim(),
+        createdAtIso: r.created_at || new Date().toISOString(),
+        timestamp: 'Just now'
+      }
     };
   } catch {
-    return null;
+    return { ok: false };
   }
 }
 
@@ -163,12 +176,15 @@ export async function createCircleInSupabase(params: {
   description: string;
   category: string;
   joinMode: 'PUBLIC' | 'PRIVATE' | 'APPROVAL';
-  rules: string[];
+  rules: string[] | string;
   tags: string[];
   avatarUrl?: string;
   bannerUrl?: string;
-}): Promise<{ ok: boolean; community?: Community; error?: string }> {
+}): Promise<{ ok: boolean; community?: Community; circle?: Community; error?: string }> {
   if (!UUID_REGEX.test(params.creatorId)) return { ok: false, error: 'Sign in required.' };
+  const rulesArray = Array.isArray(params.rules)
+    ? params.rules
+    : String(params.rules || '').split('\n').map(s => s.trim()).filter(Boolean);
   const payload = {
     creator_id: params.creatorId,
     name: params.name.trim(),
@@ -176,7 +192,7 @@ export async function createCircleInSupabase(params: {
     category: params.category.trim() || 'Growth',
     join_mode: params.joinMode,
     is_private: params.joinMode !== 'PUBLIC',
-    rules: params.rules.join('\n'),
+    rules: rulesArray.join('\n'),
     tags: params.tags,
     avatar_url: params.avatarUrl || '',
     banner_url: params.bannerUrl || '',
@@ -229,25 +245,23 @@ export async function createCircleInSupabase(params: {
       { Prefer: 'resolution=ignore-duplicates,return=minimal' }
     ).catch(() => null);
 
-    return {
-      ok: true,
-      community: {
-        id: row.id,
-        creatorId: row.creator_id || params.creatorId,
-        name: row.name,
-        description: row.description || '',
-        category: row.category || params.category,
-        avatarUrl: resolveMediaUrl(row.avatar_url || ''),
-        bannerUrl: resolveMediaUrl(row.banner_url || ''),
-        membersCount: Number(row.members_count || 1),
-        isJoined: true,
-        isPending: false,
-        joinMode: params.joinMode,
-        myRole: 'OWNER',
-        rules: params.rules,
-        tags: params.tags
-      }
+    const communityObj: Community = {
+      id: row.id,
+      creatorId: row.creator_id || params.creatorId,
+      name: row.name,
+      description: row.description || '',
+      category: row.category || params.category,
+      avatarUrl: resolveMediaUrl(row.avatar_url || ''),
+      bannerUrl: resolveMediaUrl(row.banner_url || ''),
+      membersCount: Number(row.members_count || 1),
+      isJoined: true,
+      isPending: false,
+      joinMode: params.joinMode,
+      myRole: 'OWNER',
+      rules: rulesArray,
+      tags: params.tags
     };
+    return { ok: true, community: communityObj, circle: communityObj };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Network error creating Circle.' };
   }
@@ -306,10 +320,13 @@ export async function fetchCircleMembers(communityId: string): Promise<CircleMem
 }
 
 export async function reviewCircleMemberRequestRpc(
-  communityId: string,
-  targetUserId: string,
-  approve: boolean
+  arg1: string | { communityId: string; targetUserId: string; approve: boolean },
+  arg2?: string,
+  arg3?: boolean
 ): Promise<{ ok: boolean; error?: string }> {
+  const communityId = typeof arg1 === 'string' ? arg1 : arg1.communityId;
+  const targetUserId = typeof arg1 === 'string' ? (arg2 || '') : arg1.targetUserId;
+  const approve = typeof arg1 === 'string' ? Boolean(arg3) : arg1.approve;
   try {
     const res = await authedFetch(`${SUPABASE_URL}/rest/v1/rpc/review_circle_member_request`, {
       method: 'POST',
@@ -330,10 +347,13 @@ export async function reviewCircleMemberRequestRpc(
 }
 
 export async function setCircleMemberRoleRpc(
-  communityId: string,
-  targetUserId: string,
-  role: 'MODERATOR' | 'MEMBER'
+  arg1: string | { communityId: string; targetUserId: string; role: 'MODERATOR' | 'MEMBER' },
+  arg2?: string,
+  arg3?: 'MODERATOR' | 'MEMBER'
 ): Promise<{ ok: boolean; error?: string }> {
+  const communityId = typeof arg1 === 'string' ? arg1 : arg1.communityId;
+  const targetUserId = typeof arg1 === 'string' ? (arg2 || '') : arg1.targetUserId;
+  const role = typeof arg1 === 'string' ? (arg3 || 'MEMBER') : arg1.role;
   try {
     const res = await authedFetch(`${SUPABASE_URL}/rest/v1/rpc/set_circle_member_role`, {
       method: 'POST',
@@ -378,6 +398,7 @@ export async function fetchCirclePosts(communityId: string): Promise<CirclePost[
       content: r.content || '',
       mediaUrl: r.media_url ? resolveMediaUrl(r.media_url) : undefined,
       postKind: r.post_type === 'ANNOUNCEMENT' ? 'ANNOUNCEMENT' : 'POST',
+      postType: r.post_type || 'DISCUSSION',
       isPinned: Boolean(r.is_pinned),
       likesCount: Number(r.likes_count || 0),
       commentsCount: Number(r.comments_count || 0),
@@ -395,8 +416,10 @@ export async function createCirclePostInSupabase(params: {
   title?: string;
   content: string;
   postKind?: 'DISCUSSION' | 'ANNOUNCEMENT' | 'RESOURCE';
+  postType?: 'DISCUSSION' | 'ANNOUNCEMENT' | 'RESOURCE';
   mediaUrl?: string;
 }): Promise<{ ok: boolean; post?: CirclePost; error?: string }> {
+  const kind = params.postKind || params.postType || 'DISCUSSION';
   try {
     let res = await authedFetch(
       `${SUPABASE_URL}/rest/v1/community_posts?select=id,community_id,author_id,title,content,media_url,post_type,is_pinned,likes_count,comments_count,created_at,profiles:author_id(${STORY_PROFILE_COLUMNS})`,
@@ -407,7 +430,7 @@ export async function createCirclePostInSupabase(params: {
           author_id: params.authorId,
           title: (params.title || 'Circle Update').trim(),
           content: params.content.trim(),
-          post_type: params.postKind || 'DISCUSSION',
+          post_type: kind,
           media_url: params.mediaUrl || null
         })
       },
@@ -445,6 +468,7 @@ export async function createCirclePostInSupabase(params: {
         content: r.content,
         mediaUrl: r.media_url ? resolveMediaUrl(r.media_url) : undefined,
         postKind: r.post_type === 'ANNOUNCEMENT' ? 'ANNOUNCEMENT' : 'POST',
+        postType: r.post_type || kind,
         isPinned: Boolean(r.is_pinned),
         likesCount: 0,
         commentsCount: 0,
@@ -501,6 +525,7 @@ export async function fetchCirclePolls(communityId: string, myUserId?: string): 
         allowMultiple: Boolean(p.allow_multiple),
         endsAtIso: p.closes_at || undefined,
         myVoteOptionIds,
+        mySelectedOptionIds: myVoteOptionIds,
         createdAtIso: p.created_at || new Date().toISOString()
       };
     });
@@ -514,7 +539,7 @@ export async function createCirclePollInSupabase(params: {
   creatorId: string;
   question: string;
   options: string[];
-}): Promise<boolean> {
+}): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await authedFetch(
       `${SUPABASE_URL}/rest/v1/community_polls`,
@@ -529,9 +554,9 @@ export async function createCirclePollInSupabase(params: {
       },
       { Prefer: 'return=minimal' }
     );
-    return res.ok;
-  } catch {
-    return false;
+    return res.ok ? { ok: true } : { ok: false, error: `Could not create poll (${res.status}).` };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error.' };
   }
 }
 
@@ -575,13 +600,15 @@ export async function fetchCircleEvents(communityId: string, myUserId?: string):
         ? e.community_event_rsvps
         : [];
       const myRsvpRow = myUserId ? rsvps.find(r => r.user_id === myUserId) : undefined;
+      const evType: 'ONLINE' | 'IN_PERSON' = e.event_type === 'IN_PERSON' ? 'IN_PERSON' : 'ONLINE';
       return {
         id: e.id,
         communityId: e.community_id,
         creator: e.profiles ? mapSupabaseProfileToUser(e.profiles) : buildFallbackMinimalUser(e.creator_id),
         title: e.title || 'Circle Event',
         description: e.description || '',
-        eventType: e.event_type === 'IN_PERSON' ? 'IN_PERSON' : 'ONLINE',
+        eventType: evType,
+        eventMode: evType,
         locationOrLink: e.location_or_link || '',
         startsAtIso: e.starts_at || new Date().toISOString(),
         goingCount: rsvps.filter(r => r.status === 'GOING').length,
@@ -608,7 +635,7 @@ export async function createCircleEventInSupabase(params: {
   eventType: 'ONLINE' | 'IN_PERSON';
   locationOrLink: string;
   startsAtIso: string;
-}): Promise<boolean> {
+}): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await authedFetch(
       `${SUPABASE_URL}/rest/v1/community_events`,
@@ -626,9 +653,9 @@ export async function createCircleEventInSupabase(params: {
       },
       { Prefer: 'return=minimal' }
     );
-    return res.ok;
-  } catch {
-    return false;
+    return res.ok ? { ok: true } : { ok: false, error: `Could not create event (${res.status}).` };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error.' };
   }
 }
 
@@ -667,16 +694,20 @@ export async function fetchCircleResources(communityId: string): Promise<CircleR
     if (!res.ok) return [];
     const rows = await res.json();
     if (!Array.isArray(rows)) return [];
-    return rows.map((r: any) => ({
-      id: r.id,
-      communityId: r.community_id,
-      uploader: r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(r.creator_id),
-      title: r.title || 'Resource',
-      description: r.description || '',
-      resourceType: (r.resource_type === 'FILE' || r.resource_type === 'GUIDE' ? r.resource_type : 'LINK') as any,
-      resourceUrl: resolveMediaUrl(r.resource_url || ''),
-      createdAtIso: r.created_at || new Date().toISOString()
-    }));
+    return rows.map((r: any) => {
+      const uploader = r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(r.creator_id);
+      return {
+        id: r.id,
+        communityId: r.community_id,
+        uploader,
+        authorName: uploader.displayName || uploader.username,
+        title: r.title || 'Resource',
+        description: r.description || '',
+        resourceType: (r.resource_type === 'FILE' || r.resource_type === 'GUIDE' || r.resource_type === 'TOOL' ? r.resource_type : 'LINK') as any,
+        resourceUrl: resolveMediaUrl(r.resource_url || ''),
+        createdAtIso: r.created_at || new Date().toISOString()
+      };
+    });
   } catch {
     return [];
   }
@@ -687,9 +718,9 @@ export async function addCircleResourceInSupabase(params: {
   creatorId: string;
   title: string;
   description: string;
-  resourceType: 'LINK' | 'FILE' | 'GUIDE';
+  resourceType: 'LINK' | 'FILE' | 'GUIDE' | 'TOOL' | 'TEMPLATE';
   resourceUrl: string;
-}): Promise<boolean> {
+}): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await authedFetch(
       `${SUPABASE_URL}/rest/v1/community_resources`,
@@ -706,9 +737,9 @@ export async function addCircleResourceInSupabase(params: {
       },
       { Prefer: 'return=minimal' }
     );
-    return res.ok;
-  } catch {
-    return false;
+    return res.ok ? { ok: true } : { ok: false, error: `Could not share resource (${res.status}).` };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error.' };
   }
 }
 
@@ -760,3 +791,45 @@ export async function submitCircleReportInSupabase(params: {
     return { ok: false, error: err?.message || 'Network error.' };
   }
 }
+
+export async function fetchCircleWorkspaceData(
+  communityId: string,
+  myUserId?: string,
+  _creatorId?: string
+): Promise<{
+  posts: CirclePost[];
+  polls: CirclePoll[];
+  events: CircleEvent[];
+  resources: CircleResource[];
+  members: CircleMember[];
+}> {
+  const [posts, polls, events, resources, members] = await Promise.all([
+    fetchCirclePosts(communityId),
+    fetchCirclePolls(communityId, myUserId),
+    fetchCircleEvents(communityId, myUserId),
+    fetchCircleResources(communityId),
+    fetchCircleMembers(communityId)
+  ]);
+  return { posts, polls, events, resources, members };
+}
+
+export async function removeCircleMember(communityId: string, targetUserId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(communityId) || !UUID_REGEX.test(targetUserId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/community_members?community_id=eq.${encodeURIComponent(communityId)}&user_id=eq.${encodeURIComponent(targetUserId)}`,
+      { method: 'DELETE' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export const createCirclePost = createCirclePostInSupabase;
+export const createCirclePoll = createCirclePollInSupabase;
+export const voteCirclePoll = voteCirclePollInSupabase;
+export const createCircleEvent = createCircleEventInSupabase;
+export const rsvpCircleEvent = rsvpCircleEventInSupabase;
+export const addCircleResource = addCircleResourceInSupabase;
+export const submitCircleReport = submitCircleReportInSupabase;

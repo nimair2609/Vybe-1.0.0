@@ -177,10 +177,10 @@ class VybeUpgradeVerificationTest {
   @Test
   fun `5 reaction gesture button supports quick tap press hold drag selection and outside release cancel`() {
     assertEquals(
-      listOf(VybeReaction.LOVE, VybeReaction.FLAME, VybeReaction.LAUGH, VybeReaction.WOW, VybeReaction.SAD),
+      listOf(VybeReaction.LOVE, VybeReaction.CLAP, VybeReaction.FLAME, VybeReaction.RESPECT),
       VybeReaction.values().toList()
     )
-    assertEquals("🫰", VybeReaction.LOVE.emoji)
+    assertEquals("♥", VybeReaction.LOVE.emoji)
 
     var defaultToggled = 0
     var selectedReaction: VybeReaction? = null

@@ -134,8 +134,9 @@ fun MainScreen(viewModel: VybeViewModel) {
           MainTab.FEED -> HomeScreen(viewModel, showTopHeader = false)
           MainTab.EXPLORE -> ExploreScreen(viewModel, showTopBrandRow = false)
           MainTab.CREATE -> CreatePostScreen(viewModel)
-          MainTab.PROFILE -> UserProfileScreen(viewModel, forceOwnProfile = true, showTopOverlay = false)
           MainTab.INBOX -> InboxScreen(viewModel, embeddedInMainScreen = true)
+          MainTab.VYBES -> ReelsViewerScreen(viewModel)
+          MainTab.PROFILE -> UserProfileScreen(viewModel, forceOwnProfile = true, showTopOverlay = false)
           MainTab.MOOD_ZONES -> MoodZonesScreen(viewModel)
           MainTab.CROSSED_PATHS -> CrossedPathsScreen(viewModel)
         }
@@ -187,7 +188,7 @@ private fun SocialBottomBar(
       modifier = Modifier.weight(1f)
     )
 
-    // Center elevated + Create circular FAB
+    // Center elevated + Create circular FAB matching reference image (pure white circle, black plus icon)
     Box(
       contentAlignment = Alignment.Center,
       modifier = Modifier.weight(1f)
@@ -195,17 +196,17 @@ private fun SocialBottomBar(
       Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-          .size(48.dp)
+          .size(46.dp)
           .clip(CircleShape)
-          .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue)))
+          .background(Color.White)
           .clickable { onCreateClick() }
           .testTag("nav_tab_create")
       ) {
         Icon(
           imageVector = Icons.Filled.Add,
           contentDescription = "Create Post or Story",
-          tint = Color.White,
-          modifier = Modifier.size(26.dp)
+          tint = Color.Black,
+          modifier = Modifier.size(24.dp)
         )
       }
     }

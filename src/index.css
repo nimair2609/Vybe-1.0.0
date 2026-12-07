@@ -5,110 +5,116 @@
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
 
-  /* Default: VYBE Social Dark (Editorial Obsidian) */
-  --vybe-bg: #090A0F;
-  --vybe-surface: #12151E;
-  --vybe-elevated: #191D29;
-  --vybe-border: #23293A;
-  --vybe-text: #F8FAFC;
-  --vybe-text-secondary: #A1ACBE;
-  --vybe-text-muted: #64748B;
-  --vybe-accent: #8B5CF6;
-  --vybe-accent-strong: #7C3AED;
-  --vybe-accent-soft: rgba(139, 92, 246, 0.14);
-  --vybe-accent-secondary: #00C6FF;
-  --vybe-accent-tint: rgba(124, 58, 237, 0.14);
-  --vybe-nav-bg: rgba(12, 14, 20, 0.92);
-  --vybe-hero-start: #1E1B4B;
-  --vybe-hero-end: #131620;
+  /* Default: VYBE Pure Black Social Identity */
+  --vybe-bg: #000000;
+  --vybe-surface: #101010;
+  --vybe-elevated: #171717;
+  --vybe-border: #242424;
+  --vybe-text: #FFFFFF;
+  --vybe-text-secondary: #A1A1A1;
+  --vybe-text-muted: #707070;
+  --vybe-accent: #FFFFFF;
+  --vybe-on-accent: #000000;
+  --vybe-accent-strong: #E5E5E5;
+  --vybe-accent-soft: rgba(255, 255, 255, 0.08);
+  --vybe-accent-secondary: #A1A1A1;
+  --vybe-accent-tint: rgba(255, 255, 255, 0.10);
+  --vybe-nav-bg: rgba(0, 0, 0, 0.94);
+  --vybe-hero-start: #101010;
+  --vybe-hero-end: #000000;
 }
 
 html[data-mode="social"][data-theme="light"] {
-  --vybe-bg: #F8FAFC;
+  --vybe-bg: #FAFAFA;
   --vybe-surface: #FFFFFF;
-  --vybe-elevated: #F1F5F9;
-  --vybe-border: #E2E8F0;
-  --vybe-text: #0F172A;
-  --vybe-text-secondary: #475569;
-  --vybe-text-muted: #64748B;
-  --vybe-accent: #7C3AED;
-  --vybe-accent-strong: #6D28D9;
-  --vybe-accent-soft: rgba(124, 58, 237, 0.11);
-  --vybe-accent-secondary: #2563EB;
-  --vybe-accent-tint: rgba(124, 58, 237, 0.10);
-  --vybe-nav-bg: rgba(255, 255, 255, 0.94);
-  --vybe-hero-start: #EDE9FE;
-  --vybe-hero-end: #E0E7FF;
+  --vybe-elevated: #F2F2F2;
+  --vybe-border: #E5E5E5;
+  --vybe-text: #0A0A0A;
+  --vybe-text-secondary: #525252;
+  --vybe-text-muted: #8C8C8C;
+  --vybe-accent: #0A0A0A;
+  --vybe-on-accent: #FFFFFF;
+  --vybe-accent-strong: #171717;
+  --vybe-accent-soft: rgba(10, 10, 10, 0.07);
+  --vybe-accent-secondary: #525252;
+  --vybe-accent-tint: rgba(10, 10, 10, 0.08);
+  --vybe-nav-bg: rgba(255, 255, 255, 0.96);
+  --vybe-hero-start: #F5F5F5;
+  --vybe-hero-end: #FFFFFF;
 }
 
-html[data-mode="grow"][data-theme="light"],
+html[data-mode="grow"][data-theme="dark"],
 html[data-mode="grow"] {
-  --vybe-bg: #F6F8FC;
+  --vybe-bg: #000000;
+  --vybe-surface: #101010;
+  --vybe-elevated: #171717;
+  --vybe-border: #242424;
+  --vybe-text: #FFFFFF;
+  --vybe-text-secondary: #A1A1A1;
+  --vybe-text-muted: #707070;
+  --vybe-accent: #FFFFFF;
+  --vybe-on-accent: #000000;
+  --vybe-accent-strong: #E5E5E5;
+  --vybe-accent-soft: rgba(255, 255, 255, 0.08);
+  --vybe-accent-secondary: #A1A1A1;
+  --vybe-accent-tint: rgba(255, 255, 255, 0.10);
+  --vybe-nav-bg: rgba(0, 0, 0, 0.94);
+  --vybe-hero-start: #101010;
+  --vybe-hero-end: #000000;
+}
+
+html[data-mode="grow"][data-theme="light"] {
+  --vybe-bg: #FAFAFA;
   --vybe-surface: #FFFFFF;
-  --vybe-elevated: #EEF2F7;
-  --vybe-border: #E2E8F0;
-  --vybe-text: #0F172A;
-  --vybe-text-secondary: #475569;
-  --vybe-text-muted: #64748B;
-  --vybe-accent: #2563EB;
-  --vybe-accent-strong: #1D4ED8;
-  --vybe-accent-soft: rgba(37, 99, 235, 0.11);
-  --vybe-accent-secondary: #0284C7;
-  --vybe-accent-tint: rgba(37, 99, 235, 0.10);
-  --vybe-nav-bg: rgba(255, 255, 255, 0.95);
-  --vybe-hero-start: #EDE9FE;
-  --vybe-hero-end: #DBEAFE;
+  --vybe-elevated: #F2F2F2;
+  --vybe-border: #E5E5E5;
+  --vybe-text: #0A0A0A;
+  --vybe-text-secondary: #525252;
+  --vybe-text-muted: #8C8C8C;
+  --vybe-accent: #0A0A0A;
+  --vybe-on-accent: #FFFFFF;
+  --vybe-accent-strong: #171717;
+  --vybe-accent-soft: rgba(10, 10, 10, 0.07);
+  --vybe-accent-secondary: #525252;
+  --vybe-accent-tint: rgba(10, 10, 10, 0.08);
+  --vybe-nav-bg: rgba(255, 255, 255, 0.96);
+  --vybe-hero-start: #F5F5F5;
+  --vybe-hero-end: #FFFFFF;
 }
 
-html[data-mode="grow"][data-theme="dark"] {
-  --vybe-bg: #0B101B;
-  --vybe-surface: #111827;
-  --vybe-elevated: #1E293B;
-  --vybe-border: #263348;
-  --vybe-text: #F8FAFC;
-  --vybe-text-secondary: #94A3B8;
-  --vybe-text-muted: #64748B;
-  --vybe-accent: #3B82F6;
-  --vybe-accent-strong: #2563EB;
-  --vybe-accent-soft: rgba(59, 130, 246, 0.15);
-  --vybe-accent-secondary: #0EA5E9;
-  --vybe-accent-tint: rgba(59, 130, 246, 0.16);
-  --vybe-nav-bg: rgba(13, 19, 34, 0.95);
-  --vybe-hero-start: #1E1B4B;
-  --vybe-hero-end: #0F172A;
-}
-
-/* Enterprise SaaS Admin Command Center Tokens */
+/* Enterprise Admin Portal Tokens (Monochrome Pure Dark + Clean Light) */
 html[data-mode="admin"][data-theme="dark"] {
-  --vybe-bg: #080C16;
-  --vybe-surface: #0F1627;
-  --vybe-elevated: #172035;
-  --vybe-border: #222F4A;
-  --vybe-text: #F8FAFC;
-  --vybe-text-secondary: #94A3B8;
-  --vybe-text-muted: #64748B;
-  --vybe-accent: #8B5CF6;
-  --vybe-accent-strong: #7C3AED;
-  --vybe-accent-soft: rgba(139, 92, 246, 0.16);
-  --vybe-accent-secondary: #0EA5E9;
-  --vybe-accent-tint: rgba(14, 165, 233, 0.14);
-  --vybe-nav-bg: rgba(12, 18, 32, 0.94);
+  --vybe-bg: #000000;
+  --vybe-surface: #101010;
+  --vybe-elevated: #171717;
+  --vybe-border: #242424;
+  --vybe-text: #FFFFFF;
+  --vybe-text-secondary: #A1A1A1;
+  --vybe-text-muted: #707070;
+  --vybe-accent: #FFFFFF;
+  --vybe-on-accent: #000000;
+  --vybe-accent-strong: #E5E5E5;
+  --vybe-accent-soft: rgba(255, 255, 255, 0.08);
+  --vybe-accent-secondary: #A1A1A1;
+  --vybe-accent-tint: rgba(255, 255, 255, 0.10);
+  --vybe-nav-bg: rgba(0, 0, 0, 0.96);
 }
 
 html[data-mode="admin"][data-theme="light"] {
-  --vybe-bg: #F4F6FA;
+  --vybe-bg: #FAFAFA;
   --vybe-surface: #FFFFFF;
-  --vybe-elevated: #F1F5F9;
-  --vybe-border: #E2E8F0;
-  --vybe-text: #0F172A;
-  --vybe-text-secondary: #475569;
-  --vybe-text-muted: #64748B;
-  --vybe-accent: #7C3AED;
-  --vybe-accent-strong: #6D28D9;
-  --vybe-accent-soft: rgba(124, 58, 237, 0.10);
-  --vybe-accent-secondary: #0284C7;
-  --vybe-accent-tint: rgba(2, 132, 199, 0.10);
-  --vybe-nav-bg: rgba(255, 255, 255, 0.95);
+  --vybe-elevated: #F2F2F2;
+  --vybe-border: #E5E5E5;
+  --vybe-text: #0A0A0A;
+  --vybe-text-secondary: #525252;
+  --vybe-text-muted: #8C8C8C;
+  --vybe-accent: #0A0A0A;
+  --vybe-on-accent: #FFFFFF;
+  --vybe-accent-strong: #171717;
+  --vybe-accent-soft: rgba(10, 10, 10, 0.07);
+  --vybe-accent-secondary: #525252;
+  --vybe-accent-tint: rgba(10, 10, 10, 0.08);
+  --vybe-nav-bg: rgba(255, 255, 255, 0.96);
 }
 
 body {
@@ -123,7 +129,6 @@ h1, h2, h3, h4, .brand-font {
   font-family: var(--font-display);
 }
 
-/* Semantic surface overrides so existing components seamlessly honor Social/Grow/Admin & Dark/Light tokens */
 .vybe-app-shell {
   background-color: var(--vybe-bg) !important;
   color: var(--vybe-text) !important;
@@ -141,10 +146,12 @@ h1, h2, h3, h4, .brand-font {
   color: var(--vybe-text);
 }
 
+/* Map legacy color classes cleanly to Pure Black / Light semantic tokens */
 html[data-theme="light"] .vybe-app-shell .bg-\[\#060714\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#090A0F\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#090D1C\],
-html[data-theme="light"] .vybe-app-shell .bg-\[\#0a0f1d\] {
+html[data-theme="light"] .vybe-app-shell .bg-\[\#0a0f1d\],
+html[data-theme="light"] .vybe-app-shell .bg-\[\#000000\] {
   background-color: var(--vybe-bg) !important;
 }
 
@@ -160,13 +167,15 @@ html[data-theme="light"] .vybe-app-shell .bg-\[\#0C0E14\]\/95 {
 html[data-theme="light"] .vybe-app-shell .bg-\[\#101322\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#10162B\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#0B0F1F\],
-html[data-theme="light"] .vybe-app-shell .bg-\[\#12151E\] {
+html[data-theme="light"] .vybe-app-shell .bg-\[\#12151E\],
+html[data-theme="light"] .vybe-app-shell .bg-\[\#101010\] {
   background-color: var(--vybe-surface) !important;
 }
 
 html[data-theme="light"] .vybe-app-shell .bg-\[\#1A1F36\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#191D29\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#151C33\],
+html[data-theme="light"] .vybe-app-shell .bg-\[\#171717\],
 html[data-theme="light"] .vybe-app-shell .bg-\[\#1A1F36\]\/60 {
   background-color: var(--vybe-elevated) !important;
 }
@@ -178,7 +187,8 @@ html[data-theme="light"] .vybe-app-shell .border-\[\#262E4A\]\/50,
 html[data-theme="light"] .vybe-app-shell .border-\[\#262E4A\]\/40,
 html[data-theme="light"] .vybe-app-shell .border-\[\#262E4A\]\/30,
 html[data-theme="light"] .vybe-app-shell .border-\[\#263152\],
-html[data-theme="light"] .vybe-app-shell .border-\[\#23293A\] {
+html[data-theme="light"] .vybe-app-shell .border-\[\#23293A\],
+html[data-theme="light"] .vybe-app-shell .border-\[\#242424\] {
   border-color: var(--vybe-border) !important;
 }
 
@@ -194,20 +204,24 @@ html[data-theme="light"] .vybe-app-shell .text-gray-500:not(.keep-white) {
   color: var(--vybe-text-secondary) !important;
 }
 
-/* Map legacy dark classes inside dark mode cleanly to unified obsidian tokens */
+/* Map legacy dark classes inside dark mode cleanly to pure black tokens */
 html[data-theme="dark"] .vybe-app-shell .bg-\[\#060714\],
+html[data-theme="dark"] .vybe-app-shell .bg-\[\#090A0F\],
 html[data-theme="dark"] .vybe-app-shell .bg-\[\#0a0f1d\] {
   background-color: var(--vybe-bg) !important;
 }
-html[data-theme="dark"] .vybe-app-shell .bg-\[\#101322\] {
+html[data-theme="dark"] .vybe-app-shell .bg-\[\#101322\],
+html[data-theme="dark"] .vybe-app-shell .bg-\[\#12151E\] {
   background-color: var(--vybe-surface) !important;
 }
-html[data-theme="dark"] .vybe-app-shell .bg-\[\#1A1F36\] {
+html[data-theme="dark"] .vybe-app-shell .bg-\[\#1A1F36\],
+html[data-theme="dark"] .vybe-app-shell .bg-\[\#191D29\] {
   background-color: var(--vybe-elevated) !important;
 }
 html[data-theme="dark"] .vybe-app-shell .border-\[\#262E4A\],
 html[data-theme="dark"] .vybe-app-shell .border-\[\#262E4A\]\/80,
-html[data-theme="dark"] .vybe-app-shell .border-\[\#262E4A\]\/60 {
+html[data-theme="dark"] .vybe-app-shell .border-\[\#262E4A\]\/60,
+html[data-theme="dark"] .vybe-app-shell .border-\[\#23293A\] {
   border-color: var(--vybe-border) !important;
 }
 
@@ -228,3 +242,64 @@ html[data-theme="dark"] .vybe-app-shell .border-\[\#262E4A\]\/60 {
 .animate-fade-in {
   animation: fadeIn 0.2s ease-out;
 }
+
+@keyframes vybeFingerHeartFloat {
+  0% { opacity: 0.95; transform: translate(0, 0) scale(0.7); }
+  100% { opacity: 0; transform: translate(var(--fh-dx, 0px), var(--fh-dy, -32px)) scale(1.1); }
+}
+
+@keyframes vybeFingerHeartCenterBurst {
+  0% { opacity: 0; transform: scale(0.45); }
+  25% { opacity: 1; transform: scale(1.12); }
+  75% { opacity: 1; transform: scale(0.98); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+@keyframes vybeClapHandLeft {
+  0% { opacity: 0; transform: translate(-110px, -110px) rotate(138deg) scale(0.75); }
+  26% { opacity: 1; transform: translate(22px, -8px) rotate(146deg) scale(1.04); }
+  38% { opacity: 1; transform: translate(12px, -14px) rotate(142deg) scale(1); }
+  76% { opacity: 1; transform: translate(18px, -10px) rotate(144deg) scale(1); }
+  100% { opacity: 0; transform: translate(0px, -24px) rotate(142deg) scale(0.92); }
+}
+
+@keyframes vybeClapHandRight {
+  0% { opacity: 0; transform: translate(110px, 125px) rotate(-32deg) scale(0.75); }
+  26% { opacity: 1; transform: translate(-22px, 10px) rotate(-24deg) scale(1.04); }
+  38% { opacity: 1; transform: translate(-12px, 16px) rotate(-28deg) scale(1); }
+  76% { opacity: 1; transform: translate(-18px, 12px) rotate(-26deg) scale(1); }
+  100% { opacity: 0; transform: translate(0px, 26px) rotate(-28deg) scale(0.92); }
+}
+
+@keyframes vybeClapShockwave {
+  0% { opacity: 0; transform: scale(0.35); }
+  25% { opacity: 0.9; transform: scale(0.6); }
+  80% { opacity: 0.25; transform: scale(2.8); }
+  100% { opacity: 0; transform: scale(3.4); }
+}
+
+@keyframes vybeClapShockwaveSecondary {
+  0% { opacity: 0; transform: scale(0.2); }
+  28% { opacity: 0.65; transform: scale(0.5); }
+  100% { opacity: 0; transform: scale(4.1); }
+}
+
+@keyframes vybeClapScreenFlash {
+  0%, 20% { opacity: 0; }
+  27% { opacity: 0.14; }
+  55%, 100% { opacity: 0; }
+}
+
+@keyframes vybeClapCoreFlash {
+  0%, 20% { opacity: 0; transform: scale(0.3); }
+  27% { opacity: 0.95; transform: scale(1.45); }
+  65%, 100% { opacity: 0; transform: scale(2.2); }
+}
+
+@keyframes vybeClapLabelPop {
+  0%, 22% { opacity: 0; transform: translateY(10px) scale(0.85); }
+  35% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.95); }
+}
+

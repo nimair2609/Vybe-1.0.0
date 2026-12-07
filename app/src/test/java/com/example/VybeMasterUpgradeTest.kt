@@ -414,7 +414,7 @@ class VybeMasterUpgradeTest {
 
   @Test
   fun `VybeUniversalReaction supports scroll cancellation press hold drag release selector and universal deduplicated reactions`() {
-    assertEquals("VYBE", VybeReaction.LOVE.label)
+    assertEquals("Love", VybeReaction.LOVE.label)
     assertEquals(VybeReaction.LOVE, VybeReaction.fromWire("VYBE_PULSE"))
 
     var currentReaction by mutableStateOf<VybeReaction?>(null)
@@ -475,7 +475,7 @@ class VybeMasterUpgradeTest {
     }
     composeTestRule.waitForIdle()
 
-    assertEquals("Press-hold-drag-release onto second slot must select FLAME", VybeReaction.FLAME, currentReaction)
+    assertEquals("Press-hold-drag-release onto second slot must select CLAP", VybeReaction.CLAP, currentReaction)
     assertEquals(11, count)
 
     // 3. Backend deduplication & switching across Posts, Comments, and Stories
@@ -526,10 +526,10 @@ class VybeMasterUpgradeTest {
     var updatedComment = repository.posts.value.first { it.id == post.id }.comments.first()
     assertEquals(3, updatedComment.likesCount)
     assertEquals(VybeReaction.LOVE, updatedComment.userReaction)
-    repository.reactToComment(post.id, comment.id, VybeReaction.WOW)
+    repository.reactToComment(post.id, comment.id, VybeReaction.RESPECT)
     updatedComment = repository.posts.value.first { it.id == post.id }.comments.first()
     assertEquals("Switching comment reaction must keep single user count", 3, updatedComment.likesCount)
-    assertEquals(VybeReaction.WOW, updatedComment.userReaction)
+    assertEquals(VybeReaction.RESPECT, updatedComment.userReaction)
 
     // Story reaction apply, switch, and toggle off
     repository.reactToStory(story.id, VybeReaction.LOVE)

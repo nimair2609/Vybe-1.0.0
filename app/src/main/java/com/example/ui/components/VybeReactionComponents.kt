@@ -48,19 +48,17 @@ import com.example.data.model.VybeReaction
 import com.example.ui.theme.*
 
 fun reactionColor(reaction: VybeReaction): Color = when (reaction) {
-  VybeReaction.LOVE -> VybePulseVioletGlow  // Signature VYBE Blue-Purple Energy Pulse
-  VybeReaction.FLAME -> Color(0xFFEF4444)   // Vivid Flame Coral
-  VybeReaction.LAUGH -> Color(0xFFF59E0B)   // Amber / Gold Laugh
-  VybeReaction.WOW -> Color(0xFF00F0FF)     // Neon Wow Cyan
-  VybeReaction.SAD -> Color(0xFF3B82F6)     // Ocean Sad Blue
+  VybeReaction.LOVE -> Color(0xFFFF3B5C)    // Crisp crimson heart
+  VybeReaction.CLAP -> Color(0xFFFFFFFF)    // Signature pure white VYBE CLAP
+  VybeReaction.FLAME -> Color(0xFFF59E0B)   // Warm amber flame
+  VybeReaction.RESPECT -> Color(0xFFE5E5E5) // Neutral silver sparkle
 }
 
 fun reactionGradient(reaction: VybeReaction): Brush = when (reaction) {
-  VybeReaction.LOVE -> Brush.linearGradient(listOf(VybePulseBlueStart, VybePulseIndigoMid, VybePulsePurpleEnd))
-  VybeReaction.FLAME -> Brush.linearGradient(listOf(Color(0xFFEF4444), Color(0xFFF97316)))
-  VybeReaction.LAUGH -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFFBBF24)))
-  VybeReaction.WOW -> Brush.linearGradient(listOf(Color(0xFF00F0FF), Color(0xFF38BDF8)))
-  VybeReaction.SAD -> Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF6366F1)))
+  VybeReaction.LOVE -> Brush.linearGradient(listOf(Color(0xFFFF3B5C), Color(0xFFE11D48)))
+  VybeReaction.CLAP -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFA1A1A1)))
+  VybeReaction.FLAME -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEF4444)))
+  VybeReaction.RESPECT -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFF707070)))
 }
 
 fun moodOutlineVector(mood: MoodType): ImageVector = when (mood) {
@@ -92,19 +90,78 @@ fun VybeMoodOutlineIcon(
 
 fun reactionOutlineVector(reaction: VybeReaction): ImageVector = when (reaction) {
   VybeReaction.LOVE -> Icons.Outlined.FavoriteBorder
+  VybeReaction.CLAP -> Icons.Outlined.PanToolAlt
   VybeReaction.FLAME -> Icons.Outlined.LocalFireDepartment
-  VybeReaction.LAUGH -> Icons.Outlined.SentimentVerySatisfied
-  VybeReaction.WOW -> Icons.Outlined.Bolt
-  VybeReaction.SAD -> Icons.Outlined.SentimentDissatisfied
+  VybeReaction.RESPECT -> Icons.Outlined.AutoAwesome
 }
 
 /**
- * Custom VYBE-branded reaction icon for the 5 official reactions:
- * 1. Finger Heart [Default]
- * 2. Flame
- * 3. Laugh
- * 4. Spark / Bolt
- * 5. Empathy
+ * Sculpted double-hand clap vector icon for VYBE CLAP reaction.
+ */
+@Composable
+fun VybeClapGlyphIcon(
+  size: Dp = 20.dp,
+  tint: Color = Color.White,
+  filled: Boolean = false,
+  modifier: Modifier = Modifier
+) {
+  Canvas(modifier = modifier.size(size)) {
+    val w = this.size.width
+    val h = this.size.height
+    val strokePx = (w * 0.085f).coerceAtLeast(1.6f)
+    val style = if (filled) androidx.compose.ui.graphics.drawscope.Fill else Stroke(
+      width = strokePx,
+      cap = StrokeCap.Round,
+      join = StrokeJoin.Round
+    )
+
+    val frontPalm = Path().apply {
+      moveTo(w * 0.34f, h * 0.86f)
+      lineTo(w * 0.22f, h * 0.62f)
+      lineTo(w * 0.22f, h * 0.36f)
+      lineTo(w * 0.34f, h * 0.24f)
+      lineTo(w * 0.56f, h * 0.42f)
+      lineTo(w * 0.62f, h * 0.68f)
+      lineTo(w * 0.46f, h * 0.86f)
+      close()
+    }
+    val backPalm = Path().apply {
+      moveTo(w * 0.46f, h * 0.20f)
+      lineTo(w * 0.58f, h * 0.14f)
+      lineTo(w * 0.78f, h * 0.40f)
+      lineTo(w * 0.76f, h * 0.70f)
+      lineTo(w * 0.64f, h * 0.82f)
+    }
+    drawPath(path = frontPalm, color = tint, style = style)
+    drawPath(
+      path = backPalm,
+      color = tint.copy(alpha = 0.85f),
+      style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    // Kinetic clap impact rays at top-right
+    drawLine(
+      color = tint,
+      start = androidx.compose.ui.geometry.Offset(w * 0.66f, h * 0.24f),
+      end = androidx.compose.ui.geometry.Offset(w * 0.78f, h * 0.12f),
+      strokeWidth = strokePx * 0.9f,
+      cap = StrokeCap.Round
+    )
+    drawLine(
+      color = tint,
+      start = androidx.compose.ui.geometry.Offset(w * 0.76f, h * 0.32f),
+      end = androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.24f),
+      strokeWidth = strokePx * 0.9f,
+      cap = StrokeCap.Round
+    )
+  }
+}
+
+/**
+ * Custom VYBE-branded vector reaction icons for the 4 clean reactions:
+ * 1. Love (Minimal Heart)
+ * 2. VYBE Clap (Sculpted Double Hands)
+ * 3. Fire (Clean Flame)
+ * 4. Respect (Minimal 4-Point Spark)
  */
 @Composable
 fun VybeReactionOutlineIcon(
@@ -118,26 +175,35 @@ fun VybeReactionOutlineIcon(
     modifier = modifier.size(size),
     contentAlignment = Alignment.Center
   ) {
-    if (reaction == VybeReaction.LOVE) {
-      val isLiked = tint == reactionColor(VybeReaction.LOVE) ||
-        tint == VybePulseIndigoMid ||
-        tint == VybePulseBlueStart ||
-        tint == Color(0xFFEC4899) ||
-        tint == Color(0xFFFF2A85)
-      val inactiveOverride = if (!isLiked && tint != Color.Unspecified) tint else null
-      VybeUniversalReactionIcon(
-        isActive = isLiked,
-        size = size,
-        forceDarkSurface = forceDarkSurface,
-        inactiveTintOverride = inactiveOverride
-      )
-    } else {
-      Icon(
-        imageVector = reactionOutlineVector(reaction),
-        contentDescription = reaction.label,
-        tint = if (tint != Color.Unspecified) tint else reactionColor(reaction),
-        modifier = Modifier.size(size)
-      )
+    when (reaction) {
+      VybeReaction.LOVE -> {
+        val isLiked = tint == reactionColor(VybeReaction.LOVE) ||
+          tint == Color(0xFFFF3B5C) ||
+          tint == Color(0xFFE11D48)
+        val inactiveOverride = if (!isLiked && tint != Color.Unspecified) tint else null
+        VybeUniversalReactionIcon(
+          isActive = isLiked,
+          size = size,
+          forceDarkSurface = forceDarkSurface,
+          inactiveTintOverride = inactiveOverride
+        )
+      }
+      VybeReaction.CLAP -> {
+        val resolvedTint = if (tint != Color.Unspecified) tint else Color.White
+        VybeClapGlyphIcon(
+          size = size,
+          tint = resolvedTint,
+          filled = tint == reactionColor(VybeReaction.CLAP)
+        )
+      }
+      else -> {
+        Icon(
+          imageVector = reactionOutlineVector(reaction),
+          contentDescription = reaction.label,
+          tint = if (tint != Color.Unspecified) tint else reactionColor(reaction),
+          modifier = Modifier.size(size)
+        )
+      }
     }
   }
 }
@@ -317,7 +383,7 @@ private fun VybeReactionGestureButtonInternal(
     if (isBarVisible) {
       val popupOffset = with(densityObj) {
         if (isSideBar) {
-          androidx.compose.ui.unit.IntOffset(x = (-238).dp.roundToPx(), y = (-1).dp.roundToPx())
+          androidx.compose.ui.unit.IntOffset(x = (-198).dp.roundToPx(), y = (-1).dp.roundToPx())
         } else {
           androidx.compose.ui.unit.IntOffset(x = (-4).dp.roundToPx(), y = (-56).dp.roundToPx())
         }
@@ -431,8 +497,8 @@ private fun VybeReactionGestureButtonInternal(
                     val currentY = change.position.y
 
                     if (isSideBar) {
-                      // Reel floating bar spans [-238dp, -8dp] to the left of the 48dp button
-                      val barStartX = -238f * density
+                      // Reel floating bar spans [-198dp, -8dp] to the left of the 48dp button
+                      val barStartX = -198f * density
                       val barEndX = -8f * density
                       val barMinY = -44f * density
                       val barMaxY = 88f * density
@@ -446,7 +512,6 @@ private fun VybeReactionGestureButtonInternal(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                           }
                         } else if (currentX > barEndX && currentX <= 56f * density) {
-                          // Finger still resting on the Reel trigger button -> default VYBE reaction (index 0)
                           if (hoveredIndex != 0) hoveredIndex = 0
                         } else {
                           hoveredIndex = null
@@ -455,9 +520,9 @@ private fun VybeReactionGestureButtonInternal(
                         hoveredIndex = null
                       }
                     } else {
-                      // Feed Post floating bar spans [-8dp, 230dp] above the 40dp button
+                      // Feed Post floating bar spans [-8dp, 188dp] above the 40dp button
                       val barStartX = -8f * density
-                      val barEndX = 230f * density
+                      val barEndX = 188f * density
                       val barMinY = -96f * density
                       val barMaxY = 58f * density
 

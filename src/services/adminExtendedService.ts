@@ -63,7 +63,11 @@ export async function fetchAdminDashboardMetrics(): Promise<AdminDashboardMetric
     dauUsers: 0,
     wauUsers: 0,
     mauUsers: 0,
+    activeDailyUsers: 0,
+    activeWeeklyUsers: 0,
+    activeMonthlyUsers: 0,
     newUsers24h: 0,
+    newUsers7d: 0,
     suspendedUsers: 0,
     bannedUsers: 0,
     totalPosts: 0,
@@ -72,8 +76,12 @@ export async function fetchAdminDashboardMetrics(): Promise<AdminDashboardMetric
     totalLikes: 0,
     totalMessages: 0,
     totalCircles: 0,
+    totalPrograms: 0,
+    totalProjects: 0,
     totalOpportunities: 0,
+    activeDevices: 0,
     pendingReports: 0,
+    openReports: 0,
     pendingVerifications: 0
   };
   const auth = getAdminAuthHeaders();
@@ -86,12 +94,20 @@ export async function fetchAdminDashboardMetrics(): Promise<AdminDashboardMetric
     });
     if (rpcRes.ok) {
       const d = await rpcRes.json();
+      const dau = Number(d?.dau_users || 0);
+      const wau = Number(d?.wau_users || 0);
+      const mau = Number(d?.mau_users || 0);
+      const pendingReps = Number(d?.pending_reports || 0);
       return {
         totalUsers: Number(d?.total_users || 0),
-        dauUsers: Number(d?.dau_users || 0),
-        wauUsers: Number(d?.wau_users || 0),
-        mauUsers: Number(d?.mau_users || 0),
+        dauUsers: dau,
+        wauUsers: wau,
+        mauUsers: mau,
+        activeDailyUsers: dau,
+        activeWeeklyUsers: wau,
+        activeMonthlyUsers: mau,
         newUsers24h: Number(d?.new_users_24h || 0),
+        newUsers7d: Number(d?.new_users_7d || d?.new_users_24h || 0),
         suspendedUsers: Number(d?.suspended_users || 0),
         bannedUsers: Number(d?.banned_users || 0),
         totalPosts: Number(d?.total_posts || 0),
@@ -100,8 +116,12 @@ export async function fetchAdminDashboardMetrics(): Promise<AdminDashboardMetric
         totalLikes: Number(d?.total_likes || 0),
         totalMessages: Number(d?.total_messages || 0),
         totalCircles: Number(d?.total_circles || 0),
+        totalPrograms: Number(d?.total_programs || 0),
+        totalProjects: Number(d?.total_projects || 0),
         totalOpportunities: Number(d?.total_opportunities || 0),
-        pendingReports: Number(d?.pending_reports || 0),
+        activeDevices: Number(d?.active_devices || 0),
+        pendingReports: pendingReps,
+        openReports: pendingReps,
         pendingVerifications: Number(d?.pending_verifications || 0)
       };
     }
@@ -114,17 +134,21 @@ export async function fetchAdminDashboardMetrics(): Promise<AdminDashboardMetric
     });
     if (!res.ok) return empty;
     const d = await res.json();
+    const pendingReps = Number(d?.pending_reports || d?.pendingReportsCount || 0);
     return {
       ...empty,
       totalUsers: Number(d?.total_users || d?.usersCount || 0),
       totalPosts: Number(d?.total_posts || d?.postsCount || 0),
-      pendingReports: Number(d?.pending_reports || d?.pendingReportsCount || 0),
+      pendingReports: pendingReps,
+      openReports: pendingReps,
       pendingVerifications: Number(d?.pending_verifications || d?.pendingVerificationsCount || 0)
     };
   } catch {
     return empty;
   }
 }
+
+export const fetchAdminOverviewStats = fetchAdminDashboardMetrics;
 
 export async function fetchAdminStaffDirectory(): Promise<AdminStaffMember[]> {
   const auth = getAdminAuthHeaders();
@@ -335,6 +359,7 @@ export async function fetchAdminAudioTracks(): Promise<AudioTrack[]> {
           genre: r.genre || 'Ambient',
           durationSec: Number(r.duration_sec || 30),
           audioUrl: r.stream_url,
+          streamUrl: r.stream_url,
           coverUrl: r.cover_url || undefined,
           isActive: Boolean(r.is_active)
         }))
@@ -439,6 +464,132 @@ export async function saveAdminPlatformConfig(config: PlatformConfigState): Prom
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Network error.' };
   }
+}
+
+export const fetchAdminStaff = fetchAdminStaffDirectory;
+
+export async function setUserPlatformRole(params: {
+  targetUserId: string;
+  role: string;
+  isActive: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  return assignAdminStaffRole({
+    targetUserId: params.targetUserId,
+    role: params.role as AdminStaffRole,
+    isActive: params.isActive
+  });
+}
+
+export async function fetchAdminCirclesModeration(): Promise<{ circles: any[]; reports: any[] }> {
+  const auth = getAdminAuthHeaders();
+  if (!auth) return { circles: [], reports: [] };
+  try {
+    const [circlesRes, reportsRes] = await Promise.all([
+      fetch(
+        `${SUPABASE_URL}/rest/v1/communities?select=id,name,description,category,join_mode,members_count,is_verified,is_archived,created_at&order=created_at.desc&limit=80`,
+        { headers: auth.headers }
+      ),
+      fetch(
+        `${SUPABASE_URL}/rest/v1/circle_reports?select=id,community_id,reporter_id,target_type,target_id,reason,status,created_at&order=created_at.desc&limit=60`,
+        { headers: auth.headers }
+      ).catch(() => null)
+    ]);
+    return {
+      circles: circlesRes.ok ? await circlesRes.json() : [],
+      reports: reportsRes && reportsRes.ok ? await reportsRes.json() : []
+    };
+  } catch {
+    return { circles: [], reports: [] };
+  }
+}
+
+export async function moderateCircleAdmin(params: {
+  circleId: string;
+  action: 'VERIFY' | 'UNVERIFY' | 'ARCHIVE' | 'UNARCHIVE' | 'RESTORE' | 'DELETE';
+}): Promise<{ ok: boolean; error?: string }> {
+  const mappedAction = params.action === 'UNARCHIVE' ? 'RESTORE' : params.action;
+  return moderateAdminCircle({
+    circleId: params.circleId,
+    action: mappedAction
+  });
+}
+
+export async function fetchAdminGrowModeration(): Promise<{
+  programs: any[];
+  projects: any[];
+  opportunities: any[];
+  opportunityReports: any[];
+}> {
+  const auth = getAdminAuthHeaders();
+  if (!auth) return { programs: [], projects: [], opportunities: [], opportunityReports: [] };
+  try {
+    const [base, reportsRes] = await Promise.all([
+      fetchAdminGrowEntities(),
+      fetch(
+        `${SUPABASE_URL}/rest/v1/opportunity_reports?select=id,opportunity_id,reporter_id,reason,status,created_at&order=created_at.desc&limit=60`,
+        { headers: auth.headers }
+      ).catch(() => null)
+    ]);
+    return {
+      ...base,
+      opportunityReports: reportsRes && reportsRes.ok ? await reportsRes.json() : []
+    };
+  } catch {
+    return { programs: [], projects: [], opportunities: [], opportunityReports: [] };
+  }
+}
+
+export async function moderateGrowEntityAdmin(params: {
+  entityType: 'PROGRAM' | 'PROJECT' | 'OPPORTUNITY' | 'OPPORTUNITY_REPORT';
+  entityId: string;
+  action: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (params.entityType === 'OPPORTUNITY_REPORT') {
+    const auth = getAdminAuthHeaders();
+    if (!auth) return { ok: false, error: 'Admin session required.' };
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/opportunity_reports?id=eq.${encodeURIComponent(params.entityId)}`,
+        {
+          method: params.action === 'DELETE' ? 'DELETE' : 'PATCH',
+          headers: { ...auth.headers, Prefer: 'return=minimal' },
+          ...(params.action === 'DELETE'
+            ? {}
+            : { body: JSON.stringify({ status: params.action === 'DISMISS' ? 'DISMISSED' : 'RESOLVED' }) })
+        }
+      );
+      return res.ok ? { ok: true } : { ok: false, error: `Moderation failed (${res.status}).` };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Network error.' };
+    }
+  }
+  const normalizedAction =
+    params.action === 'ARCHIVE' || params.action === 'UNPUBLISH'
+      ? 'UNPUBLISH'
+      : params.action === 'PUBLISH'
+        ? 'PUBLISH'
+        : params.action === 'VERIFY_ORG'
+          ? 'VERIFY_ORG'
+          : params.action === 'CLOSE'
+            ? 'CLOSE'
+            : 'DELETE';
+  return moderateAdminGrowEntity({
+    entityType: params.entityType,
+    entityId: params.entityId,
+    action: normalizedAction
+  });
+}
+
+export async function upsertAdminAudioTrack(track: {
+  title: string;
+  artist: string;
+  album?: string;
+  genre: string;
+  durationSec: number;
+  streamUrl: string;
+  coverUrl?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  return createAdminAudioTrack(track);
 }
 
 export function getDefaultPlatformConfig(): PlatformConfigState {

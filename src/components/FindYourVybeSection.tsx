@@ -138,12 +138,12 @@ export const FindYourVybeSection: React.FC = () => {
           e.stopPropagation();
           toggleFollowUser(u.id);
         }}
-        className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+        className={`w-full py-2 px-3 rounded-full text-xs font-bold transition-all ${
           isFollowing
-            ? 'bg-[var(--vybe-elevated)] text-[var(--vybe-text)] border border-[var(--vybe-border)]'
+            ? 'bg-[#171717] text-white border border-[#242424]'
             : isRequested
-              ? 'bg-amber-500/15 text-amber-500 border border-amber-500/40'
-              : 'bg-[var(--vybe-accent)] text-white keep-white shadow-sm hover:opacity-95'
+              ? 'bg-[#171717] text-[var(--vybe-text-secondary)] border border-[#242424]'
+              : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] hover:opacity-90'
         }`}
       >
         {isFollowing ? (
@@ -152,9 +152,9 @@ export const FindYourVybeSection: React.FC = () => {
             LINKED
           </span>
         ) : isRequested ? (
-          'LINKUP Requested'
+          'Requested'
         ) : (
-          '+ LINK UP'
+          '+ Follow'
         )}
       </button>
     );
@@ -164,16 +164,16 @@ export const FindYourVybeSection: React.FC = () => {
     <>
       <section
         data-testid="find-your-vybe-section"
-        className="rounded-2xl border border-[var(--vybe-border)] bg-[var(--vybe-surface)] p-4 text-[var(--vybe-text)] transition-colors"
+        className="rounded-2xl border border-[#242424] bg-[#101010] p-4 text-[var(--vybe-text)] transition-colors"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[var(--vybe-accent-soft)] flex items-center justify-center border border-[var(--vybe-border)]">
-              <Sparkles className="w-4 h-4 text-[var(--vybe-accent)]" />
+            <div className="w-9 h-9 rounded-xl bg-[#171717] flex items-center justify-center border border-[#242424]">
+              <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h2 className="text-sm font-extrabold tracking-tight text-[var(--vybe-text)]">Find Your Vybe</h2>
+              <h2 className="text-sm font-extrabold tracking-tight text-white">Find Your Vybe</h2>
               <p className="text-[11px] text-[var(--vybe-text-secondary)]">
                 {activeTab === 'LINK_UP'
                   ? 'Discover people & mutual connections'
@@ -185,27 +185,27 @@ export const FindYourVybeSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowSeeAll(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[var(--vybe-accent)] hover:bg-[var(--vybe-accent-soft)] transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white hover:bg-[#171717] transition-colors"
           >
             <span>See All</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Neo Segmented Tabs: Link Up & Suggest */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-[var(--vybe-border)] bg-[var(--vybe-elevated)] mb-3.5">
+        {/* Monochrome Segmented Tabs: Link Up & Suggest */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-[#242424] bg-[#0A0A0A] mb-3.5">
           <button
             type="button"
             onClick={() => setActiveTab('LINK_UP')}
             className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-colors ${
               activeTab === 'LINK_UP'
-                ? 'bg-[var(--vybe-accent)] text-white keep-white'
-                : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
+                ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
+                : 'text-[var(--vybe-text-secondary)] hover:text-white'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
             <span>Link Up</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{linkUpList.length}</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15">{linkUpList.length}</span>
           </button>
 
           <button
@@ -213,20 +213,20 @@ export const FindYourVybeSection: React.FC = () => {
             onClick={() => setActiveTab('SUGGEST')}
             className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-colors ${
               activeTab === 'SUGGEST'
-                ? 'bg-[var(--vybe-accent)] text-white keep-white'
-                : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
+                ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
+                : 'text-[var(--vybe-text-secondary)] hover:text-white'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Suggest</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{suggestList.length}</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15">{suggestList.length}</span>
           </button>
         </div>
 
         {/* Horizontal Cards */}
         {activeItems.length === 0 ? (
-          <div className="rounded-xl p-4 text-center border border-[var(--vybe-border)] bg-[var(--vybe-elevated)]">
-            <p className="text-xs font-bold text-[var(--vybe-text)]">
+          <div className="rounded-xl p-4 text-center border border-[#242424] bg-[#171717]">
+            <p className="text-xs font-bold text-white">
               {activeTab === 'SUGGEST' && dismissedSuggestionIds.length > 0
                 ? "You're all caught up on suggestions"
                 : 'No people to show right now'}
@@ -235,7 +235,7 @@ export const FindYourVybeSection: React.FC = () => {
               <button
                 type="button"
                 onClick={restoreDismissedSuggestions}
-                className="mt-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] hover:opacity-90"
+                className="mt-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#242424] text-white hover:opacity-90"
               >
                 Reset Dismissed
               </button>
@@ -249,7 +249,7 @@ export const FindYourVybeSection: React.FC = () => {
                 <div
                   key={`${activeTab}_${u.id}`}
                   onClick={() => openUserProfile(u)}
-                  className="relative shrink-0 w-48 rounded-2xl border border-[var(--vybe-border)] bg-[var(--vybe-elevated)] hover:border-[var(--vybe-accent)]/60 p-3.5 flex flex-col items-center text-center cursor-pointer transition-all hover:-translate-y-0.5"
+                  className="relative shrink-0 w-44 rounded-2xl border border-[#242424] bg-[#171717] hover:border-white/30 p-3.5 flex flex-col items-center text-center cursor-pointer transition-colors"
                 >
                   {activeTab === 'SUGGEST' && (
                     <button
@@ -259,7 +259,7 @@ export const FindYourVybeSection: React.FC = () => {
                         e.stopPropagation();
                         dismissSuggestedUser(u.id);
                       }}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/25 hover:bg-black/45 text-gray-400 hover:text-white transition-colors"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/40 hover:bg-black/70 text-[var(--vybe-text-secondary)] hover:text-white transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -270,34 +270,34 @@ export const FindYourVybeSection: React.FC = () => {
                       src={u.avatarUrl}
                       name={u.displayName || u.username}
                       size={56}
-                      className="w-14 h-14 border-2 border-[#8B5CF6]/60"
+                      className="w-14 h-14 border border-white/25"
                     />
                     {u.isOnline && (
-                      <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#10162B]" />
+                      <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#22C55E] border-2 border-[#171717]" />
                     )}
                   </div>
 
                   <div className="flex items-center justify-center gap-1 max-w-full">
-                    <span className="text-xs font-bold truncate">{u.displayName}</span>
+                    <span className="text-xs font-bold text-white truncate">{u.displayName}</span>
                     {u.badges?.map((b) => (
                       <OfficialBadge key={b} badge={b} size="sm" />
                     ))}
-                    {u.isPrivate && <Lock className="w-3 h-3 text-gray-400 shrink-0" />}
+                    {u.isPrivate && <Lock className="w-3 h-3 text-[var(--vybe-text-muted)] shrink-0" />}
                   </div>
 
-                  <span className="text-[11px] text-[#00C6FF] font-mono truncate max-w-full">
+                  <span className="text-[11px] text-[var(--vybe-text-secondary)] truncate max-w-full">
                     @{u.username}
                   </span>
 
                   <p
                     className={`text-[11px] mt-1.5 line-clamp-2 min-h-[32px] ${
-                      isLight ? 'text-slate-600' : 'text-slate-400'
+                      isLight ? 'text-slate-600' : 'text-[var(--vybe-text-muted)]'
                     }`}
                   >
-                    {u.bio || (u.isPrivate ? 'Private VYBE profile' : 'On VYBE • Tap to view profile')}
+                    {u.bio || (u.isPrivate ? 'Private VYBE profile' : 'On VYBE')}
                   </p>
 
-                  <span className="mt-2 mb-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#8B5CF6]/15 text-[#A78BFA] truncate max-w-full">
+                  <span className="mt-2 mb-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[#101010] border border-[#242424] text-[var(--vybe-text-secondary)] truncate max-w-full">
                     {item.reason}
                   </span>
 
@@ -311,24 +311,24 @@ export const FindYourVybeSection: React.FC = () => {
 
       {/* See All Modal */}
       {showSeeAll && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg max-h-[85vh] rounded-3xl border border-[var(--vybe-border)] bg-[var(--vybe-surface)] text-[var(--vybe-text)] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 border-b border-[var(--vybe-border)] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg max-h-[85vh] rounded-2xl border border-[#242424] bg-[#101010] text-[var(--vybe-text)] flex flex-col overflow-hidden shadow-2xl">
+            <div className="p-4 border-b border-[#242424] flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold">Find Your Vybe</h3>
-                <p className="text-xs text-[var(--vybe-text-secondary)]">Link Up & Personalized Suggestions</p>
+                <h3 className="text-base font-extrabold text-white">Find Your Vybe</h3>
+                <p className="text-xs text-[var(--vybe-text-secondary)]">People & mutual connections</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSeeAll(false)}
                 aria-label="Close"
-                className="p-2 rounded-full text-[var(--vybe-text-secondary)] hover:bg-[var(--vybe-elevated)] hover:text-[var(--vybe-text)]"
+                className="p-2 rounded-full text-[var(--vybe-text-secondary)] hover:bg-[#171717] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 space-y-3 border-b border-[var(--vybe-border)]">
+            <div className="p-4 space-y-3 border-b border-[#242424]">
               <div className="relative">
                 <Search className="w-4 h-4 text-[var(--vybe-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -336,7 +336,7 @@ export const FindYourVybeSection: React.FC = () => {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter by name, @username, or bio..."
-                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-[var(--vybe-border)] bg-[var(--vybe-elevated)] text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)]"
+                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-[#242424] bg-[#171717] text-xs text-white focus:outline-none focus:border-white/40"
                 />
               </div>
 
@@ -348,8 +348,8 @@ export const FindYourVybeSection: React.FC = () => {
                     onClick={() => setActiveTab(t)}
                     className={`py-2 rounded-xl text-xs font-bold transition-colors ${
                       activeTab === t
-                        ? 'bg-[var(--vybe-accent)] text-white keep-white'
-                        : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
+                        ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
+                        : 'bg-[#171717] text-[var(--vybe-text-secondary)] hover:text-white'
                     }`}
                   >
                     {t === 'LINK_UP' ? 'Link Up' : 'Suggest'}
@@ -378,7 +378,7 @@ export const FindYourVybeSection: React.FC = () => {
                         setShowSeeAll(false);
                         openUserProfile(u);
                       }}
-                      className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-[var(--vybe-border)] bg-[var(--vybe-elevated)] cursor-pointer hover:border-[var(--vybe-accent)]/50 transition-colors"
+                      className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-[#242424] bg-[#171717] cursor-pointer hover:border-white/30 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <VybeAvatar
@@ -389,14 +389,14 @@ export const FindYourVybeSection: React.FC = () => {
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1">
-                            <span className="text-xs font-bold truncate">{u.displayName}</span>
+                            <span className="text-xs font-bold text-white truncate">{u.displayName}</span>
                             {u.badges?.map((b) => (
                               <OfficialBadge key={b} badge={b} size="sm" />
                             ))}
                           </div>
-                          <p className="text-[11px] text-[#00C6FF] font-mono truncate">@{u.username}</p>
-                          {u.bio && <p className="text-[11px] text-gray-400 truncate">{u.bio}</p>}
-                          <p className="text-[10px] text-[#A78BFA] font-semibold">{item.reason}</p>
+                          <p className="text-[11px] text-[var(--vybe-text-secondary)] truncate">@{u.username}</p>
+                          {u.bio && <p className="text-[11px] text-[var(--vybe-text-muted)] truncate">{u.bio}</p>}
+                          <p className="text-[10px] text-[var(--vybe-text-secondary)] font-medium">{item.reason}</p>
                         </div>
                       </div>
 

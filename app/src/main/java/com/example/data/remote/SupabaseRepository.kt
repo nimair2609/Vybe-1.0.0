@@ -2064,15 +2064,13 @@ class SupabaseRepository {
     val myReaction = myReactions[dto.id]
     val dtoBreakdown = buildMap<VybeReaction, Int> {
       val love = (dto.loveCount ?: 0).coerceAtLeast(0)
+      val clap = ((dto.laughCount ?: 0) + (dto.pulseCount ?: 0)).coerceAtLeast(0)
       val flame = (dto.flameCount ?: 0).coerceAtLeast(0)
-      val laugh = ((dto.laughCount ?: 0) + (dto.pulseCount ?: 0)).coerceAtLeast(0)
-      val wow = ((dto.wowCount ?: 0) + (dto.sparkCount ?: 0)).coerceAtLeast(0)
-      val sad = ((dto.sadCount ?: 0) + (dto.waveCount ?: 0)).coerceAtLeast(0)
+      val respect = ((dto.wowCount ?: 0) + (dto.sparkCount ?: 0) + (dto.sadCount ?: 0) + (dto.waveCount ?: 0)).coerceAtLeast(0)
       if (love > 0) put(VybeReaction.LOVE, love)
+      if (clap > 0) put(VybeReaction.CLAP, clap)
       if (flame > 0) put(VybeReaction.FLAME, flame)
-      if (laugh > 0) put(VybeReaction.LAUGH, laugh)
-      if (wow > 0) put(VybeReaction.WOW, wow)
-      if (sad > 0) put(VybeReaction.SAD, sad)
+      if (respect > 0) put(VybeReaction.RESPECT, respect)
     }
     val rawLikes = (dto.likesCount ?: 0).coerceAtLeast(0)
     val resolvedReactionsCount: Map<VybeReaction, Int> = when {
@@ -2391,7 +2389,7 @@ class SupabaseRepository {
           apiKey = SupabaseConfig.supabaseAnonKey,
           authHeader = authHeader,
           onConflict = "post_id,user_id",
-          reaction = SupabaseReactionDto(postId = postId, userId = userId, reactionType = reaction.name)
+          reaction = SupabaseReactionDto(postId = postId, userId = userId, reactionType = reaction.toWire())
         )
         if (!resp.isSuccessful) {
           // Safe delete-then-insert fallback in case legacy DB lacked composite unique index or UPDATE policy
@@ -2405,7 +2403,7 @@ class SupabaseRepository {
             apiKey = SupabaseConfig.supabaseAnonKey,
             authHeader = authHeader,
             onConflict = "post_id,user_id",
-            reaction = SupabaseReactionDto(postId = postId, userId = userId, reactionType = reaction.name)
+            reaction = SupabaseReactionDto(postId = postId, userId = userId, reactionType = reaction.toWire())
           )
         }
         if (resp.isSuccessful) Result.success(Unit) else Result.failure(Exception("Failed to react to post."))

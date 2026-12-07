@@ -120,7 +120,49 @@ export interface User {
   messagePrivacy?: 'EVERYONE' | 'FOLLOWERS' | 'NOBODY';
 }
 
-export type VybeReaction = 'LOVE' | 'FLAME' | 'LAUGH' | 'WOW' | 'SAD';
+export type VybeReaction = 'LOVE' | 'CLAP' | 'FLAME' | 'RESPECT';
+
+export function normalizeVybeReaction(raw?: string | null): VybeReaction {
+  switch (String(raw || '').trim().toUpperCase()) {
+    case 'CLAP':
+    case 'VYBE_CLAP':
+    case 'PULSE':
+    case 'LAUGH':
+      return 'CLAP';
+    case 'FLAME':
+    case 'FIRE':
+    case 'HEAT':
+      return 'FLAME';
+    case 'RESPECT':
+    case 'SPARK':
+    case 'WOW':
+    case 'SAD':
+    case 'WAVE':
+      return 'RESPECT';
+    case 'LOVE':
+    case 'VYBE':
+    case 'VYBE_PULSE':
+    case 'HEART':
+    case 'FINGER_HEART':
+    case 'LIKE':
+    default:
+      return 'LOVE';
+  }
+}
+
+export function vybeReactionToWire(reaction: VybeReaction): string {
+  switch (reaction) {
+    case 'CLAP':
+      return 'PULSE';
+    case 'FLAME':
+      return 'FLAME';
+    case 'RESPECT':
+      return 'SPARK';
+    case 'LOVE':
+    default:
+      return 'LOVE';
+  }
+}
 
 export interface ReactionDetail {
   id: VybeReaction;
@@ -130,11 +172,10 @@ export interface ReactionDetail {
 }
 
 export const VYBE_REACTIONS: ReactionDetail[] = [
-  { id: 'LOVE', label: 'VYBE', emoji: '⚡', color: '#8B5CF6' },
+  { id: 'LOVE', label: 'Love', emoji: '♥', color: '#FFFFFF' },
+  { id: 'CLAP', label: 'Clap', emoji: '👏', color: '#FFFFFF' },
   { id: 'FLAME', label: 'Fire', emoji: '🔥', color: '#F97316' },
-  { id: 'LAUGH', label: 'Laugh', emoji: '😂', color: '#FACC15' },
-  { id: 'WOW', label: 'Wow', emoji: '😮', color: '#38BDF8' },
-  { id: 'SAD', label: 'Sad', emoji: '😢', color: '#818CF8' },
+  { id: 'RESPECT', label: 'Respect', emoji: '✦', color: '#E5E7EB' },
 ];
 
 export interface PostComment {
@@ -195,17 +236,19 @@ export interface StoryCropRect {
 
 export interface StoryTransform {
   scale: number;
-  rotation: number;
-  offsetX: number;
-  offsetY: number;
+  rotation?: number;
+  rotationDeg?: number;
+  offsetX?: number;
+  offsetY?: number;
 }
 
 export interface StoryOverlay {
   id: string;
   type: 'TEXT' | 'STICKER';
-  content: string;
-  x: number; // 0..100 percent
-  y: number; // 0..100 percent
+  content?: string;
+  text?: string;
+  x: number; // 0..100 percent or 0..1 ratio
+  y: number; // 0..100 percent or 0..1 ratio
   color?: string;
   bgColor?: string;
   scale?: number;
@@ -220,6 +263,7 @@ export interface AudioTrack {
   genre?: string;
   durationSec: number;
   audioUrl: string;
+  streamUrl?: string;
   coverUrl?: string;
   usageCount?: number;
   isActive?: boolean;
@@ -232,7 +276,10 @@ export interface StoryViewerItem {
   avatarUrl: string;
   isVerified: boolean;
   viewedAt: string;
+  timestamp?: string;
 }
+
+export type StoryViewerInfo = StoryViewerItem;
 
 export interface StoryComment {
   id: string;
@@ -463,7 +510,8 @@ export interface CirclePost {
   title?: string;
   content: string;
   mediaUrl?: string;
-  postKind: 'POST' | 'ANNOUNCEMENT' | 'QUESTION' | 'WIN';
+  postKind: 'POST' | 'ANNOUNCEMENT' | 'QUESTION' | 'WIN' | 'DISCUSSION' | 'RESOURCE';
+  postType?: string;
   isPinned: boolean;
   likesCount: number;
   commentsCount: number;
@@ -486,6 +534,7 @@ export interface CirclePoll {
   allowMultiple: boolean;
   endsAtIso?: string;
   myVoteOptionIds: string[];
+  mySelectedOptionIds?: string[];
   createdAtIso: string;
 }
 
@@ -496,6 +545,7 @@ export interface CircleEvent {
   title: string;
   description: string;
   eventType: 'ONLINE' | 'IN_PERSON';
+  eventMode?: 'ONLINE' | 'IN_PERSON';
   locationOrLink: string;
   startsAtIso: string;
   goingCount: number;
@@ -507,9 +557,10 @@ export interface CircleResource {
   id: string;
   communityId: string;
   uploader: User;
+  authorName?: string;
   title: string;
   description: string;
-  resourceType: 'LINK' | 'FILE' | 'GUIDE' | 'TEMPLATE';
+  resourceType: 'LINK' | 'FILE' | 'GUIDE' | 'TEMPLATE' | 'TOOL';
   resourceUrl: string;
   createdAtIso: string;
 }
@@ -753,7 +804,11 @@ export interface AdminDashboardMetrics {
   dauUsers: number;
   wauUsers: number;
   mauUsers: number;
+  activeDailyUsers: number;
+  activeWeeklyUsers: number;
+  activeMonthlyUsers: number;
   newUsers24h: number;
+  newUsers7d: number;
   suspendedUsers: number;
   bannedUsers: number;
   totalPosts: number;
@@ -762,8 +817,12 @@ export interface AdminDashboardMetrics {
   totalLikes: number;
   totalMessages: number;
   totalCircles: number;
+  totalPrograms: number;
+  totalProjects: number;
   totalOpportunities: number;
+  activeDevices: number;
   pendingReports: number;
+  openReports: number;
   pendingVerifications: number;
 }
 

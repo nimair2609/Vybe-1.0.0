@@ -88,7 +88,7 @@ import {
 import { validateProfileEditInput } from '../utils/profileValidation';
 import { vybeRealtime, RealtimePushPayload, RealtimeDbChangePayload } from '../services/realtimeService';
 
-export type MainTab = 'FEED' | 'MOOD_ZONES' | 'EXPLORE' | 'INBOX' | 'CROSSED_PATHS' | 'COMMUNITY' | 'PROFILE';
+export type MainTab = 'FEED' | 'REELS' | 'MOOD_ZONES' | 'EXPLORE' | 'INBOX' | 'CROSSED_PATHS' | 'COMMUNITY' | 'PROFILE';
 export type VybeAppMode = 'SOCIAL' | 'GROW';
 export type GrowTab = 'HOME' | 'CIRCLE' | 'PROJECTS' | 'OPPORTUNITIES' | 'PROFILE';
 
@@ -211,6 +211,11 @@ interface VybeContextType {
   setGrowTab: (tab: GrowTab) => void;
   selectedTab: MainTab;
   setSelectedTab: (tab: MainTab) => void;
+  activeReelPostId: string | null;
+  openReels: (startPostId?: string) => void;
+  clapOverlayEvent: { id: number; postId?: string } | null;
+  triggerClapEffect: (postId?: string) => void;
+  dismissClapEffect: () => void;
   activeModal: ModalScreen | null;
   openModal: (modal: ModalScreen, data?: any) => void;
   closeModal: () => void;
@@ -303,6 +308,7 @@ interface VybeContextType {
   communities: Community[];
   selectedCircle: Community | null;
   openCircleWorkspace: (comm: Community | null) => void;
+  refreshCommunities: () => Promise<void>;
   createCircle: (params: {
     name: string;
     description: string;
@@ -472,6 +478,9 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [selectedTab, setSelectedTabState] = useState<MainTab>(
     initialRoute.profileTarget ? 'PROFILE' : 'FEED'
   );
+  const [activeReelPostId, setActiveReelPostId] = useState<string | null>(null);
+  const [clapOverlayEvent, setClapOverlayEvent] = useState<{ id: number; postId?: string } | null>(null);
+  const lastClapTriggerMsRef = useRef<number>(0);
   const [activeModal, setActiveModal] = useState<ModalScreen | null>(null);
   const [selectedMoodFilter, setSelectedMoodFilter] = useState<MoodType | 'ALL'>('ALL');
 
@@ -1279,6 +1288,24 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSelectedTabState(tab);
   };
 
+  const openReels = (startPostId?: string) => {
+    setAppModeState('SOCIAL');
+    setActiveReelPostId(startPostId || null);
+    setSelectedTabState('REELS');
+  };
+
+  const triggerClapEffect = (postId?: string) => {
+    const now = Date.now();
+    if (now - lastClapTriggerMsRef.current < 900) return;
+    lastClapTriggerMsRef.current = now;
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try { navigator.vibrate([14, 22, 18]); } catch {}
+    }
+    setClapOverlayEvent({ id: now, postId });
+  };
+
+  const dismissClapEffect = () => setClapOverlayEvent(null);
+
   const openUserProfile = (user: User) => {
     if (!user) return;
     if (currentUser && user.id.toLowerCase() === currentUser.id.toLowerCase()) {
@@ -1687,8 +1714,11 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const reactToPost = (postId: string, reaction: VybeReaction) => {
     if (!requireAuth('Sign in to react to posts on VYBE.')) return;
-    const target = posts.find(p => p.id === postId);
+    const target = posts.find(p => p.id === postId) || viewedProfilePosts.find(p => p.id === postId);
     const nextReaction = target?.userReaction === reaction ? null : reaction;
+    if (nextReaction === 'CLAP') {
+      triggerClapEffect(postId);
+    }
     applyPostTransform(
       postId,
       p => {
@@ -1849,7 +1879,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       locationName: postData.locationName,
       audioTrackTitle: postData.audioTrackTitle,
       musicAttachment: postData.musicAttachment,
-      reactionsCount: { LOVE: 0, FLAME: 0, LAUGH: 0, WOW: 0, SAD: 0 }
+      reactionsCount: { LOVE: 0, CLAP: 0, FLAME: 0, RESPECT: 0 }
     };
     setPosts(prev => [newPost, ...prev]);
 
@@ -1858,7 +1888,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       caption: newPost.caption,
       mediaUrls: newPost.mediaUrls,
       mediaType: newPost.mediaType,
-      isVybesReel: false,
+      isVybesReel: postData.mediaType === 'REEL' || Boolean(postData.isVybesReel),
       moodZone: newPost.moodZone,
       locationName: newPost.locationName,
       audioTrackTitle: newPost.audioTrackTitle
@@ -2110,6 +2140,13 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const openCircleWorkspace = (comm: Community | null) => {
     setSelectedCircle(comm);
+  };
+
+  const refreshCommunities = async () => {
+    const fresh = await fetchLiveCommunities(currentUser?.id);
+    if (Array.isArray(fresh)) {
+      setCommunities(fresh);
+    }
   };
 
   const createCircle = async (params: {
@@ -2619,6 +2656,11 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setGrowTab,
         selectedTab,
         setSelectedTab,
+        activeReelPostId,
+        openReels,
+        clapOverlayEvent,
+        triggerClapEffect,
+        dismissClapEffect,
         activeModal,
         openModal,
         closeModal,
@@ -2691,6 +2733,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         communities,
         selectedCircle,
         openCircleWorkspace,
+        refreshCommunities,
         createCircle,
         toggleJoinCommunity,
         openCircleGroupChat,

@@ -117,8 +117,8 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
       staffMembers.filter(
         s =>
           !q ||
-          s.username.toLowerCase().includes(q) ||
-          s.displayName.toLowerCase().includes(q) ||
+          (s.username || '').toLowerCase().includes(q) ||
+          (s.displayName || '').toLowerCase().includes(q) ||
           s.role.toLowerCase().includes(q)
       ),
     [staffMembers, q]

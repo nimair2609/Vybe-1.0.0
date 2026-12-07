@@ -16,6 +16,8 @@ import {
   NotificationItem,
   AuthSessionUser,
   VybeReaction,
+  normalizeVybeReaction,
+  vybeReactionToWire,
   LivePulseStatus,
   PlatformConfigState,
   DEFAULT_PLATFORM_CONFIG
@@ -822,7 +824,7 @@ export function mapSupabasePost(
     author: authorUser,
     caption: row.caption || '',
     mediaUrls,
-    mediaType: isVideo ? 'VIDEO' : mediaUrls.length > 0 ? 'IMAGE' : 'TEXT',
+    mediaType: row.media_type === 'REEL' ? 'REEL' : isVideo ? 'VIDEO' : mediaUrls.length > 0 ? 'IMAGE' : 'TEXT',
     timestamp: row.created_at ? formatRelativeTime(row.created_at) : 'Just now',
     createdAtIso: row.created_at,
     likesCount: Number(row.likes_count || 0),
@@ -833,16 +835,17 @@ export function mapSupabasePost(
     isLiked: false,
     isSaved: false,
     isUnfiltered: Boolean(row.is_unfiltered),
-    isVybesReel: false,
+    isVybesReel: row.media_type === 'REEL' || Boolean(row.is_vybes_reel),
     tags: row.caption ? (row.caption.match(/#[a-z0-9_]+/gi) || []).map((t: string) => t.replace('#', '')) : [],
     moodZone: (row.mood_zone as MoodType) || 'GENERAL',
     comments: [],
+    audioTrackTitle: row.music_title || undefined,
+    locationName: row.location_name || undefined,
     reactionsCount: {
       LOVE: Number(row.love_count || row.likes_count || 0),
+      CLAP: Number(row.laugh_count || 0),
       FLAME: Number(row.flame_count || 0),
-      LAUGH: Number(row.laugh_count || 0),
-      WOW: Number(row.wow_count || 0),
-      SAD: Number(row.sad_count || 0)
+      RESPECT: Number(row.wow_count || 0) + Number(row.sad_count || 0)
     }
   };
 }
@@ -1524,7 +1527,7 @@ export async function togglePostReactionInSupabase(params: {
         body: JSON.stringify({
           post_id: params.postId,
           user_id: params.userId,
-          reaction_type: params.reactionType
+          reaction_type: vybeReactionToWire(params.reactionType)
         })
       },
       { 'Prefer': 'resolution=merge-duplicates,return=minimal' }
@@ -1620,7 +1623,7 @@ export async function fetchUserSocialGraph(userId: string): Promise<{
     if (Array.isArray(reactions)) {
       for (const r of reactions) {
         if (r?.post_id && r?.reaction_type) {
-          reactionsByPostId[r.post_id] = String(r.reaction_type).toUpperCase() as VybeReaction;
+          reactionsByPostId[r.post_id] = normalizeVybeReaction(r.reaction_type);
         }
       }
     }

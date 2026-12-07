@@ -6,9 +6,11 @@ import { BottomNav } from './components/BottomNav';
 import { PostCard } from './components/PostCard';
 import { AuthModal } from './components/AuthModal';
 import { VybeAvatar } from './components/OptimizedImage';
+import { VybeClapOverlay } from './components/VybeClapOverlay';
 
 // Views
 import { FeedView } from './views/FeedView';
+import { ReelsView } from './views/ReelsView';
 import { MoodZonesView } from './views/MoodZonesView';
 import { CrossedPathsView } from './views/CrossedPathsView';
 import { InboxView } from './views/InboxView';
@@ -55,7 +57,9 @@ export const App: React.FC = () => {
     dbError,
     refreshFromDatabase,
     inAppNotificationBanner,
-    dismissBanner
+    dismissBanner,
+    clapOverlayEvent,
+    dismissClapEffect
   } = useVybe();
 
   const renderCurrentTab = () => {
@@ -65,8 +69,8 @@ export const App: React.FC = () => {
         `https://github.com/${githubRepo}/releases/latest`;
       return (
         <div className="max-w-lg mx-auto px-4 py-12 pb-28">
-          <div className="p-7 rounded-3xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] shadow-xl text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] flex items-center justify-center mx-auto">
+          <div className="p-7 rounded-2xl bg-[#101010] border border-[#242424] text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#171717] border border-[#242424] text-white flex items-center justify-center mx-auto">
               <Smartphone className="w-7 h-7" />
             </div>
             <h1 className="text-xl font-extrabold brand-font text-[var(--vybe-text)]">
@@ -80,7 +84,7 @@ export const App: React.FC = () => {
                 href={apkUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95"
+                className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95"
               >
                 <Download className="w-4 h-4" />
                 <span>{updateInfo?.downloadUrl ? 'Download VYBE APK' : 'View Latest GitHub Release'}</span>
@@ -88,7 +92,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={closeDownloadPage}
-                className="w-full py-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-xs font-semibold text-[var(--vybe-text)]"
+                className="w-full py-2.5 rounded-xl bg-[#171717] border border-[#242424] text-xs font-semibold text-white"
               >
                 Continue to VYBE Web
               </button>
@@ -104,6 +108,8 @@ export const App: React.FC = () => {
     switch (selectedTab) {
       case 'FEED':
         return <FeedView />;
+      case 'REELS':
+        return <ReelsView />;
       case 'MOOD_ZONES':
         return <MoodZonesView />;
       case 'EXPLORE':
@@ -262,6 +268,9 @@ export const App: React.FC = () => {
       {activeModal === 'VERIFICATION_CENTER' && <VerificationCenterModal />}
       {activeModal === 'QR_CODE' && <QrCodeModal />}
       {activeModal === 'NOTIFICATIONS' && <NotificationsModal />}
+
+      {/* Signature Kinetic 3D VYBE CLAP Full-Screen Overlay */}
+      <VybeClapOverlay event={clapOverlayEvent} onDismiss={dismissClapEffect} />
     </div>
   );
 };

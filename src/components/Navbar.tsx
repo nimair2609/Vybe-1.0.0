@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell, Shield, Volume2, VolumeX, ChevronDown, Moon, Sun,
-  RefreshCw, Feather, PlaySquare, Home, Compass, Sparkles,
-  MapPin, Users, MessageCircle, Plus, Settings, FolderKanban, User, LogIn
+  RefreshCw, Feather, Home, Compass, Sparkles,
+  MapPin, Users, MessageCircle, Plus, Settings, Film, LogIn, Search
 } from 'lucide-react';
-import { useVybe, MainTab, GrowTab } from '../context/VybeContext';
+import { useVybe, MainTab } from '../context/VybeContext';
 import { MOOD_DEFINITIONS, MoodType } from '../types';
 import { isVerifiedAdminSession } from '../services/supabaseService';
 import { VybeBrandMark, VybeModeSwitch } from './VybeDesignSystem';
@@ -18,7 +18,7 @@ export const Navbar: React.FC = () => {
     isDbConnected, refreshFromDatabase,
     appMode, setAppMode,
     selectedTab, setSelectedTab,
-    growTab, setGrowTab,
+    openReels,
     conversations, notifications
   } = useVybe();
 
@@ -42,96 +42,89 @@ export const Navbar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [showMoodMenu]);
 
-  const socialNavItems: { tab: MainTab; label: string; icon: React.FC<{ className?: string }>; badge?: number }[] = [
-    { tab: 'FEED', label: 'Feed', icon: Home },
-    { tab: 'EXPLORE', label: 'Explore', icon: Compass },
-    { tab: 'MOOD_ZONES', label: 'Moods', icon: Sparkles },
-    { tab: 'CROSSED_PATHS', label: 'Paths', icon: MapPin },
-    { tab: 'COMMUNITY', label: 'Circles', icon: Users },
-    { tab: 'INBOX', label: 'Inbox', icon: MessageCircle, badge: totalUnread },
-  ];
+  // Hide global top bar in full-screen Reels experience on mobile/desktop so video fills screen cleanly
+  if (appMode === 'SOCIAL' && selectedTab === 'REELS') {
+    return null;
+  }
 
-  const growNavItems: { tab: GrowTab; label: string; icon: React.FC<{ className?: string }> }[] = [
-    { tab: 'HOME', label: 'Home', icon: Home },
-    { tab: 'CIRCLE', label: 'Circle', icon: Users },
-    { tab: 'PROJECTS', label: 'Projects', icon: FolderKanban },
-    { tab: 'OPPORTUNITIES', label: 'Opportunities', icon: Sparkles },
-    { tab: 'PROFILE', label: 'Profile', icon: User },
+  const socialNavItems: { tab: MainTab; label: string; icon: React.FC<{ className?: string }>; badge?: number; isReels?: boolean }[] = [
+    { tab: 'FEED', label: 'Feed', icon: Home },
+    { tab: 'REELS', label: 'Reels', icon: Film, isReels: true },
+    { tab: 'EXPLORE', label: 'Explore', icon: Compass },
+    { tab: 'COMMUNITY', label: 'Circles', icon: Users },
+    { tab: 'INBOX', label: 'Messages', icon: MessageCircle, badge: totalUnread },
   ];
 
   return (
     <header className="sticky top-0 z-40 bg-[var(--vybe-nav-bg)] backdrop-blur-xl border-b border-[var(--vybe-border)] transition-colors">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-3">
-        {/* Left: Brand Mark & Experience Mode Switch */}
+        {/* Left: Brand Mark & Social/Grow Switch */}
         <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
           <VybeBrandMark
             isGrow={isGrow}
             onClick={() => {
-              if (isGrow) setGrowTab('HOME');
-              else setSelectedTab('FEED');
+              if (isGrow) setAppMode('SOCIAL');
+              setSelectedTab('FEED');
             }}
           />
           <VybeModeSwitch mode={appMode} onChange={setAppMode} compact />
         </div>
 
-        {/* Center: Desktop Primary Navigation */}
-        <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-1">
-          {!isGrow
-            ? socialNavItems.map(item => {
-                const Icon = item.icon;
-                const isActive = selectedTab === item.tab;
-                return (
-                  <button
-                    key={item.tab}
-                    type="button"
-                    onClick={() => setSelectedTab(item.tab)}
-                    className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] font-bold'
-                        : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                    {item.badge !== undefined && item.badge > 0 && (
-                      <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white keep-white text-[10px] font-bold leading-tight">
-                        {item.badge > 9 ? '9+' : item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })
-            : growNavItems.map(item => {
-                const Icon = item.icon;
-                const isActive = growTab === item.tab;
-                return (
-                  <button
-                    key={item.tab}
-                    type="button"
-                    onClick={() => setGrowTab(item.tab)}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] font-bold'
-                        : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-        </nav>
+        {/* Center: Desktop Primary Navigation (hidden in Grow Coming Soon) */}
+        {!isGrow && (
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-1">
+            {socialNavItems.map(item => {
+              const Icon = item.icon;
+              const isActive = selectedTab === item.tab;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => {
+                    if (item.isReels) openReels();
+                    else setSelectedTab(item.tab);
+                  }}
+                  className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold'
+                      : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-red-600 text-white keep-white text-[10px] font-bold leading-tight">
+                      {item.badge > 9 ? '9+' : item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
-        {/* Right: Utilities, Actions & User Profile */}
+        {/* Right: Utilities, Search, Notifications & Profile */}
         <div className="flex items-center gap-1.5 shrink-0">
           {!isGrow && (
             <button
               type="button"
               onClick={() => openModal('CREATE_POST')}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold shadow-sm hover:opacity-95 transition-opacity"
+              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold hover:opacity-90 transition-opacity"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Create</span>
+            </button>
+          )}
+
+          {!isGrow && (
+            <button
+              type="button"
+              onClick={() => setSelectedTab('EXPLORE')}
+              aria-label="Search VYBE"
+              title="Search"
+              className="p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
+            >
+              <Search className="w-4 h-4" />
             </button>
           )}
 
@@ -141,13 +134,9 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => setShowMoodMenu(!showMoodMenu)}
                 title="Change current mood"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)] transition-colors text-xs font-semibold text-[var(--vybe-text-secondary)]"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] hover:border-[var(--vybe-text-secondary)] transition-colors text-xs font-semibold text-[var(--vybe-text-secondary)]"
               >
-                {currentMoodConfig ? (
-                  <span>{currentMoodConfig.emoji}</span>
-                ) : (
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
-                )}
+                <Sparkles className="w-3.5 h-3.5 text-[var(--vybe-text)]" />
                 <span className="text-[var(--vybe-text)] max-w-[84px] truncate">
                   {currentMoodConfig ? currentMoodConfig.title : 'Mood'}
                 </span>
@@ -155,7 +144,7 @@ export const Navbar: React.FC = () => {
               </button>
 
               {showMoodMenu && (
-                <div className="absolute right-0 mt-2 w-64 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl shadow-2xl p-2 z-50">
+                <div className="absolute right-0 mt-2 w-64 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl p-2 z-50">
                   <div className="px-3 py-2 border-b border-[var(--vybe-border)] text-left">
                     <p className="text-xs font-bold text-[var(--vybe-text)]">How are you feeling?</p>
                     <p className="text-[11px] text-[var(--vybe-text-secondary)]">Updates your status & feed tone</p>
@@ -174,11 +163,11 @@ export const Navbar: React.FC = () => {
                           }}
                           className={`flex items-center gap-2 p-2 rounded-xl text-left text-xs transition-colors ${
                             isSelected
-                              ? 'bg-[var(--vybe-accent)] text-white keep-white font-bold'
+                              ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold'
                               : 'hover:bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)]'
                           }`}
                         >
-                          <span className="text-base">{item.emoji}</span>
+                          <span className="text-sm">{item.emoji}</span>
                           <span className="truncate">{item.title}</span>
                         </button>
                       );
@@ -189,7 +178,7 @@ export const Navbar: React.FC = () => {
             </div>
           )}
 
-          {/* Live Sync Indicator */}
+          {/* Live Sync */}
           <button
             type="button"
             onClick={async () => {
@@ -198,11 +187,7 @@ export const Navbar: React.FC = () => {
               setTimeout(() => setIsRefreshing(false), 700);
             }}
             title={isDbConnected ? 'Synced with live Supabase' : 'Sync with Supabase'}
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
-              isDbConnected
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-500'
-            }`}
+            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--vybe-border)] bg-[var(--vybe-surface)] text-xs font-semibold text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
           >
             <span className={`w-1.5 h-1.5 rounded-full ${isDbConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             <span>{isRefreshing ? 'Syncing' : (isDbConnected ? 'Live' : 'Sync')}</span>
@@ -214,11 +199,25 @@ export const Navbar: React.FC = () => {
               type="button"
               onClick={() => togglePlayAudio(currentAudioTrack)}
               title={isPlayingAudio ? 'Pause Sound' : 'Play Sound'}
-              className="p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-accent)] transition-colors"
+              className="p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] transition-colors"
             >
               {isPlayingAudio ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[var(--vybe-text-muted)]" />}
             </button>
           )}
+
+          {/* Notifications */}
+          <button
+            type="button"
+            onClick={() => openModal('NOTIFICATIONS')}
+            aria-label="Notifications"
+            title="Notifications"
+            className="relative p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
+          >
+            <Bell className="w-4 h-4" />
+            {(unreadNotifs > 0 || hasAvailableUpdate) && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--vybe-accent)]" />
+            )}
+          </button>
 
           {/* Theme Mode Toggle */}
           <button
@@ -226,7 +225,7 @@ export const Navbar: React.FC = () => {
             onClick={toggleThemeMode}
             aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
+            className="hidden sm:flex p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
           >
             {themeMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -237,23 +236,9 @@ export const Navbar: React.FC = () => {
             onClick={() => openModal('SPIRITUAL_MODE')}
             aria-label="Spiritual Sanctuary"
             title="Spiritual Sanctuary"
-            className="hidden sm:flex p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-teal-500 transition-colors"
+            className="hidden md:flex p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
           >
             <Feather className="w-4 h-4" />
-          </button>
-
-          {/* Notifications */}
-          <button
-            type="button"
-            onClick={() => openModal('NOTIFICATIONS')}
-            aria-label="Notifications"
-            title="Notifications"
-            className="relative p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
-          >
-            <Bell className="w-4 h-4" />
-            {(unreadNotifs > 0 || hasAvailableUpdate) && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--vybe-accent)]" />
-            )}
           </button>
 
           {/* Settings */}
@@ -262,11 +247,11 @@ export const Navbar: React.FC = () => {
             onClick={() => openModal('SETTINGS')}
             aria-label="Settings"
             title="Settings, Updates & App Links"
-            className="relative p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
+            className="relative p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
           >
             <Settings className="w-4 h-4" />
             {hasAvailableUpdate && (
-              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--vybe-accent)]" />
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--vybe-accent)]" />
             )}
           </button>
 
@@ -276,7 +261,7 @@ export const Navbar: React.FC = () => {
               onClick={() => openModal('ADMIN_CONSOLE')}
               aria-label="Admin Console"
               title="Platform Admin Console"
-              className="p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-amber-500 transition-colors"
+              className="p-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-amber-500 transition-colors"
             >
               <Shield className="w-4 h-4" />
             </button>
@@ -287,12 +272,12 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (isGrow) setGrowTab('PROFILE');
-                else setSelectedTab('PROFILE');
+                if (isGrow) setAppMode('SOCIAL');
+                setSelectedTab('PROFILE');
               }}
               aria-label="Open profile"
               title={currentUser.displayName}
-              className="rounded-full overflow-hidden border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)] transition-colors shrink-0"
+              className="hidden sm:inline-flex rounded-full overflow-hidden border border-[var(--vybe-border)] hover:border-[var(--vybe-text-secondary)] transition-colors shrink-0"
             >
               <VybeAvatar
                 src={currentUser.avatarUrl}
@@ -305,7 +290,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => openAuthModal(undefined, 'LOGIN')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold shadow-sm hover:opacity-95 transition-opacity shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Sign In</span>
@@ -314,15 +299,16 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* Compact Secondary Mobile/Tablet Sub-Navigation Strip for Social Workspaces */}
+      {/* Compact Secondary Mobile/Tablet Strip */}
       {!isGrow && (
-        <div className="lg:hidden border-t border-[var(--vybe-border)]/70 px-3 py-1.5 overflow-x-auto no-scrollbar">
+        <div className="lg:hidden border-t border-[var(--vybe-border)] px-3 py-1.5 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1.5 min-w-max">
             {[
-              { tab: 'FEED' as MainTab, label: 'Feed', icon: Home },
-              { tab: 'MOOD_ZONES' as MainTab, label: 'Mood Zones', icon: Sparkles },
-              { tab: 'CROSSED_PATHS' as MainTab, label: 'Crossed Paths', icon: MapPin },
-              { tab: 'COMMUNITY' as MainTab, label: 'Communities', icon: Users },
+              { tab: 'FEED' as MainTab, label: 'For You', icon: Home, isReels: false },
+              { tab: 'REELS' as MainTab, label: 'Reels', icon: Film, isReels: true },
+              { tab: 'MOOD_ZONES' as MainTab, label: 'Moods', icon: Sparkles, isReels: false },
+              { tab: 'CROSSED_PATHS' as MainTab, label: 'Paths', icon: MapPin, isReels: false },
+              { tab: 'COMMUNITY' as MainTab, label: 'Circles', icon: Users, isReels: false },
             ].map(item => {
               const Icon = item.icon;
               const isActive = selectedTab === item.tab;
@@ -330,11 +316,14 @@ export const Navbar: React.FC = () => {
                 <button
                   key={item.tab}
                   type="button"
-                  onClick={() => setSelectedTab(item.tab)}
+                  onClick={() => {
+                    if (item.isReels) openReels();
+                    else setSelectedTab(item.tab);
+                  }}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     isActive
-                      ? 'bg-[var(--vybe-accent)] text-white keep-white'
-                      : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
+                      ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold'
+                      : 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />

@@ -552,10 +552,10 @@ export const CreateStoryModal: React.FC = () => {
               <span className="text-[11px] font-bold text-gray-300 flex items-center gap-1.5">
                 <Music className="w-3.5 h-3.5 text-[#00C6FF]" /> VYBE Audio Catalog
               </span>
-              {selectedTrack && selectedTrack.streamUrl && (
+              {selectedTrack && (selectedTrack.streamUrl || selectedTrack.audioUrl) && (
                 <button
                   type="button"
-                  onClick={() => toggleTrackPreview(selectedTrack.id, selectedTrack.streamUrl)}
+                  onClick={() => toggleTrackPreview(selectedTrack.id, selectedTrack.streamUrl || selectedTrack.audioUrl)}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1A1F36] text-[10px] font-bold text-[#00C6FF]"
                 >
                   {previewPlayingId === selectedTrack.id ? <Square className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}

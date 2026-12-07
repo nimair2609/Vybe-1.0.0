@@ -200,8 +200,8 @@ export const AdminApp: React.FC = () => {
       );
       setApiHealthOk(Boolean(healthOk));
       if (identity) {
-        setAdminRole(identity.role);
-        setIsOwnerAdmin(identity.isOwnerAdmin);
+        setAdminRole(identity.role || 'ADMIN');
+        setIsOwnerAdmin(Boolean(identity.isOwner));
       }
       setOverviewStats(metrics);
       setConfigApiAvailable(Boolean(configRes?.featureFlags));

@@ -60,19 +60,19 @@ export const NotificationsModal: React.FC = () => {
         aria-modal="true"
         aria-label="Notifications"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl shadow-2xl p-6 text-[var(--vybe-text)] no-scrollbar space-y-4"
+        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto bg-[#101010] border border-[#242424] rounded-2xl shadow-2xl p-6 text-[var(--vybe-text)] no-scrollbar space-y-4"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--vybe-border)]">
+        <div className="flex items-center justify-between pb-3 border-b border-[#242424]">
           <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-[var(--vybe-accent)]" />
-            <h2 className="text-base font-bold brand-font text-[var(--vybe-text)]">Notifications</h2>
+            <Bell className="w-5 h-5 text-white" />
+            <h2 className="text-base font-bold brand-font text-white">Notifications</h2>
           </div>
           <button
             type="button"
             onClick={closeModal}
             aria-label="Close notifications"
-            className="p-1.5 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] rounded-lg"
+            className="p-1.5 text-[var(--vybe-text-secondary)] hover:text-white hover:bg-[#171717] rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
@@ -94,17 +94,17 @@ export const NotificationsModal: React.FC = () => {
                   closeModal();
                   openModal('GITHUB_UPDATES');
                 }}
-                className="w-full text-left p-3.5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-start gap-3 hover:border-[var(--vybe-accent)] transition-colors"
+                className="w-full text-left p-3.5 rounded-2xl bg-[#171717] border border-[#242424] flex items-start gap-3 hover:border-white/30 transition-colors"
               >
-                <div className="p-2.5 rounded-xl bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] shrink-0 mt-0.5">
+                <div className="p-2.5 rounded-xl bg-[#101010] border border-[#242424] text-white shrink-0 mt-0.5">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-[var(--vybe-text)] truncate">
+                    <h4 className="text-xs font-bold text-white truncate">
                       New VYBE Release {updateInfo.tagName}
                     </h4>
-                    <span className="text-[10px] text-[var(--vybe-accent)] font-bold shrink-0">Update</span>
+                    <span className="text-[10px] text-white font-bold shrink-0">Update</span>
                   </div>
                   <p className="text-[11px] text-[var(--vybe-text-secondary)] mt-0.5 line-clamp-2">
                     {updateInfo.name || 'Tap to view release notes and download APK.'}
@@ -122,14 +122,14 @@ export const NotificationsModal: React.FC = () => {
                   setSelectedTab('INBOX');
                   closeModal();
                 }}
-                className="w-full text-left p-3.5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-start gap-3 hover:border-[var(--vybe-accent)] transition-colors"
+                className="w-full text-left p-3.5 rounded-2xl bg-[#171717] border border-[#242424] flex items-start gap-3 hover:border-white/30 transition-colors"
               >
-                <div className="p-2.5 rounded-xl bg-sky-500/12 text-sky-500 shrink-0 mt-0.5">
+                <div className="p-2.5 rounded-xl bg-[#101010] border border-[#242424] text-white shrink-0 mt-0.5">
                   <MessageCircle className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-[var(--vybe-text)] truncate">
+                    <h4 className="text-xs font-bold text-white truncate">
                       {conv.unreadCount} unread from {conv.peerUser.displayName}
                     </h4>
                     <span className="text-[10px] text-[var(--vybe-text-muted)] shrink-0">
@@ -150,8 +150,8 @@ export const NotificationsModal: React.FC = () => {
                 onClick={() => handleOpenNotification(notif)}
                 className={`w-full text-left p-3.5 rounded-2xl border flex items-start gap-3 transition-colors ${
                   notif.isRead
-                    ? 'bg-[var(--vybe-elevated)] border-[var(--vybe-border)] opacity-85 hover:border-[var(--vybe-accent)]'
-                    : 'bg-[var(--vybe-accent-soft)]/40 border-[var(--vybe-accent)]/40 hover:border-[var(--vybe-accent)]'
+                    ? 'bg-[#101010] border-[#242424] opacity-85 hover:border-white/30'
+                    : 'bg-[#171717] border-white/25 hover:border-white/40'
                 }`}
               >
                 {notif.actorAvatarUrl || notif.actorDisplayName ? (
@@ -162,7 +162,7 @@ export const NotificationsModal: React.FC = () => {
                     className="w-9 h-9 shrink-0"
                   />
                 ) : (
-                  <div className="p-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-accent)] shrink-0 mt-0.5">
+                  <div className="p-2 rounded-xl bg-[#101010] border border-[#242424] text-white shrink-0 mt-0.5">
                     {notif.type === 'FOLLOW' ? (
                       <UserPlus className="w-4 h-4" />
                     ) : notif.type === 'LIKE' || notif.type === 'REACTION' ? (
@@ -174,10 +174,10 @@ export const NotificationsModal: React.FC = () => {
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-[var(--vybe-text)] truncate">{notif.title}</h4>
+                    <h4 className="text-xs font-bold text-white truncate">{notif.title}</h4>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] text-[var(--vybe-text-muted)]">{notif.timestamp}</span>
-                      {!notif.isRead && <span className="w-2 h-2 rounded-full bg-[var(--vybe-accent)]" />}
+                      {!notif.isRead && <span className="w-2 h-2 rounded-full bg-white" />}
                     </div>
                   </div>
                   <p className="text-[11px] text-[var(--vybe-text-secondary)] mt-0.5 line-clamp-2">{notif.body}</p>

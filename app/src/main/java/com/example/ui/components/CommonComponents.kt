@@ -118,13 +118,13 @@ fun VybeAvatar(
     if (showPulseDot && user.isOnline) {
       Box(
         modifier = Modifier
-          .size(size * 0.32f)
+          .size((size * 0.3f).coerceAtLeast(10.dp))
           .align(Alignment.BottomEnd)
           .clip(CircleShape)
-          .background(palette.card)
-          .padding(1.5.dp)
+          .background(Color.Black)
+          .padding(1.dp)
           .clip(CircleShape)
-          .background(palette.success)
+          .background(Color.White)
       )
     }
   }

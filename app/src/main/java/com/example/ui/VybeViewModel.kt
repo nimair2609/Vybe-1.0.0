@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 enum class MainTab {
-  FEED, EXPLORE, CREATE, INBOX, PROFILE, MOOD_ZONES, CROSSED_PATHS
+  FEED, EXPLORE, CREATE, INBOX, VYBES, PROFILE, MOOD_ZONES, CROSSED_PATHS
 }
 
 enum class Screen {

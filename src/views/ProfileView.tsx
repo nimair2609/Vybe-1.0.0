@@ -72,6 +72,7 @@ export const ProfileView: React.FC = () => {
     togglePinPost,
     startConversationWithUser,
     setSelectedTab,
+    openReels,
     openModal,
     openAuthModal,
     openSharedPostModal,
@@ -374,6 +375,7 @@ export const ProfileView: React.FC = () => {
 
   const profileTabs: { id: ProfileTabKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'POSTS', label: 'Posts', icon: Grid },
+    { id: 'REELS', label: 'Reels', icon: PlaySquare },
     { id: 'UNFILTERED', label: 'Unfiltered', icon: Flame },
     { id: 'TAGGED', label: 'Tagged', icon: Tag },
     { id: 'HIGHLIGHTS', label: 'Highlights', icon: Sparkles },
@@ -382,6 +384,16 @@ export const ProfileView: React.FC = () => {
 
   const renderEmptyStateForTab = () => {
     switch (activeTab) {
+      case 'REELS':
+        return (
+          <VybeEmptyState
+            icon={PlaySquare}
+            title="No Reels yet"
+            subtitle="Short-form video moments and Reels will appear here."
+            actionLabel={isOwnProfile ? 'Create Reel' : undefined}
+            onAction={isOwnProfile ? () => openModal('CREATE_POST') : undefined}
+          />
+        );
       case 'UNFILTERED':
         return (
           <VybeEmptyState
@@ -424,7 +436,7 @@ export const ProfileView: React.FC = () => {
           <VybeEmptyState
             icon={Grid}
             title="No posts yet"
-            subtitle={isOwnProfile ? 'Share your first photo, story, or mood post.' : `@${targetUser.username} hasn't posted yet.`}
+            subtitle={isOwnProfile ? 'Share your first photo, story, or reel.' : `@${targetUser.username} hasn't posted yet.`}
             actionLabel={isOwnProfile ? 'Create Post' : undefined}
             onAction={isOwnProfile ? () => openModal('CREATE_POST') : undefined}
           />
@@ -489,7 +501,7 @@ export const ProfileView: React.FC = () => {
       )}
 
       {/* Cover Banner */}
-      <div className="h-44 sm:h-52 w-full relative bg-gradient-to-br from-[#0F172A] via-[#311B92] to-[#0284C7] overflow-hidden sm:rounded-b-3xl border-b border-[var(--vybe-border)]">
+      <div className="h-44 sm:h-52 w-full relative bg-[#101010] overflow-hidden border-b border-[#242424]">
         {targetUser.coverUrl ? (
           <OptimizedImage
             src={targetUser.coverUrl}
@@ -584,7 +596,7 @@ export const ProfileView: React.FC = () => {
                 onClick={() => avatarInputRef.current?.click()}
                 aria-label="Change profile photo"
                 title="Change profile photo"
-                className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-[var(--vybe-accent)] border-2 border-[var(--vybe-bg)] text-white keep-white flex items-center justify-center shadow-lg hover:opacity-95 disabled:opacity-60"
+                className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-[var(--vybe-accent)] border-2 border-[var(--vybe-bg)] text-[var(--vybe-on-accent)] flex items-center justify-center shadow-lg hover:opacity-95 disabled:opacity-60"
               >
                 {uploadingMediaTarget === 'avatar' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -600,23 +612,23 @@ export const ProfileView: React.FC = () => {
               <button
                 type="button"
                 onClick={openEditDrawer}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)] text-xs font-semibold text-[var(--vybe-text)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#101010] border border-[#242424] hover:border-white/40 text-xs font-semibold text-white transition-colors"
               >
-                <Edit3 className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
+                <Edit3 className="w-3.5 h-3.5" />
                 <span>Edit Profile</span>
               </button>
               <button
                 type="button"
                 onClick={() => openModal('VERIFICATION_CENTER')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)] text-xs font-semibold text-[var(--vybe-text)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#101010] border border-[#242424] hover:border-white/40 text-xs font-semibold text-white transition-colors"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
+                <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verification</span>
               </button>
               <button
                 type="button"
                 onClick={() => openModal('SETTINGS')}
-                className="px-4 py-2 rounded-full bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold hover:opacity-95 transition-opacity"
+                className="px-4 py-2 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold hover:opacity-95 transition-opacity"
               >
                 Preferences
               </button>
@@ -630,10 +642,10 @@ export const ProfileView: React.FC = () => {
                     onClick={() => toggleFollowUser(targetUser.id)}
                     className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
                       isFollowingPeer
-                        ? 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)]'
+                        ? 'bg-[#101010] border border-[#242424] text-white'
                         : isFollowRequested
-                          ? 'bg-amber-500/15 border border-amber-500/40 text-amber-500'
-                          : 'bg-[var(--vybe-accent)] text-white keep-white'
+                          ? 'bg-[#101010] border border-[#242424] text-[var(--vybe-text-secondary)]'
+                          : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                     }`}
                   >
                     {isFollowingPeer ? (
@@ -893,15 +905,15 @@ export const ProfileView: React.FC = () => {
             ) : (
               <div className="grid grid-cols-3 gap-1.5 pt-1">
                 {displayedPosts.map(p => {
-                  const isVideoTile = p.mediaType === 'VIDEO';
+                  const isVideoTile = p.isVybesReel || p.mediaType === 'VIDEO' || p.mediaType === 'REEL';
                   const isPinnedHighlight = pinnedPostIds.includes(p.id);
                   const canPin = isOwnProfile && p.author.id.toLowerCase() === targetUser.id.toLowerCase();
 
                   return (
                     <div
                       key={p.id}
-                      onClick={() => openSharedPostModal(p.id)}
-                      className="aspect-square bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl overflow-hidden relative group cursor-pointer"
+                      onClick={() => (isVideoTile ? openReels(p.id) : openSharedPostModal(p.id))}
+                      className="aspect-square bg-[#101010] border border-[#242424] rounded-xl overflow-hidden relative group cursor-pointer"
                     >
                       {p.mediaUrls[0] ? (
                         isVideoTile ? (
@@ -1183,7 +1195,7 @@ export const ProfileView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSavingProfile}
-                className="px-5 py-2 rounded-xl bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold disabled:opacity-50"
+                className="px-5 py-2 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold disabled:opacity-50"
               >
                 {isSavingProfile ? 'Saving...' : 'Save Changes'}
               </button>

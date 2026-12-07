@@ -2,11 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   MessageCircle, Bookmark, MapPin,
   Music, Volume2, VolumeX, Send, Link2, Share2, X, Lock,
-  Eye, BarChart2, Loader2
+  Eye, BarChart2, Loader2, MoreVertical, Flag, Play
 } from 'lucide-react';
-import { Post, VYBE_REACTIONS, MOOD_DEFINITIONS } from '../types';
+import { Post, VYBE_REACTIONS } from '../types';
 import { OfficialBadge } from './Badges';
-import { FingerHeartReaction, FingerHeartDoubleTapOverlay, FingerHeartIcon } from './FingerHeartReaction';
+import {
+  FingerHeartReaction,
+  FingerHeartDoubleTapOverlay,
+  VybeUniversalReactionIcon
+} from './FingerHeartReaction';
 import { useVybe } from '../context/VybeContext';
 import { formatRelativeTimestamp } from '../utils/timestamp';
 import { resolveMediaUrl, fetchPostAnalytics, isVerifiedAdminSession } from '../services/supabaseService';
@@ -19,8 +23,10 @@ interface PostCardProps {
 export const PostCard: React.FC<PostCardProps> = ({ post }) => {
   const {
     currentUser,
-    conversations,
+    followingIds,
     openUserProfile,
+    openReels,
+    toggleFollowUser,
     toggleLikePost,
     ensurePostLoved,
     reactToPost,
@@ -31,6 +37,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     loadCommentsForPost,
     sharePostToConversation,
     incrementPostShareCount,
+    reportContentOrUser,
+    conversations,
     isPlayingAudio,
     currentAudioTrack,
     togglePlayAudio
@@ -39,6 +47,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
   const [showReactionMenu, setShowReactionMenu] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const [sentConvIds, setSentConvIds] = useState<Record<string, boolean>>({});
   const [commentInput, setCommentInput] = useState('');
@@ -54,10 +63,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
   const [insightsLoading, setInsightsLoading] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const canViewInsights = Boolean(
-    (currentUser && currentUser.id.toLowerCase() === post.author.id.toLowerCase()) ||
-      isVerifiedAdminSession(currentUser)
-  );
+  const isSelf = Boolean(currentUser && currentUser.id.toLowerCase() === post.author.id.toLowerCase());
+  const isFollowingAuthor = followingIds.includes(post.author.id);
+
+  const canViewInsights = Boolean(isSelf || isVerifiedAdminSession(currentUser));
 
   const handleToggleInsights = async () => {
     if (!canViewInsights) return;
@@ -83,7 +92,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     return () => clearInterval(timer);
   }, []);
 
-  // Performance & Egress: auto-pause video when scrolled out of viewport or when tab is hidden
+  // Auto-pause video when scrolled out of viewport or when tab is hidden
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
@@ -117,10 +126,14 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     };
   }, [post.mediaUrls]);
 
-  const moodConfig = post.moodZone ? MOOD_DEFINITIONS[post.moodZone] : null;
   const canonicalPostUrl = `${window.location.origin}/post/${encodeURIComponent(post.id)}`;
   const isRestrictedPrivate = Boolean(post.author.isPrivate && post.author.id !== currentUser?.id);
   const displayTimestamp = formatRelativeTimestamp(post.createdAtIso, post.timestamp, nowTick);
+  const isVideoMedia =
+    post.mediaType === 'VIDEO' ||
+    post.mediaType === 'REEL' ||
+    post.isVybesReel ||
+    /\.(mp4|webm|mov|m4v)(\?|$)/i.test(post.mediaUrls?.[0] || '');
 
   const handleCopyLink = async () => {
     if (isRestrictedPrivate) return;
@@ -143,7 +156,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
         setShowShareSheet(false);
         return;
       } catch {
-        // user cancelled native share
+        // cancelled
       }
     }
     await handleCopyLink();
@@ -161,10 +174,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     isPlayingAudio && currentAudioTrack === (post.musicAttachment?.title || post.audioTrackTitle);
 
   return (
-    <article className="bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl overflow-hidden transition-colors hover:border-[var(--vybe-accent)]/50">
-      {/* Post Header — Single clean circular avatar border */}
-      <div className="flex items-center justify-between p-4">
-        <div className="flex items-center gap-3">
+    <article className="bg-transparent border-b border-[var(--vybe-border)] py-4 transition-colors">
+      {/* Open Cardless Post Header */}
+      <div className="flex items-center justify-between px-4 pb-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div
             onClick={() => openUserProfile(post.author)}
             className="relative shrink-0 cursor-pointer"
@@ -172,39 +185,33 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
             <VybeAvatar
               src={post.author.avatarUrl}
               name={post.author.displayName || post.author.username}
-              size={40}
-              className="w-10 h-10"
+              size={38}
+              className="w-9 h-9"
             />
             {post.author.isOnline && (
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#22C55E] border-2 border-[var(--vybe-surface)] rounded-full" />
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#22C55E] border-2 border-[var(--vybe-bg)] rounded-full" />
             )}
           </div>
-          <div>
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
               <span
                 onClick={() => openUserProfile(post.author)}
-                className="font-bold text-[var(--vybe-text)] text-sm hover:underline cursor-pointer"
+                className="font-semibold text-[var(--vybe-text)] text-sm hover:underline cursor-pointer truncate"
               >
-                {post.author.displayName}
+                {post.author.displayName || post.author.username}
               </span>
-              {post.author.badges?.map(b => (
+              {post.author.badges?.slice(0, 1).map(b => (
                 <OfficialBadge key={b} badge={b} size="sm" />
               ))}
-              <span
-                onClick={() => openUserProfile(post.author)}
-                className="text-xs text-[var(--vybe-text-secondary)] cursor-pointer hover:underline"
-              >
-                @{post.author.username}
-              </span>
             </div>
-            <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--vybe-text-muted)]">
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--vybe-text-secondary)]">
               <span>{displayTimestamp}</span>
               {post.locationName && (
                 <>
                   <span>·</span>
-                  <span className="flex items-center gap-0.5 text-[var(--vybe-text-secondary)]">
-                    <MapPin className="w-3 h-3 text-[var(--vybe-accent)]" />
-                    <span className="truncate max-w-[140px]">{post.locationName}</span>
+                  <span className="inline-flex items-center gap-0.5 truncate max-w-[140px]">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{post.locationName}</span>
                   </span>
                 </>
               )}
@@ -212,52 +219,99 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
           </div>
         </div>
 
-        {moodConfig && (
-          <div
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 border border-white/10 bg-gradient-to-r ${moodConfig.gradient} text-white keep-white shadow-sm`}
+        <div className="flex items-center gap-1.5 relative shrink-0">
+          {!isSelf && !isFollowingAuthor && (
+            <button
+              type="button"
+              onClick={() => toggleFollowUser(post.author.id)}
+              className="px-3 py-1 rounded-full border border-[var(--vybe-border)] hover:border-[var(--vybe-text)] text-[11px] font-semibold text-[var(--vybe-text)] transition-colors"
+            >
+              Follow
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowMenu((v) => !v)}
+            aria-label="More post options"
+            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
           >
-            <span>{moodConfig.emoji}</span>
-            <span className="hidden sm:inline">{moodConfig.title}</span>
-          </div>
-        )}
+            <MoreVertical className="w-4 h-4" />
+          </button>
+
+          {showMenu && (
+            <div className="absolute right-0 top-9 z-30 w-44 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] shadow-2xl p-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMenu(false);
+                  toggleSavePost(post.id);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-[var(--vybe-text)] text-left"
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>{post.isSaved ? 'Remove Save' : 'Save Post'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMenu(false);
+                  handleCopyLink();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-[var(--vybe-text)] text-left"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>Copy Link</span>
+              </button>
+              {!isSelf && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShowMenu(false);
+                    await reportContentOrUser('POST', post.id, 'Reported from feed');
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-red-400 text-left"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>Report</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Caption & Tags */}
-      <div className="px-4 pb-3">
-        <p className="text-sm text-[var(--vybe-text)] leading-relaxed whitespace-pre-line">{post.caption}</p>
-        {post.tags?.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {post.tags.map(tag => (
-              <span key={tag} className="text-xs font-medium text-[var(--vybe-accent)] hover:underline cursor-pointer">
-                #{tag}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Media Attachment with Double-Tap Finger Heart Burst */}
+      {/* Media Attachment First for Clean Reference Visual Flow (or Text Caption if Text-only) */}
       {post.mediaUrls?.length > 0 && (
-        <div className="px-3 pb-1">
+        <div className="px-4 pb-2.5">
           <FingerHeartDoubleTapOverlay
             onDoubleTap={() => ensurePostLoved(post.id)}
-            className="w-full max-h-[500px] bg-[var(--vybe-elevated)] rounded-xl overflow-hidden flex items-center justify-center"
+            className="w-full max-h-[520px] bg-[var(--vybe-surface)] rounded-2xl overflow-hidden flex items-center justify-center relative"
           >
-            {post.mediaType === 'VIDEO' ? (
-              <video
-                ref={videoRef}
-                src={resolveMediaUrl(post.mediaUrls[0])}
-                controls
-                playsInline
-                preload="none"
-                className="w-full h-full object-cover max-h-[500px]"
-              />
+            {isVideoMedia ? (
+              <div className="relative w-full h-full">
+                <video
+                  ref={videoRef}
+                  src={resolveMediaUrl(post.mediaUrls[0])}
+                  controls
+                  playsInline
+                  preload="none"
+                  className="w-full h-full object-cover max-h-[520px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => openReels(post.id)}
+                  className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 border border-white/15 backdrop-blur-md text-white keep-white text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-black/85 transition-colors"
+                >
+                  <Play className="w-3 h-3 fill-white" />
+                  <span>Reels</span>
+                </button>
+              </div>
             ) : (
               <OptimizedImage
                 src={resolveMediaUrl(post.mediaUrls[0])}
                 alt="Post content"
                 aspectRatio="4 / 5"
-                className="w-full h-full object-cover max-h-[500px]"
+                className="w-full h-full object-cover max-h-[520px]"
               />
             )}
           </FingerHeartDoubleTapOverlay>
@@ -266,13 +320,11 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
 
       {/* Music Track Banner if attached */}
       {(post.musicAttachment || post.audioTrackTitle) && (
-        <div className="mx-3 mt-2 px-3 py-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-center justify-between">
+        <div className="mx-4 mt-1 mb-2 px-3 py-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] flex items-center justify-between">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="p-1.5 rounded-lg bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)]">
-              <Music className={`w-4 h-4 ${isCurrentTrackPlaying ? 'animate-bounce' : ''}`} />
-            </div>
+            <Music className={`w-4 h-4 text-[var(--vybe-text-secondary)] shrink-0 ${isCurrentTrackPlaying ? 'animate-pulse' : ''}`} />
             <div className="truncate">
-              <p className="text-xs font-semibold text-[var(--vybe-text)] truncate">
+              <p className="text-xs font-medium text-[var(--vybe-text)] truncate">
                 {post.musicAttachment ? post.musicAttachment.title : post.audioTrackTitle}
               </p>
               {post.musicAttachment?.artist && (
@@ -281,28 +333,26 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
             </div>
           </div>
           <button
+            type="button"
             onClick={() =>
               togglePlayAudio(
                 post.musicAttachment?.title || post.audioTrackTitle || 'Music Track',
                 post.musicAttachment?.previewUrl
               )
             }
-            className="p-1.5 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] text-xs transition-colors shrink-0"
+            aria-label={isCurrentTrackPlaying ? 'Mute track' : 'Play track'}
+            className="p-1.5 rounded-full bg-[var(--vybe-elevated)] text-[var(--vybe-text)] shrink-0"
           >
-            {isCurrentTrackPlaying ? (
-              <Volume2 className="w-4 h-4 text-[var(--vybe-accent)]" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-[var(--vybe-text-muted)]" />
-            )}
+            {isCurrentTrackPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[var(--vybe-text-muted)]" />}
           </button>
         </div>
       )}
 
-      {/* Engagement Actions Bar */}
-      <div className="px-4 py-3">
+      {/* Engagement Actions Bar directly beneath media matching reference */}
+      <div className="px-4 py-1.5">
         <div className="flex items-center justify-between min-h-[36px]">
           <div className="flex items-center gap-5 relative">
-            {/* 1. Global VYBE Universal Reaction */}
+            {/* Reaction (Tap = Love, Long-press / hover = Love, Clap, Fire, Respect) */}
             <div
               className="relative flex items-center"
               onMouseEnter={() => setShowReactionMenu(true)}
@@ -317,7 +367,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
               />
 
               {showReactionMenu && (
-                <div className="absolute bottom-9 left-0 flex items-center gap-2 p-2 bg-[var(--vybe-surface)] border border-[var(--vybe-accent)]/50 rounded-full shadow-2xl z-20 animate-in fade-in slide-in-from-bottom-2">
+                <div className="absolute bottom-9 left-0 flex items-center gap-1 px-2 py-1.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-full shadow-2xl z-20 animate-fade-in">
                   {VYBE_REACTIONS.map(reaction => (
                     <button
                       key={reaction.id}
@@ -327,20 +377,18 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                         setShowReactionMenu(false);
                       }}
                       title={reaction.label}
-                      className="text-xl hover:scale-125 transition-transform p-1.5 rounded-full hover:bg-white/10 inline-flex items-center justify-center"
+                      aria-label={reaction.label}
+                      className="h-8 px-2.5 rounded-full hover:bg-white/10 inline-flex items-center gap-1 transition-transform hover:scale-105 text-xs font-medium text-[var(--vybe-text)]"
                     >
-                      {reaction.id === 'LOVE' ? (
-                        <FingerHeartIcon isLiked={true} size={20} forceDarkOverlay={true} />
-                      ) : (
-                        reaction.emoji
-                      )}
+                      <VybeUniversalReactionIcon isLiked={true} reaction={reaction.id} size={17} />
+                      <span>{reaction.label}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* 2. Comment */}
+            {/* Comment */}
             <button
               type="button"
               onClick={() => {
@@ -348,136 +396,108 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                 setShowComments(nextOpen);
                 if (nextOpen) loadCommentsForPost(post.id);
               }}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-1.5 rounded-lg text-xs font-semibold text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-1 text-xs font-medium text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors"
             >
-              <span className="w-5 h-5 inline-flex items-center justify-center">
-                <MessageCircle className="w-5 h-5" />
-              </span>
-              {post.commentsCount > 0 && <span>{post.commentsCount}</span>}
+              <MessageCircle className="w-[19px] h-[19px]" />
+              {post.commentsCount > 0 && <span className="tabular-nums">{post.commentsCount}</span>}
             </button>
 
-            {/* 3. Share */}
+            {/* Quick Bookmark */}
             <button
               type="button"
-              onClick={() => setShowShareSheet(!showShareSheet)}
-              aria-label="Share post"
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-1.5 rounded-lg text-xs font-semibold text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] transition-colors relative"
+              onClick={() => toggleSavePost(post.id)}
+              aria-label="Save post"
+              className={`inline-flex items-center justify-center h-9 px-1 transition-colors ${
+                post.isSaved ? 'text-[var(--vybe-text)]' : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
+              }`}
             >
-              <span className="w-5 h-5 inline-flex items-center justify-center">
-                <Send className="w-[19px] h-[19px]" />
-              </span>
-              {post.sharesCount > 0 && <span>{post.sharesCount}</span>}
-              {copyFeedback && (
-                <span className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-[var(--vybe-accent)] text-white keep-white text-[10px] font-bold shadow whitespace-nowrap">
-                  Copied!
-                </span>
-              )}
+              <Bookmark className={`w-[19px] h-[19px] ${post.isSaved ? 'fill-current' : ''}`} />
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-3 relative">
             {canViewInsights && (
               <button
                 type="button"
                 onClick={handleToggleInsights}
                 aria-label="View post insights"
-                className={`inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                  showInsights
-                    ? 'bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)]'
-                    : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]'
-                }`}
+                className="inline-flex items-center gap-1 h-8 px-2 rounded-full text-[11px] font-medium text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
               >
-                <Eye className="w-4 h-4" />
+                <Eye className="w-3.5 h-3.5" />
                 <span>{(insightsData?.viewsCount ?? post.viewsCount ?? 0).toLocaleString()}</span>
-                <span className="hidden sm:inline text-[10px]">Insights</span>
               </button>
             )}
 
-            {/* 4. Bookmark / Save */}
             <button
               type="button"
-              onClick={() => toggleSavePost(post.id)}
-              aria-label="Save post"
-              className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
-                post.isSaved ? 'text-[var(--vybe-accent)]' : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
-              }`}
+              onClick={() => setShowShareSheet(!showShareSheet)}
+              aria-label="Reply or share post"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] transition-colors"
             >
-              <Bookmark className={`w-5 h-5 ${post.isSaved ? 'fill-current' : ''}`} />
+              <Send className="w-3.5 h-3.5" />
+              <span>Reply</span>
             </button>
+
+            {copyFeedback && (
+              <span className="absolute -top-7 right-0 px-2.5 py-0.5 rounded-full bg-white text-black text-[10px] font-bold shadow">
+                Copied!
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Author/Admin-Only Post Insights Breakdown */}
-        {canViewInsights && showInsights && (
-          <div className="mt-3 p-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[var(--vybe-text)] flex items-center gap-1.5">
-                <BarChart2 className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
-                <span>Post Insights (Private to Author & Admins)</span>
-              </span>
-              {insightsLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--vybe-accent)]" />}
-            </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div className="p-2 rounded-lg bg-[var(--vybe-surface)] border border-[var(--vybe-border)]">
-                <span className="block text-xs font-bold text-[var(--vybe-accent)]">
-                  {(insightsData?.viewsCount ?? post.viewsCount ?? 0).toLocaleString()}
-                </span>
-                <span className="text-[10px] text-[var(--vybe-text-secondary)]">Views</span>
+        {/* Clean Caption Below Media & Actions */}
+        {(post.caption || (post.tags && post.tags.length > 0)) && (
+          <div className="pt-1.5 space-y-1">
+            {post.caption && (
+              <p className="text-[13px] text-[var(--vybe-text)] leading-relaxed whitespace-pre-line">
+                {post.caption}
+              </p>
+            )}
+            {post.tags?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {post.tags.map(tag => (
+                  <span key={tag} className="text-xs font-medium text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] cursor-pointer">
+                    #{tag}
+                  </span>
+                ))}
               </div>
-              <div className="p-2 rounded-lg bg-[var(--vybe-surface)] border border-[var(--vybe-border)]">
-                <span className="block text-xs font-bold text-[var(--vybe-text)]">
-                  {(insightsData?.likesCount ?? post.likesCount ?? 0).toLocaleString()}
-                </span>
-                <span className="text-[10px] text-[var(--vybe-text-secondary)]">Likes</span>
-              </div>
-              <div className="p-2 rounded-lg bg-[var(--vybe-surface)] border border-[var(--vybe-border)]">
-                <span className="block text-xs font-bold text-[var(--vybe-text)]">
-                  {(insightsData?.commentsCount ?? post.commentsCount ?? 0).toLocaleString()}
-                </span>
-                <span className="text-[10px] text-[var(--vybe-text-secondary)]">Comments</span>
-              </div>
-              <div className="p-2 rounded-lg bg-[var(--vybe-surface)] border border-[var(--vybe-border)]">
-                <span className="block text-xs font-bold text-[var(--vybe-text)]">
-                  {(insightsData?.savesCount ?? 0).toLocaleString()}
-                </span>
-                <span className="text-[10px] text-[var(--vybe-text-secondary)]">Saves</span>
-              </div>
-            </div>
+            )}
           </div>
         )}
 
-        {/* Reaction Breakdown Pills */}
-        {post.reactionsCount && Object.values(post.reactionsCount).some(c => c > 0) && (
-          <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-[var(--vybe-border)] text-[11px] text-[var(--vybe-text-secondary)]">
-            <span className="font-medium">Vibes:</span>
-            {VYBE_REACTIONS.map(r => {
-              const count = post.reactionsCount[r.id] || 0;
-              if (count === 0) return null;
-              return (
-                <span
-                  key={r.id}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]"
-                >
-                  <span className="inline-flex items-center">
-                    {r.id === 'LOVE' ? (
-                      <FingerHeartIcon isLiked={true} size={13} />
-                    ) : (
-                      r.emoji
-                    )}
-                  </span>
-                  <span className="text-[var(--vybe-text)] font-semibold">{count}</span>
-                </span>
-              );
-            })}
+        {/* Author/Admin-Only Post Insights Breakdown */}
+        {canViewInsights && showInsights && (
+          <div className="mt-3 p-3 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[var(--vybe-text)] flex items-center gap-1.5">
+                <BarChart2 className="w-3.5 h-3.5" />
+                <span>Post Insights</span>
+              </span>
+              {insightsLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            </div>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {[
+                { label: 'Views', value: insightsData?.viewsCount ?? post.viewsCount ?? 0 },
+                { label: 'Reactions', value: insightsData?.likesCount ?? post.likesCount ?? 0 },
+                { label: 'Comments', value: insightsData?.commentsCount ?? post.commentsCount ?? 0 },
+                { label: 'Saves', value: insightsData?.savesCount ?? 0 }
+              ].map((stat) => (
+                <div key={stat.label} className="p-2 rounded-lg bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                  <span className="block text-xs font-bold text-[var(--vybe-text)]">{stat.value.toLocaleString()}</span>
+                  <span className="text-[10px] text-[var(--vybe-text-secondary)]">{stat.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Expandable Share Panel (Internal DM + Copy Link + External Share) */}
+      {/* Expandable Share Panel */}
       {showShareSheet && (
-        <div className="p-4 bg-[var(--vybe-elevated)] border-t border-[var(--vybe-border)] space-y-3">
+        <div className="mx-4 mt-2 p-3.5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--vybe-text)]">Share Post</span>
+            <span className="text-xs font-semibold text-[var(--vybe-text)]">Share Post</span>
             <button
               type="button"
               onClick={() => setShowShareSheet(false)}
@@ -499,19 +519,19 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
               type="button"
               disabled={isRestrictedPrivate}
               onClick={handleCopyLink}
-              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)] disabled:opacity-40 text-xs font-semibold text-[var(--vybe-text)] transition-colors"
+              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] disabled:opacity-40 text-xs font-semibold text-[var(--vybe-text)]"
             >
-              <Link2 className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
+              <Link2 className="w-3.5 h-3.5" />
               <span>{copyFeedback ? 'Copied!' : 'Copy Link'}</span>
             </button>
             <button
               type="button"
               disabled={isRestrictedPrivate}
               onClick={handleExternalWebShare}
-              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-40 text-xs font-bold text-white keep-white shadow-sm hover:opacity-95"
+              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40 text-xs font-semibold"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span>Share Externally</span>
+              <span>Share</span>
             </button>
           </div>
 
@@ -519,8 +539,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
             type="text"
             value={shareNote}
             onChange={(e) => setShareNote(e.target.value)}
-            placeholder="Write an optional note for Direct Message..."
-            className="w-full px-3 py-2 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
+            placeholder="Write a note..."
+            className="w-full px-3 py-2 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none"
           />
 
           <div className="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
@@ -529,7 +549,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
               return (
                 <div
                   key={conv.id}
-                  className="flex items-center justify-between p-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)]"
+                  className="flex items-center justify-between p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]"
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden">
                     <VybeAvatar
@@ -539,7 +559,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                       className="w-7 h-7 shrink-0"
                     />
                     <div className="truncate">
-                      <p className="text-xs font-bold text-[var(--vybe-text)] truncate">{conv.peerUser.displayName}</p>
+                      <p className="text-xs font-semibold text-[var(--vybe-text)] truncate">{conv.peerUser.displayName}</p>
                       <p className="text-[10px] text-[var(--vybe-text-secondary)] truncate">@{conv.peerUser.username}</p>
                     </div>
                   </div>
@@ -550,10 +570,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                       sharePostToConversation(post, conv.id, shareNote);
                       setSentConvIds(prev => ({ ...prev, [conv.id]: true }));
                     }}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold ${
                       sent
                         ? 'bg-emerald-600 text-white keep-white'
-                        : 'bg-[var(--vybe-accent)] hover:opacity-95 text-white keep-white disabled:opacity-40'
+                        : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40'
                     }`}
                   >
                     {sent ? 'Sent' : 'Send'}
@@ -567,11 +587,11 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
 
       {/* Expandable Comments Section */}
       {showComments && (
-        <div className="p-4 bg-[var(--vybe-elevated)] border-t border-[var(--vybe-border)] space-y-3">
+        <div className="mx-4 mt-2 p-3.5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-3">
           <div className="space-y-2.5 max-h-60 overflow-y-auto no-scrollbar">
             {post.comments?.length === 0 ? (
               <p className="text-xs text-[var(--vybe-text-secondary)] py-2 text-center">
-                No comments yet. Start the conversation!
+                No comments yet. Start the conversation.
               </p>
             ) : (
               post.comments?.map(c => (
@@ -584,11 +604,11 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                       className="w-7 h-7"
                     />
                   </div>
-                  <div className="flex-1 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl p-2.5">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span
                         onClick={() => openUserProfile(c.author)}
-                        className="font-bold text-[var(--vybe-text)] cursor-pointer hover:underline"
+                        className="font-semibold text-[var(--vybe-text)] cursor-pointer hover:underline"
                       >
                         {c.author.displayName}
                       </span>
@@ -600,14 +620,14 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                           isLiked={Boolean(c.isLiked || c.userReaction)}
                           userReaction={c.userReaction}
                           count={c.likesCount || 0}
-                          size={15}
+                          size={14}
                           onToggle={() => toggleCommentLike(post.id, c.id)}
                           onReact={(rx) => reactToComment(post.id, c.id, rx)}
                           className="h-6 px-1"
                         />
                       </div>
                     </div>
-                    <p className="text-[var(--vybe-text-secondary)] mt-1 leading-relaxed">{c.content}</p>
+                    <p className="text-[var(--vybe-text-secondary)] mt-0.5 leading-relaxed">{c.content}</p>
                   </div>
                 </div>
               ))
@@ -619,16 +639,16 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
               type="text"
               value={commentInput}
               onChange={(e) => setCommentInput(e.target.value)}
-              placeholder="Drop a vibe or supportive comment..."
-              className="flex-1 px-3 py-2 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
+              placeholder="Write a comment..."
+              className="flex-1 px-3 py-2 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-full text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={!commentInput.trim()}
               aria-label="Post comment"
-              className="p-2 bg-[var(--vybe-accent)] disabled:opacity-40 text-white keep-white rounded-xl shadow-sm hover:opacity-95 transition-opacity"
+              className="px-3.5 py-2 bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40 rounded-full text-xs font-semibold"
             >
-              <Send className="w-3.5 h-3.5" />
+              Send
             </button>
           </form>
         </div>
