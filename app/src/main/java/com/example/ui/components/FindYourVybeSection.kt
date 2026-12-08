@@ -258,12 +258,17 @@ fun FindYourVybeSection(
       .distinctBy { it.user.id }
   }
 
-  VybeSurfaceCard(
-    contentPadding = PaddingValues(vertical = 16.dp),
+  Column(
     modifier = modifier
       .fillMaxWidth()
+      .background(palette.canvas)
       .testTag("find_your_vybe_section")
   ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 14.dp)
+    ) {
     // Header Row: Brand Title + "See All" Action
     Row(
       modifier = Modifier
@@ -316,7 +321,7 @@ fun FindYourVybeSection(
                   text = "${incomingRequests.size} new",
                   fontSize = 10.sp,
                   fontWeight = FontWeight.Bold,
-                  color = Color.White,
+                  color = contrastingContentColor(palette.accent),
                   modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                 )
               }
@@ -363,81 +368,68 @@ fun FindYourVybeSection(
     Spacer(modifier = Modifier.height(12.dp))
 
     // Segmented Tabs: "Link Up" & "Suggest"
-    Surface(
-      color = palette.elevated,
-      shape = RoundedCornerShape(VybeTokens.Radius.md),
-      border = BorderStroke(1.dp, palette.border),
+    Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 16.dp)
+        .padding(horizontal = 16.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-      ) {
-        FindYourVybeTab.values().forEach { tab ->
-          val isSelected = selectedTab == tab
-          val tabTag = if (tab == FindYourVybeTab.LINK_UP) {
-            "find_your_vybe_tab_link_up"
-          } else {
-            "find_your_vybe_tab_suggest"
-          }
-          val pillTextColor by animateColorAsState(
-            targetValue = if (isSelected) Color.White else palette.textSecondary,
-            animationSpec = tween(200),
-            label = "fyv_tab_text_${tab.name}"
-          )
-          val countBadge = if (tab == FindYourVybeTab.LINK_UP) linkUpCandidates.size else suggestCandidates.size
+      FindYourVybeTab.values().forEach { tab ->
+        val isSelected = selectedTab == tab
+        val tabTag = if (tab == FindYourVybeTab.LINK_UP) {
+          "find_your_vybe_tab_link_up"
+        } else {
+          "find_your_vybe_tab_suggest"
+        }
+        val selectedBg = palette.accent
+        val selectedFg = contrastingContentColor(selectedBg)
+        val pillTextColor by animateColorAsState(
+          targetValue = if (isSelected) selectedFg else palette.textSecondary,
+          animationSpec = tween(200),
+          label = "fyv_tab_text_${tab.name}"
+        )
+        val countBadge = if (tab == FindYourVybeTab.LINK_UP) linkUpCandidates.size else suggestCandidates.size
 
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .weight(1f)
-              .heightIn(min = 44.dp)
-              .clip(RoundedCornerShape(VybeTokens.Radius.sm))
-              .then(
-                if (isSelected) {
-                  Modifier.background(Brush.horizontalGradient(listOf(VybeGrowBlue, VybeSocialViolet)))
-                } else {
-                  Modifier
-                }
-              )
-              .clickable { selectedTab = tab }
-              .padding(horizontal = 10.dp, vertical = 8.dp)
-              .testTag(tabTag)
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+            .background(if (isSelected) selectedBg else palette.elevated)
+            .clickable { selectedTab = tab }
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .testTag(tabTag)
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-              Icon(
-                imageVector = if (tab == FindYourVybeTab.LINK_UP) Icons.Default.Group else Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = pillTextColor,
-                modifier = Modifier.size(15.dp)
-              )
-              Text(
-                text = tab.title,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 13.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                color = pillTextColor
-              )
-              if (countBadge > 0) {
-                Surface(
-                  color = if (isSelected) Color.White.copy(alpha = 0.22f) else palette.card,
-                  shape = RoundedCornerShape(VybeTokens.Radius.pill)
-                ) {
-                  Text(
-                    text = "$countBadge",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isSelected) Color.White else palette.textSecondary,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                  )
-                }
+            Icon(
+              imageVector = if (tab == FindYourVybeTab.LINK_UP) Icons.Default.Group else Icons.Default.AutoAwesome,
+              contentDescription = null,
+              tint = pillTextColor,
+              modifier = Modifier.size(15.dp)
+            )
+            Text(
+              text = tab.title,
+              fontFamily = PlusJakartaSansFontFamily,
+              fontSize = 13.sp,
+              fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+              color = pillTextColor
+            )
+            if (countBadge > 0) {
+              Surface(
+                color = if (isSelected) pillTextColor.copy(alpha = 0.16f) else palette.card,
+                shape = RoundedCornerShape(VybeTokens.Radius.pill)
+              ) {
+                Text(
+                  text = "$countBadge",
+                  fontSize = 10.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = if (isSelected) pillTextColor else palette.textSecondary,
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                )
               }
             }
           }
@@ -550,6 +542,8 @@ fun FindYourVybeSection(
         }
       }
     }
+    }
+    HorizontalDivider(thickness = 0.6.dp, color = palette.border)
   }
 
   if (showSeeAllDialog) {
@@ -720,19 +714,23 @@ private fun FindYourVybeCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
+            val acceptContent = contrastingContentColor(palette.accent)
             Button(
               onClick = { onRespondRequest(true) },
-              colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
-              shape = RoundedCornerShape(VybeTokens.Radius.md),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = acceptContent
+              ),
+              shape = RoundedCornerShape(VybeTokens.Radius.pill),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
               modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 48.dp)
                 .testTag("find_your_vybe_accept_${user.id}")
             ) {
-              Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+              Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = acceptContent)
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Accept", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+              Text("Accept", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = acceptContent)
             }
             OutlinedButton(
               onClick = { onRespondRequest(false) },
@@ -771,62 +769,53 @@ private fun FindYourVybeEmptyCard(
   onActionClick: () -> Unit,
   palette: VybePalette
 ) {
-  Surface(
-    color = palette.elevated,
-    shape = RoundedCornerShape(VybeTokens.Radius.md),
-    border = BorderStroke(1.dp, palette.border),
+  Row(
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = 16.dp)
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween
   ) {
     Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(14.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      modifier = Modifier.weight(1f)
     ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.weight(1f)
+      Box(
+        modifier = Modifier
+          .size(38.dp)
+          .clip(CircleShape)
+          .background(palette.accent.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center
       ) {
-        Box(
-          modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(palette.accent.copy(alpha = 0.14f)),
-          contentAlignment = Alignment.Center
-        ) {
-          Icon(
-            imageVector = Icons.Default.PersonSearch,
-            contentDescription = null,
-            tint = palette.accent,
-            modifier = Modifier.size(20.dp)
-          )
-        }
-        Column {
-          Text(
-            text = title,
-            fontFamily = PlusJakartaSansFontFamily,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary
-          )
-          Text(
-            text = subtitle,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            color = palette.textSecondary
-          )
-        }
+        Icon(
+          imageVector = Icons.Default.PersonSearch,
+          contentDescription = null,
+          tint = palette.accent,
+          modifier = Modifier.size(20.dp)
+        )
       }
-      Spacer(modifier = Modifier.width(10.dp))
-      VybeSecondaryButton(
-        text = actionLabel,
-        onClick = onActionClick
-      )
+      Column {
+        Text(
+          text = title,
+          fontFamily = PlusJakartaSansFontFamily,
+          fontSize = 13.sp,
+          fontWeight = FontWeight.Bold,
+          color = palette.textPrimary
+        )
+        Text(
+          text = subtitle,
+          fontSize = 11.sp,
+          lineHeight = 15.sp,
+          color = palette.textSecondary
+        )
+      }
     }
+    Spacer(modifier = Modifier.width(10.dp))
+    VybeSecondaryButton(
+      text = actionLabel,
+      onClick = onActionClick
+    )
   }
 }
 
@@ -914,12 +903,12 @@ private fun FindYourVybeSeeAllDialog(
               val selected = activeTab == tab
               Surface(
                 color = if (selected) palette.accent else palette.elevated,
-                shape = RoundedCornerShape(VybeTokens.Radius.md),
+                shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 border = if (selected) null else BorderStroke(1.dp, palette.border),
                 modifier = Modifier
                   .weight(1f)
                   .heightIn(min = 44.dp)
-                  .clip(RoundedCornerShape(VybeTokens.Radius.md))
+                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
                   .clickable { activeTab = tab }
               ) {
                 Box(
@@ -931,7 +920,7 @@ private fun FindYourVybeSeeAllDialog(
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) Color.White else palette.textSecondary
+                    color = if (selected) contrastingContentColor(palette.accent) else palette.textSecondary
                   )
                 }
               }
@@ -1021,13 +1010,17 @@ private fun FindYourVybeSeeAllDialog(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 if (hasIncoming) {
+                  val acceptFg = contrastingContentColor(palette.accent)
                   Button(
                     onClick = { onRespondRequest(u.id, true) },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
-                    shape = RoundedCornerShape(VybeTokens.Radius.md),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = palette.accent,
+                      contentColor = acceptFg
+                    ),
+                    shape = RoundedCornerShape(VybeTokens.Radius.pill),
                     modifier = Modifier.heightIn(min = 48.dp)
                   ) {
-                    Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = acceptFg)
                   }
                 } else {
                   VybeFollowButton(

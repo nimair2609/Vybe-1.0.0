@@ -98,7 +98,10 @@ fun TimeCapsulesScreen(viewModel: VybeViewModel) {
               pickedMediaUri = null
               showCreateDialog = true
             },
-            colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = palette.accent,
+              contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+            ),
             shape = RoundedCornerShape(VybeTokens.Radius.pill),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             modifier = Modifier
@@ -424,7 +427,10 @@ fun TimeCapsulesScreen(viewModel: VybeViewModel) {
                   }
                 },
                 enabled = titleInput.isNotBlank() && messageInput.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = palette.accent,
+                  contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+                ),
                 shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 modifier = Modifier
                   .padding(end = 4.dp)
@@ -478,7 +484,7 @@ fun TimeCapsulesScreen(viewModel: VybeViewModel) {
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
                   colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = palette.accent,
-                    selectedLabelColor = Color.White,
+                    selectedLabelColor = com.example.ui.components.contrastingContentColor(palette.accent),
                     containerColor = palette.elevated,
                     labelColor = palette.textSecondary
                   ),
@@ -515,7 +521,7 @@ fun TimeCapsulesScreen(viewModel: VybeViewModel) {
                       shape = RoundedCornerShape(VybeTokens.Radius.pill),
                       colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = palette.accent,
-                        selectedLabelColor = Color.White,
+                        selectedLabelColor = com.example.ui.components.contrastingContentColor(palette.accent),
                         containerColor = palette.elevated,
                         labelColor = palette.textSecondary
                       ),

@@ -21,6 +21,13 @@ enum class MainTab {
   FEED, EXPLORE, CREATE, INBOX, VYBES, PROFILE, MOOD_ZONES, CROSSED_PATHS
 }
 
+sealed class FollowListUiState {
+  data object Idle : FollowListUiState()
+  data object Loading : FollowListUiState()
+  data class Success(val users: List<User>) : FollowListUiState()
+  data class Error(val message: String) : FollowListUiState()
+}
+
 enum class Screen {
   SPLASH,
   AUTH,
@@ -120,6 +127,13 @@ class VybeViewModel : ViewModel() {
 
   private val _targetFeedPostId = MutableStateFlow<String?>(null)
   val targetFeedPostId: StateFlow<String?> = _targetFeedPostId.asStateFlow()
+
+  private val _targetReelPostId = MutableStateFlow<String?>(null)
+  val targetReelPostId: StateFlow<String?> = _targetReelPostId.asStateFlow()
+
+  private val _followListState = MutableStateFlow<FollowListUiState>(FollowListUiState.Idle)
+  val followListState: StateFlow<FollowListUiState> = _followListState.asStateFlow()
+  private var followListJob: Job? = null
 
   val deviceNotificationDiagnostics: StateFlow<com.example.data.repository.DeviceNotificationDiagnosticState> =
     repository.deviceNotificationDiagnostics
@@ -893,6 +907,18 @@ class VybeViewModel : ViewModel() {
     _targetFeedPostId.value = null
   }
 
+  fun openReelPost(postId: String) {
+    if (postId.isBlank()) return
+    _targetReelPostId.value = postId
+    _selectedTab.value = MainTab.VYBES
+    screenBackStack.clear()
+    _currentScreen.value = Screen.MAIN
+  }
+
+  fun clearTargetReelPostId() {
+    _targetReelPostId.value = null
+  }
+
   fun navigateBack(): Boolean {
     if (_currentScreen.value == Screen.USER_PROFILE) {
       _profileLookupError.value = null
@@ -1038,6 +1064,33 @@ class VybeViewModel : ViewModel() {
   fun removeFollowerUser(followerUserId: String): Boolean = repository.removeFollowerUser(followerUserId)
   fun dismissSuggestedUser(targetUserId: String) = repository.dismissSuggestedUser(targetUserId)
   fun restoreDismissedSuggestions() = repository.restoreDismissedSuggestions()
+
+  fun loadFollowersList(userId: String) {
+    loadFollowListInternal(userId, fetchFollowers = true)
+  }
+
+  fun loadFollowingList(userId: String) {
+    loadFollowListInternal(userId, fetchFollowers = false)
+  }
+
+  fun clearFollowList() {
+    followListJob?.cancel()
+    _followListState.value = FollowListUiState.Idle
+  }
+
+  private fun loadFollowListInternal(userId: String, fetchFollowers: Boolean) {
+    followListJob?.cancel()
+    _followListState.value = FollowListUiState.Loading
+    followListJob = viewModelScope.launch {
+      val result = repository.fetchFollowListUsers(userId, fetchFollowers = fetchFollowers)
+      _followListState.value = result.fold(
+        onSuccess = { users -> FollowListUiState.Success(users) },
+        onFailure = { err ->
+          FollowListUiState.Error(err.message ?: "Unable to load connections.")
+        }
+      )
+    }
+  }
 
   // --- VYBE Matches ---
   fun addVybeMatch(user: User) = repository.addVybeMatch(user)

@@ -2667,6 +2667,37 @@ class VybeRepository private constructor() {
     return _allUsers.value[existingIndex]
   }
 
+  suspend fun fetchFollowListUsers(targetUserId: String, fetchFollowers: Boolean): Result<List<User>> {
+    if (targetUserId.isBlank()) return Result.success(emptyList())
+    if (supabaseRepo.isConfigured) {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
+      val remoteResult = supabaseRepo.fetchFollowListUsers(
+        targetUserId = targetUserId,
+        fetchFollowers = fetchFollowers,
+        accessToken = token
+      )
+      if (remoteResult.isSuccess) {
+        val users = remoteResult.getOrThrow().map { user ->
+          val decorated = decorateUserRelationshipFlags(user)
+          upsertUserIntoCache(decorated)
+          decorated
+        }
+        return Result.success(users)
+      }
+      return remoteResult
+    }
+
+    val myId = _currentUser.value?.id
+    if (myId != null && myId.equals(targetUserId, ignoreCase = true)) {
+      val ids = if (fetchFollowers) _followerUserIds.value else _followingUserIds.value
+      val matched = _allUsers.value
+        .filter { ids.contains(it.id) && !it.isDeactivated }
+        .map { decorateUserRelationshipFlags(it) }
+      return Result.success(matched)
+    }
+    return Result.success(emptyList())
+  }
+
   fun dismissSuggestedUser(targetUserId: String) {
     if (targetUserId.isBlank()) return
     val next = _dismissedSuggestionUserIds.value + targetUserId

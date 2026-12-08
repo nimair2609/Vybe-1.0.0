@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import com.example.ui.VybeViewModel
 import com.example.ui.components.VybeGradientButton
 import com.example.ui.components.VybeSurfaceCard
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 
 /**
@@ -521,11 +522,19 @@ fun AuthScreen(viewModel: VybeViewModel) {
                             }
                           },
                           enabled = !verifyLoading && verifyOtpInput.isNotBlank(),
-                          colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                          colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = contrastingContentColor(palette.accent)
+                          ),
                           shape = RoundedCornerShape(VybeTokens.Radius.sm),
                           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("auth_confirm_otp_button")
                         ) {
-                          Text(if (verifyLoading) "Verifying..." else "Verify Email OTP", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                          Text(
+                            if (verifyLoading) "Verifying..." else "Verify Email OTP",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = contrastingContentColor(palette.accent)
+                          )
                         }
                         OutlinedButton(
                           onClick = {
@@ -654,13 +663,16 @@ fun AuthScreen(viewModel: VybeViewModel) {
                           }
                         },
                         enabled = !phoneVerifyLoading && verifyPhoneOtpInput.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accentSecondary),
+                        colors = ButtonDefaults.buttonColors(
+                          containerColor = palette.accentSecondary,
+                          contentColor = contrastingContentColor(palette.accentSecondary)
+                        ),
                         shape = RoundedCornerShape(VybeTokens.Radius.sm),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("auth_confirm_phone_otp_button")
                       ) {
                         Text(
                           if (phoneVerifyLoading) "Verifying SMS..." else "Verify Phone OTP",
-                          color = Color.White,
+                          color = contrastingContentColor(palette.accentSecondary),
                           fontWeight = FontWeight.Bold,
                           fontSize = 12.sp
                         )
@@ -951,6 +963,7 @@ fun AuthScreen(viewModel: VybeViewModel) {
 
             VybeGradientButton(
               text = if (isLoading) "Creating Account..." else "Create Account & Join VYBE",
+              isLoading = isLoading,
               onClick = {
                 if (isLoading) return@VybeGradientButton
                 attemptedRegisterSubmit = true
@@ -974,31 +987,34 @@ fun AuthScreen(viewModel: VybeViewModel) {
                   else -> {
                     coroutineScope.launch {
                       isLoading = true
-                      val (ok, msg) = viewModel.registerWithSupabase(
-                        username = cleanUsername,
-                        email = email.trim(),
-                        password = createPassword,
-                        firstName = firstName.trim(),
-                        lastName = lastName.trim(),
-                        phone = phone.trim(),
-                        dob = dateOfBirth.trim(),
-                        termsAccepted = termsAccepted
-                      )
-                      isLoading = false
-                      if (!ok) {
-                        errorMessage = msg
-                      } else if (msg.startsWith("NEEDS_OTP")) {
-                        registrationStep = 2
-                        verifyEmailInput = email.trim()
-                        verifyPhoneInput = phone.trim()
-                        verifyOtpInput = ""
-                        verifyPhoneOtpInput = ""
-                        verifyError = null
-                        phoneVerifyError = null
-                        emailResendCooldownSec = 60
-                        statusMessage = msg.substringAfter("NEEDS_OTP:", "Verify your email and phone number to complete signup.").trim()
-                      } else {
-                        statusMessage = msg
+                      try {
+                        val (ok, msg) = viewModel.registerWithSupabase(
+                          username = cleanUsername,
+                          email = email.trim(),
+                          password = createPassword,
+                          firstName = firstName.trim(),
+                          lastName = lastName.trim(),
+                          phone = phone.trim(),
+                          dob = dateOfBirth.trim(),
+                          termsAccepted = termsAccepted
+                        )
+                        if (!ok) {
+                          errorMessage = msg
+                        } else if (msg.startsWith("NEEDS_OTP")) {
+                          registrationStep = 2
+                          verifyEmailInput = email.trim()
+                          verifyPhoneInput = phone.trim()
+                          verifyOtpInput = ""
+                          verifyPhoneOtpInput = ""
+                          verifyError = null
+                          phoneVerifyError = null
+                          emailResendCooldownSec = 60
+                          statusMessage = msg.substringAfter("NEEDS_OTP:", "Verify your email and phone number to complete signup.").trim()
+                        } else {
+                          statusMessage = msg
+                        }
+                      } finally {
+                        isLoading = false
                       }
                     }
                   }
@@ -1373,6 +1389,7 @@ fun AuthScreen(viewModel: VybeViewModel) {
 
           VybeGradientButton(
             text = if (isLoading) "Logging in..." else "Log In to VYBE",
+            isLoading = isLoading,
             onClick = {
               if (isLoading) return@VybeGradientButton
               errorMessage = null
@@ -1382,10 +1399,13 @@ fun AuthScreen(viewModel: VybeViewModel) {
               } else {
                 coroutineScope.launch {
                   isLoading = true
-                  val (ok, msg) = viewModel.loginWithSupabase(loginIdentifier.trim(), loginPassword)
-                  isLoading = false
-                  if (!ok) {
-                    errorMessage = msg
+                  try {
+                    val (ok, msg) = viewModel.loginWithSupabase(loginIdentifier.trim(), loginPassword)
+                    if (!ok) {
+                      errorMessage = msg
+                    }
+                  } finally {
+                    isLoading = false
                   }
                 }
               }
@@ -1609,12 +1629,15 @@ fun AuthScreen(viewModel: VybeViewModel) {
                 }
               },
               enabled = !resetLoading && resetEmail.trim().isNotEmpty(),
-              colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = contrastingContentColor(palette.accent)
+              ),
               modifier = Modifier.testTag("send_recovery_link_button")
             ) {
               Text(
                 if (resetLoading) "Sending..." else "Send Recovery Link",
-                color = Color.White,
+                color = contrastingContentColor(palette.accent),
                 fontWeight = FontWeight.Bold
               )
             }
@@ -1624,9 +1647,12 @@ fun AuthScreen(viewModel: VybeViewModel) {
                 showForgotPasswordDialog = false
                 statusMessage = "Check your email ($resetEmail) and open the VYBE password recovery link."
               },
-              colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+              colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = contrastingContentColor(palette.accent)
+              )
             ) {
-              Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+              Text("Done", color = contrastingContentColor(palette.accent), fontWeight = FontWeight.Bold)
             }
           }
         },
@@ -1823,10 +1849,13 @@ fun TermsAndPrivacyReaderDialog(onDismiss: () -> Unit) {
     confirmButton = {
       Button(
         onClick = onDismiss,
-        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = palette.accent,
+          contentColor = contrastingContentColor(palette.accent)
+        ),
         shape = RoundedCornerShape(VybeTokens.Radius.sm)
       ) {
-        Text("I Understand & Close", fontWeight = FontWeight.Bold, color = Color.White)
+        Text("I Understand & Close", fontWeight = FontWeight.Bold, color = contrastingContentColor(palette.accent))
       }
     }
   )

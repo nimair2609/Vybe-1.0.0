@@ -563,7 +563,7 @@ fun CreatePostScreen(viewModel: VybeViewModel) {
                     text = label,
                     fontSize = 11.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) Color.White else palette.textSecondary,
+                    color = if (selected) com.example.ui.components.contrastingContentColor(palette.accent) else palette.textSecondary,
                     maxLines = 1
                   )
                 }

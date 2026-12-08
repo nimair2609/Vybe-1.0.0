@@ -120,9 +120,9 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
       verticalArrangement = Arrangement.spacedBy(16.dp),
       contentPadding = PaddingValues(top = 14.dp, bottom = 40.dp)
     ) {
-      // 1. Enable / Disable Spiritual Mode Card
+      // 1. Enable / Disable Spiritual Mode (Edge-to-Edge)
       item {
-        VybeSurfaceCard(contentPadding = PaddingValues(18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -132,7 +132,6 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
               Surface(
                 shape = CircleShape,
                 color = if (isSpiritualMode) SereneSage.copy(alpha = 0.2f) else palette.elevated,
-                border = BorderStroke(1.dp, if (isSpiritualMode) SereneSage.copy(alpha = 0.4f) else palette.border),
                 modifier = Modifier.size(44.dp)
               ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -174,8 +173,6 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
           }
 
           Spacer(modifier = Modifier.height(12.dp))
-          HorizontalDivider(thickness = 0.8.dp, color = palette.border)
-          Spacer(modifier = Modifier.height(10.dp))
           Row(verticalAlignment = Alignment.Top) {
             Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(15.dp))
             Spacer(modifier = Modifier.width(8.dp))
@@ -186,125 +183,126 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
               lineHeight = 16.sp
             )
           }
+          Spacer(modifier = Modifier.height(14.dp))
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
       // 2. Guided Breathing Exercise (Box Breathing 4-4-4-4)
       item {
-        VybeSurfaceCard(contentPadding = PaddingValues(20.dp)) {
-          Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+          horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+          Text(
+            text = "Mindful Breath Pacer",
+            fontFamily = PlusJakartaSansFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            color = palette.textPrimary
+          )
+          Spacer(modifier = Modifier.height(2.dp))
+          Text(
+            text = "4-4-4-4 Box Breathing for instant nervous system equilibrium",
+            fontSize = 12.sp,
+            color = palette.textSecondary,
+            textAlign = TextAlign.Center
+          )
+
+          Spacer(modifier = Modifier.height(22.dp))
+
+          Box(
+            modifier = Modifier
+              .size(154.dp)
+              .scale(if (isBreathingActive) breathingScale else 1.0f)
+              .clip(CircleShape)
+              .background(
+                Brush.radialGradient(
+                  colors = listOf(
+                    SereneLavender.copy(alpha = 0.45f),
+                    SereneSage.copy(alpha = 0.25f),
+                    Color.Transparent
+                  )
+                )
+              ),
+            contentAlignment = Alignment.Center
           ) {
-            Text(
-              text = "Mindful Breath Pacer",
-              fontFamily = PlusJakartaSansFontFamily,
-              fontWeight = FontWeight.Bold,
-              fontSize = 16.sp,
-              color = palette.textPrimary
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-              text = "4-4-4-4 Box Breathing for instant nervous system equilibrium",
-              fontSize = 12.sp,
-              color = palette.textSecondary,
-              textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Box(
-              modifier = Modifier
-                .size(154.dp)
-                .scale(if (isBreathingActive) breathingScale else 1.0f)
-                .clip(CircleShape)
-                .background(
-                  Brush.radialGradient(
-                    colors = listOf(
-                      SereneLavender.copy(alpha = 0.45f),
-                      SereneSage.copy(alpha = 0.25f),
-                      Color.Transparent
-                    )
-                  )
-                ),
-              contentAlignment = Alignment.Center
+            Surface(
+              modifier = Modifier.size(104.dp),
+              shape = CircleShape,
+              color = SereneSage.copy(alpha = 0.42f),
+              border = BorderStroke(2.dp, SereneLavender)
             ) {
-              Surface(
-                modifier = Modifier.size(104.dp),
-                shape = CircleShape,
-                color = SereneSage.copy(alpha = 0.42f),
-                border = BorderStroke(2.dp, SereneLavender)
+              Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
               ) {
-                Column(
-                  modifier = Modifier.fillMaxSize(),
-                  horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.Center
-                ) {
+                Text(
+                  text = if (isBreathingActive) currentPhase.label else "Breathe",
+                  fontFamily = PlusJakartaSansFontFamily,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 12.sp,
+                  color = palette.textPrimary,
+                  textAlign = TextAlign.Center
+                )
+                if (isBreathingActive) {
                   Text(
-                    text = if (isBreathingActive) currentPhase.label else "Breathe",
+                    text = "${secondsLeftInPhase}s",
                     fontFamily = PlusJakartaSansFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = palette.textPrimary,
-                    textAlign = TextAlign.Center
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 17.sp,
+                    color = palette.textPrimary
                   )
-                  if (isBreathingActive) {
-                    Text(
-                      text = "${secondsLeftInPhase}s",
-                      fontFamily = PlusJakartaSansFontFamily,
-                      fontWeight = FontWeight.ExtraBold,
-                      fontSize = 17.sp,
-                      color = palette.textPrimary
-                    )
-                  }
                 }
               }
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Button(
-              onClick = { isBreathingActive = !isBreathingActive },
-              colors = ButtonDefaults.buttonColors(
-                containerColor = if (isBreathingActive) SereneLavender else SereneSage,
-                contentColor = Color.White
-              ),
-              shape = RoundedCornerShape(VybeTokens.Radius.md),
-              modifier = Modifier
-                .heightIn(min = VybeTokens.Size.buttonHeight)
-                .testTag("spiritual_breathe_toggle")
-            ) {
-              Icon(
-                imageVector = if (isBreathingActive) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = if (isBreathingActive) "Pause Breathing" else "Begin Calming Breath",
-                fontFamily = PlusJakartaSansFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-              )
-            }
           }
+
+          Spacer(modifier = Modifier.height(18.dp))
+
+          Button(
+            onClick = { isBreathingActive = !isBreathingActive },
+            colors = ButtonDefaults.buttonColors(
+              containerColor = if (isBreathingActive) SereneLavender else SereneSage,
+              contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(VybeTokens.Radius.pill),
+            modifier = Modifier
+              .heightIn(min = VybeTokens.Size.buttonHeight)
+              .testTag("spiritual_breathe_toggle")
+          ) {
+            Icon(
+              imageVector = if (isBreathingActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = if (isBreathingActive) "Pause Breathing" else "Begin Calming Breath",
+              fontFamily = PlusJakartaSansFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = 13.sp
+            )
+          }
+          Spacer(modifier = Modifier.height(18.dp))
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
       // 3. Wisdom & Universal Reflections
       if (activeReflection != null) {
         item {
-          VybeSurfaceCard(
-            borderColor = SereneLavender.copy(alpha = 0.4f),
-            contentPadding = PaddingValues(18.dp)
-          ) {
+          Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically
             ) {
               Surface(
-                shape = RoundedCornerShape(VybeTokens.Radius.xs),
+                shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 color = SereneLavender.copy(alpha = 0.16f)
               ) {
                 Text(
@@ -312,7 +310,7 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
                   color = SereneLavender,
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
               }
 
@@ -342,13 +340,15 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
               color = palette.textSecondary,
               fontWeight = FontWeight.SemiBold
             )
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
         }
       }
 
       // 4. Daily Gratitude Prompt & Journal
       item {
-        VybeSurfaceCard(contentPadding = PaddingValues(18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = SereneSage, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
@@ -412,35 +412,30 @@ fun SpiritualModeScreen(viewModel: VybeViewModel) {
             Text("Recent Gratitudes (${gratitudes.size})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = palette.textPrimary)
             Spacer(modifier = Modifier.height(6.dp))
             gratitudes.take(5).forEach { g ->
-              Surface(
-                shape = RoundedCornerShape(VybeTokens.Radius.sm),
-                color = palette.elevated,
-                border = BorderStroke(1.dp, palette.border),
+              Row(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .padding(vertical = 4.dp)
+                  .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.Top
               ) {
-                Row(
-                  modifier = Modifier.padding(12.dp),
-                  verticalAlignment = Alignment.Top
-                ) {
-                  Icon(Icons.Outlined.Spa, contentDescription = null, tint = SereneSage, modifier = Modifier.size(16.dp))
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Column {
-                    Text(g.entry, fontSize = 13.sp, lineHeight = 18.sp, color = palette.textPrimary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(g.timestamp, fontSize = 10.sp, color = palette.textMuted)
-                  }
+                Icon(Icons.Outlined.Spa, contentDescription = null, tint = SereneSage, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                  Text(g.entry, fontSize = 13.sp, lineHeight = 18.sp, color = palette.textPrimary)
+                  Spacer(modifier = Modifier.height(2.dp))
+                  Text(g.timestamp, fontSize = 10.sp, color = palette.textMuted)
                 }
               }
             }
           }
+          Spacer(modifier = Modifier.height(14.dp))
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
       // 5. Mindful Intentions
       item {
-        VybeSurfaceCard(contentPadding = PaddingValues(18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = SereneLavender, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))

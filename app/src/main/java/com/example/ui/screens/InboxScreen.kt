@@ -32,10 +32,11 @@ import com.example.ui.VybeViewModel
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeEmptyState
+import com.example.ui.components.VybeInboxSkeleton
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSearchBar
 import com.example.ui.components.VybeSecondaryButton
-import com.example.ui.components.VybeSurfaceCard
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 import com.example.util.rememberMessageTimestamp
 
@@ -47,6 +48,7 @@ fun InboxScreen(
 ) {
   val palette = LocalVybePalette.current
   val conversations by viewModel.conversations.collectAsState()
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
   val currentUser by viewModel.currentUser.collectAsState()
   val allCommunityUsers by viewModel.allUsers.collectAsState()
 
@@ -168,7 +170,7 @@ fun InboxScreen(
                   Icon(
                     Icons.Default.Edit,
                     contentDescription = "New Message",
-                    tint = Color.White,
+                    tint = contrastingContentColor(palette.accent),
                     modifier = Modifier.size(18.dp)
                   )
                 }
@@ -242,19 +244,20 @@ fun InboxScreen(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
+                val activeTabContentColor = contrastingContentColor(palette.accent)
                 if (tab == "Hidden Chats") {
                   Icon(
                     imageVector = if (isHiddenUnlocked) Icons.Default.LockOpen else Icons.Default.Lock,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = if (isSelected) Color.White else palette.textSecondary
+                    tint = if (isSelected) activeTabContentColor else palette.textSecondary
                   )
                   Spacer(modifier = Modifier.width(5.dp))
                 }
                 Text(
                   text = tab,
                   fontFamily = PlusJakartaSansFontFamily,
-                  color = if (isSelected) Color.White else palette.textSecondary,
+                  color = if (isSelected) activeTabContentColor else palette.textSecondary,
                   fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                   fontSize = 12.sp,
                   maxLines = 1
@@ -286,6 +289,10 @@ fun InboxScreen(
               }
             )
           }
+        }
+      } else if (displayedConversations.isEmpty() && isSyncingFeed && currentTab == "Chats" && searchQuery.isEmpty()) {
+        item(key = "inbox_loading_skeleton") {
+          VybeInboxSkeleton(rowCount = 6)
         }
       } else if (displayedConversations.isEmpty()) {
         item {
@@ -360,21 +367,20 @@ fun InboxScreen(
                 else -> Icons.Default.Delete
               }
 
+              val swipeContentColor = if (color == Color.Transparent) Color.Transparent else contrastingContentColor(color)
               Box(
                 modifier = Modifier
                   .fillMaxSize()
-                  .padding(horizontal = 16.dp, vertical = 5.dp)
-                  .clip(RoundedCornerShape(VybeTokens.Radius.lg))
                   .background(color)
                   .padding(horizontal = 20.dp),
                 contentAlignment = alignment
               ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                  Icon(icon, contentDescription = null, tint = Color.White)
+                  Icon(icon, contentDescription = null, tint = swipeContentColor)
                   Spacer(modifier = Modifier.width(6.dp))
                   Text(
                     text = if (direction == SwipeToDismissBoxValue.StartToEnd) startToEndLabel else "Delete Chat",
-                    color = Color.White,
+                    color = swipeContentColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                   )
@@ -383,33 +389,25 @@ fun InboxScreen(
             },
             modifier = Modifier.fillMaxWidth()
           ) {
-            VybeSurfaceCard(
+            Column(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 5.dp)
-                .testTag("conversation_item_${conv.id}"),
-              onClick = { viewModel.openConversation(conv) },
-              borderColor = if (isUnread) palette.accent.copy(alpha = 0.45f) else palette.border,
-              contentPadding = PaddingValues(12.dp)
+                .background(if (isUnread) palette.accent.copy(alpha = 0.05f) else palette.canvas)
+                .clickable { viewModel.openConversation(conv) }
+                .testTag("conversation_item_${conv.id}")
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Box {
-                  VybeAvatar(user = conv.peerUser, size = 48.dp)
-                  if (!conv.isGroup && conv.peerUser.isOnline && !conv.isBlocked) {
-                    Box(
-                      modifier = Modifier
-                        .size(13.dp)
-                        .align(Alignment.BottomEnd)
-                        .clip(CircleShape)
-                        .background(palette.card)
-                        .padding(2.dp)
-                        .clip(CircleShape)
-                        .background(palette.success)
-                    )
-                  }
+                  VybeAvatar(
+                    user = conv.peerUser,
+                    size = 48.dp,
+                    showPulseDot = !conv.isGroup && !conv.isBlocked
+                  )
                   if (conv.unreadCount > 0) {
                     Surface(
                       shape = CircleShape,
@@ -420,7 +418,7 @@ fun InboxScreen(
                     ) {
                       Text(
                         text = "${conv.unreadCount}",
-                        color = Color.White,
+                        color = contrastingContentColor(palette.accent),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -574,6 +572,7 @@ fun InboxScreen(
                   }
                 }
               }
+              HorizontalDivider(thickness = 0.6.dp, color = palette.border)
             }
           }
         }
@@ -884,7 +883,7 @@ fun InboxScreen(
                   "Direct Chat",
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
-                  color = if (!newGroupMode) Color.White else palette.textSecondary
+                  color = if (!newGroupMode) contrastingContentColor(palette.accent) else palette.textSecondary
                 )
               }
             }
@@ -905,7 +904,7 @@ fun InboxScreen(
                   "New Group",
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
-                  color = if (newGroupMode) Color.White else palette.textSecondary
+                  color = if (newGroupMode) contrastingContentColor(palette.accent) else palette.textSecondary
                 )
               }
             }

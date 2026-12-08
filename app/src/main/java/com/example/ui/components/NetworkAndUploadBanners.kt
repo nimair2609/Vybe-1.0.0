@@ -609,7 +609,10 @@ fun VybeMatchesManagerDialog(
                     Button(
                       onClick = { onAddMatch(person) },
                       shape = RoundedCornerShape(VybeTokens.Radius.sm),
-                      colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+                      colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = contrastingContentColor(palette.accent)
+                      ),
                       modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("add_vybe_match_${person.id}")
@@ -629,14 +632,21 @@ fun VybeMatchesManagerDialog(
 
         Button(
           onClick = onDismiss,
-          colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = contrastingContentColor(palette.accent)
+          ),
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag("done_vybe_matches_button")
         ) {
-          Text("Done (${selectedMatches.size} Selected)", fontWeight = FontWeight.SemiBold, color = Color.White)
+          Text(
+            "Done (${selectedMatches.size} Selected)",
+            fontWeight = FontWeight.SemiBold,
+            color = contrastingContentColor(palette.accent)
+          )
         }
       }
     }

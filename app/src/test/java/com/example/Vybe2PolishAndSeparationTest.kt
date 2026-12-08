@@ -17,12 +17,18 @@ import com.example.data.session.SessionManager
 import com.example.ui.MainTab
 import com.example.ui.Screen
 import com.example.ui.VybeViewModel
+import androidx.compose.ui.graphics.Color
+import com.example.data.model.MediaType
+import com.example.data.model.Post
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.screens.ExploreScreen
 import com.example.ui.screens.GrowCircleWorkspace
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MainScreen
+import com.example.ui.screens.ReelsViewerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.UserProfileScreen
 import com.example.ui.theme.VybeExperienceMode
 import com.example.ui.theme.VybeTheme
 import kotlin.math.abs
@@ -153,7 +159,8 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_inbox").performClick()
     assertSwitchInvariant("Social Inbox")
 
-    composeTestRule.onNodeWithTag("nav_tab_profile").performClick()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("workspace_profile_button").performClick()
     assertSwitchInvariant("Social Profile")
 
     composeTestRule.onNodeWithTag("nav_tab_feed").performClick()
@@ -357,5 +364,103 @@ class Vybe2PolishAndSeparationTest {
     }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("PROUDLY MADE IN INDIA").assertIsDisplayed()
+  }
+
+  @Test
+  fun `Social bottom nav displays exact 5 tabs and HomeScreen renders centered feed tabs`() {
+    seedUser()
+    val vm = VybeViewModel()
+
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK, experienceMode = VybeExperienceMode.SOCIAL) {
+        MainScreen(viewModel = vm)
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("nav_tab_feed").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_explore").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_create").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed()
+
+    val forYouBounds = composeTestRule.onNodeWithTag("feed_mode_FOR_YOU").assertIsDisplayed().getUnclippedBoundsInRoot()
+    composeTestRule.onNodeWithTag("feed_mode_FOLLOWING").assertIsDisplayed()
+    val trendingBounds = composeTestRule.onNodeWithTag("feed_mode_TRENDING").assertIsDisplayed().getUnclippedBoundsInRoot()
+    assertTrue(
+      "Centered feed mode tabs must share equal column width",
+      abs((forYouBounds.right - forYouBounds.left).value - (trendingBounds.right - trendingBounds.left).value) <= 1.5f
+    )
+  }
+
+  @Test
+  fun `contrastingContentColor enforces readable foreground contrast on white and dark containers`() {
+    assertEquals(Color.Black, contrastingContentColor(Color.White))
+    assertEquals(Color.White, contrastingContentColor(Color.Black))
+    assertEquals(Color.White, contrastingContentColor(Color(0xFF171717)))
+  }
+
+  @Test
+  fun `UserProfileScreen opens real followers modal and fullscreen zoomable avatar viewer`() {
+    val me = seedUser().copy(
+      avatarUrl = "https://example.com/avatar.jpg",
+      coverUrl = "https://example.com/cover.jpg"
+    )
+    sessionManager.saveSession(user = me, accessToken = "", refreshToken = "")
+    repository.initSession(context)
+    val vm = VybeViewModel()
+    vm.openUserProfile(
+      User(
+        id = "u_peer_viewer",
+        username = "peer_creator",
+        displayName = "Peer Creator",
+        avatarUrl = "https://example.com/peer_avatar.jpg",
+        coverUrl = "https://example.com/peer_cover.jpg",
+        followersCount = 12,
+        followingCount = 8
+      )
+    )
+
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK, experienceMode = VybeExperienceMode.SOCIAL) {
+        UserProfileScreen(viewModel = vm, forceOwnProfile = false)
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("profile_followers_stat").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("follow_list_modal").assertIsDisplayed()
+
+    composeTestRule.onNodeWithContentDescription("Close Followers").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("follow_list_modal").assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag("profile_avatar_hero").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("fullscreen_photo_viewer").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("close_photo_viewer").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("fullscreen_photo_viewer").assertDoesNotExist()
+  }
+
+  @Test
+  fun `openReelPost navigates directly to Reels tab with target reel post id`() {
+    seedUser()
+    val vm = VybeViewModel()
+    vm.openReelPost("post_reel_42")
+    assertEquals(MainTab.VYBES, vm.selectedTab.value)
+    assertEquals(Screen.MAIN, vm.currentScreen.value)
+    assertEquals("post_reel_42", vm.targetReelPostId.value)
+
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK, experienceMode = VybeExperienceMode.SOCIAL) {
+        ReelsViewerScreen(viewModel = vm)
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("reels_viewer_screen").assertIsDisplayed()
   }
 }

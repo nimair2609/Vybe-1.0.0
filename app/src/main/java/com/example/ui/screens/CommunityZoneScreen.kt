@@ -232,7 +232,7 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
                     onClick = { viewModel.toggleJoinCommunity(comm.id) },
                     colors = ButtonDefaults.buttonColors(
                       containerColor = if (isActiveMemberOrPending) palette.card else palette.accent,
-                      contentColor = if (isActiveMemberOrPending) palette.textPrimary else Color.White
+                      contentColor = if (isActiveMemberOrPending) palette.textPrimary else com.example.ui.components.contrastingContentColor(palette.accent)
                     ),
                     border = if (isActiveMemberOrPending) BorderStroke(1.dp, palette.border) else null,
                     shape = RoundedCornerShape(VybeTokens.Radius.pill),
@@ -322,7 +322,10 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
                 if (canPost) {
                   Button(
                     onClick = { showCreatePostDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = palette.accent,
+                      contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+                    ),
                     shape = RoundedCornerShape(VybeTokens.Radius.pill),
                     modifier = Modifier
                       .weight(1f)
@@ -565,7 +568,7 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
                     fontSize = 12.sp,
                     fontFamily = PlusJakartaSansFontFamily,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSel) Color.White else palette.textSecondary,
+                    color = if (isSel) com.example.ui.components.contrastingContentColor(palette.accent) else palette.textSecondary,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                   )
                 }
@@ -659,7 +662,7 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
                   },
                   colors = ButtonDefaults.buttonColors(
                     containerColor = if (isJoinedOrPending) palette.elevated else palette.accent,
-                    contentColor = if (isJoinedOrPending) palette.textPrimary else Color.White
+                    contentColor = if (isJoinedOrPending) palette.textPrimary else com.example.ui.components.contrastingContentColor(palette.accent)
                   ),
                   border = if (isJoinedOrPending) BorderStroke(1.dp, palette.border) else null,
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
@@ -737,7 +740,7 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
                 shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 colors = FilterChipDefaults.filterChipColors(
                   selectedContainerColor = palette.accent,
-                  selectedLabelColor = Color.White,
+                  selectedLabelColor = com.example.ui.components.contrastingContentColor(palette.accent),
                   containerColor = palette.elevated,
                   labelColor = palette.textSecondary
                 ),
@@ -765,7 +768,10 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
           },
           enabled = name.isNotBlank(),
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+          )
         ) {
           Text("Create", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -886,7 +892,10 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
           },
           enabled = title.isNotBlank() || body.isNotBlank(),
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+          )
         ) {
           Text("Publish", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -961,7 +970,10 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
           },
           enabled = editedTitle.isNotBlank() || editedBody.isNotBlank(),
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+          )
         ) {
           Text("Save Changes", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -1187,7 +1199,12 @@ fun CommunityZoneScreen(viewModel: VybeViewModel) {
               .clip(CircleShape)
               .background(palette.accent)
           ) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(
+              Icons.AutoMirrored.Filled.Send,
+              contentDescription = "Send",
+              tint = com.example.ui.components.contrastingContentColor(palette.accent),
+              modifier = Modifier.size(18.dp)
+            )
           }
         }
       }
@@ -1240,7 +1257,10 @@ private fun CommunityMemberRow(
         if (member.status == "PENDING") {
           Button(
             onClick = onApprove,
-            colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = palette.accent,
+              contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+            ),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             shape = RoundedCornerShape(VybeTokens.Radius.pill),
             modifier = Modifier.heightIn(min = 36.dp)

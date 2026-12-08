@@ -109,7 +109,7 @@ fun VybeAvatar(
         Icon(
           imageVector = Icons.Filled.PlayArrow,
           contentDescription = "Profile video",
-          tint = Color.White,
+          tint = contrastingContentColor(palette.accent),
           modifier = Modifier.size(size * 0.22f)
         )
       }
@@ -118,13 +118,13 @@ fun VybeAvatar(
     if (showPulseDot && user.isOnline) {
       Box(
         modifier = Modifier
-          .size((size * 0.3f).coerceAtLeast(10.dp))
+          .size((size * 0.28f).coerceIn(9.dp, 14.dp))
           .align(Alignment.BottomEnd)
           .clip(CircleShape)
-          .background(Color.Black)
-          .padding(1.dp)
+          .background(palette.canvas)
+          .padding(1.5.dp)
           .clip(CircleShape)
-          .background(Color.White)
+          .background(palette.success)
       )
     }
   }
@@ -267,7 +267,7 @@ fun VerificationBadge(
 /**
  * Official VYBE Brand LINK UP Button for Feed, Reels, Search, and User Profiles.
  * Readable and high-contrast in both Dark and Light themes with distinct states:
- * - Not connected: Filled VYBE brand blue-purple gradient with crisp white "+ LINK UP" text
+ * - Not connected: Filled primary pill with guaranteed contrasting "+ LINK UP" text
  * - Linked: Neutral container surface with crisp outline and checkmark "LINKED", offering UNLINK confirmation
  * - Requested: Amber-accented pending request surface with outline border "LINKUP Requested"
  */
@@ -290,7 +290,7 @@ fun VybeFollowButton(
     isFollowRequested -> "LINKUP Requested"
     else -> "+ LINK UP"
   }
-  val shape = RoundedCornerShape(if (compact) VybeTokens.Radius.md else VybeTokens.Radius.md)
+  val shape = RoundedCornerShape(VybeTokens.Radius.pill)
 
   when {
     isFollowing -> {
@@ -360,12 +360,14 @@ fun VybeFollowButton(
       }
     }
     else -> {
+      val activeContainer = palette.accent
+      val activeContent = contrastingContentColor(activeContainer)
       Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
           .minimumInteractiveComponentSize()
           .clip(shape)
-          .background(palette.accent)
+          .background(activeContainer)
           .testTag(testTag ?: "follow_button_active")
           .clickable { onClick() }
           .padding(
@@ -378,7 +380,7 @@ fun VybeFollowButton(
           fontFamily = PlusJakartaSansFontFamily,
           fontSize = if (compact) 12.sp else 14.sp,
           fontWeight = FontWeight.Bold,
-          color = Color.White,
+          color = activeContent,
           maxLines = 1
         )
       }
@@ -409,7 +411,7 @@ fun VybeFollowButton(
             showUnlinkConfirm = false
             onClick()
           },
-          colors = ButtonDefaults.buttonColors(containerColor = palette.danger)
+          colors = ButtonDefaults.buttonColors(containerColor = palette.danger, contentColor = Color.White)
         ) {
           Text("UNLINK", color = Color.White, fontWeight = FontWeight.Bold)
         }
@@ -428,12 +430,14 @@ fun VybeGradientButton(
   text: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  enabled: Boolean = true
+  enabled: Boolean = true,
+  isLoading: Boolean = false
 ) {
   val palette = LocalVybePalette.current
+  val interactive = enabled && !isLoading
   Button(
     onClick = onClick,
-    enabled = enabled,
+    enabled = interactive,
     modifier = modifier
       .heightIn(min = VybeTokens.Size.buttonHeight)
       .fillMaxWidth(),
@@ -449,7 +453,7 @@ fun VybeGradientButton(
         .fillMaxWidth()
         .heightIn(min = VybeTokens.Size.buttonHeight)
         .background(
-          brush = if (enabled) {
+          brush = if (interactive || isLoading) {
             Brush.horizontalGradient(listOf(VybeSocialViolet, VybeGrowBlue))
           } else {
             Brush.horizontalGradient(listOf(palette.elevated, palette.elevated))
@@ -458,13 +462,28 @@ fun VybeGradientButton(
         ),
       contentAlignment = Alignment.Center
     ) {
-      Text(
-        text = text,
-        color = if (enabled) Color.White else palette.textMuted,
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 15.sp
-      )
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+      ) {
+        if (isLoading) {
+          CircularProgressIndicator(
+            color = Color.White,
+            strokeWidth = 2.dp,
+            modifier = Modifier
+              .size(18.dp)
+              .testTag("vybe_gradient_button_spinner")
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(
+          text = text,
+          color = if (interactive || isLoading) Color.White else palette.textMuted,
+          fontFamily = PlusJakartaSansFontFamily,
+          fontWeight = FontWeight.Bold,
+          fontSize = 15.sp
+        )
+      }
     }
   }
 }

@@ -339,6 +339,7 @@ fun StoryCreateDialog(
                 )
               }
 
+              val shareBtnContent = contrastingContentColor(palette.accent)
               Button(
                 onClick = {
                   if (selectedAudience == StoryAudience.VYBE_MATCHES) {
@@ -357,7 +358,7 @@ fun StoryCreateDialog(
                   }
                 },
                 enabled = !isPublishingStory,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = shareBtnContent),
                 shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 modifier = Modifier
@@ -366,11 +367,11 @@ fun StoryCreateDialog(
                   .testTag("publish_story_header_button")
               ) {
                 if (isPublishingStory) {
-                  CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                  CircularProgressIndicator(color = shareBtnContent, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
                 } else {
-                  Icon(Icons.Default.Upload, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                  Icon(Icons.Default.Upload, contentDescription = null, tint = shareBtnContent, modifier = Modifier.size(14.dp))
                   Spacer(modifier = Modifier.width(4.dp))
-                  Text("Share", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
+                  Text("Share", color = shareBtnContent, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
                 }
               }
             },
@@ -443,6 +444,7 @@ fun StoryCreateDialog(
               }
 
               // 2. Share Story Button
+              val shareStoryContent = contrastingContentColor(palette.accent)
               Button(
                 onClick = {
                   if (selectedAudience == StoryAudience.VYBE_MATCHES) {
@@ -461,7 +463,7 @@ fun StoryCreateDialog(
                   }
                 },
                 enabled = !isPublishingStory,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = shareStoryContent),
                 shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier
@@ -471,23 +473,23 @@ fun StoryCreateDialog(
               ) {
                 if (isPublishingStory) {
                   CircularProgressIndicator(
-                    color = Color.White,
+                    color = shareStoryContent,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(15.dp)
                   )
                   Spacer(modifier = Modifier.width(6.dp))
-                  Text("Sharing...", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
+                  Text("Sharing...", color = shareStoryContent, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
                 } else {
                   Icon(
                     Icons.Default.Upload,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = shareStoryContent,
                     modifier = Modifier.size(16.dp)
                   )
                   Spacer(modifier = Modifier.width(6.dp))
                   Text(
                     text = "Share Story",
-                    color = Color.White,
+                    color = shareStoryContent,
                     fontWeight = FontWeight.Bold,
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 12.sp,
@@ -498,7 +500,7 @@ fun StoryCreateDialog(
                   Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = shareStoryContent,
                     modifier = Modifier.size(15.dp)
                   )
                 }
@@ -631,10 +633,11 @@ fun StoryCreateDialog(
                   horizontalAlignment = Alignment.CenterHorizontally,
                   verticalArrangement = Arrangement.Center
                 ) {
+                  val selectedModeContent = contrastingContentColor(palette.accent)
                   Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (isSelected) Color.White else palette.textSecondary,
+                    tint = if (isSelected) selectedModeContent else palette.textSecondary,
                     modifier = Modifier.size(20.dp)
                   )
                   Spacer(modifier = Modifier.height(4.dp))
@@ -643,7 +646,7 @@ fun StoryCreateDialog(
                     fontSize = 11.sp,
                     fontFamily = PlusJakartaSansFontFamily,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) Color.White else palette.textSecondary
+                    color = if (isSelected) selectedModeContent else palette.textSecondary
                   )
                 }
               }
@@ -1138,16 +1141,17 @@ fun StoryCreateDialog(
           )
         },
         confirmButton = {
+          val emptyAddContent = contrastingContentColor(palette.accent)
           Button(
             onClick = {
               showEmptyMatchesAlert = false
               showVybeMatchesManager = true
             },
             shape = RoundedCornerShape(VybeTokens.Radius.pill),
-            colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = emptyAddContent),
             modifier = Modifier.testTag("empty_matches_add_people_button")
           ) {
-            Text("Select People", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
+            Text("Select People", color = emptyAddContent, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
           }
         },
         dismissButton = {
@@ -1210,16 +1214,17 @@ fun StoryCreateDialog(
           }
         },
         confirmButton = {
+          val confirmMatchContent = contrastingContentColor(palette.success)
           Button(
             onClick = {
               showMatchesConfirmDialog = false
               executeStoryPublish(StoryAudience.VYBE_MATCHES)
             },
             shape = RoundedCornerShape(VybeTokens.Radius.pill),
-            colors = ButtonDefaults.buttonColors(containerColor = palette.success, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = palette.success, contentColor = confirmMatchContent),
             modifier = Modifier.testTag("confirm_publish_vybe_matches_button")
           ) {
-            Text("Confirm & Share", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
+            Text("Confirm & Share", color = confirmMatchContent, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
           }
         },
         dismissButton = {

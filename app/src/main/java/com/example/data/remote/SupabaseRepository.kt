@@ -873,6 +873,37 @@ class SupabaseRepository {
     )
   }
 
+  private fun normalizeStorageMediaUrl(raw: String?, defaultBucket: String = "avatars"): String {
+    val clean = raw?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.trim().orEmpty()
+    if (clean.isBlank()) return ""
+    if (clean.startsWith("http://", ignoreCase = true) ||
+      clean.startsWith("https://", ignoreCase = true) ||
+      clean.startsWith("content:", ignoreCase = true) ||
+      clean.startsWith("file:", ignoreCase = true) ||
+      clean.startsWith("data:", ignoreCase = true)
+    ) {
+      return clean
+    }
+    val baseUrl = SupabaseConfig.supabaseUrl.trimEnd('/')
+    if (clean.startsWith("/storage/v1/")) {
+      return "$baseUrl$clean"
+    }
+    if (clean.startsWith("storage/v1/")) {
+      return "$baseUrl/$clean"
+    }
+    val trimmedPath = clean.trimStart('/')
+    val bucketedPath = if (trimmedPath.startsWith("$defaultBucket/") ||
+      trimmedPath.startsWith("posts/") ||
+      trimmedPath.startsWith("stories/") ||
+      trimmedPath.startsWith("avatars/")
+    ) {
+      trimmedPath
+    } else {
+      "$defaultBucket/$trimmedPath"
+    }
+    return "$baseUrl/storage/v1/object/public/$bucketedPath"
+  }
+
   fun mapProfileDtoToUser(p: SupabaseProfileDto, fallbackEmail: String? = null): User {
     val rawRole = (p.role ?: "USER").trim().uppercase()
     val parsedRole = try {
@@ -910,8 +941,8 @@ class SupabaseRepository {
       isEmailVerified = p.isEmailVerified ?: false,
       isPhoneVerified = p.isPhoneVerified ?: false,
       bio = p.bio?.takeIf { it != "null" } ?: "",
-      avatarUrl = p.avatarUrl?.takeIf { it != "null" } ?: "",
-      coverUrl = p.coverUrl?.takeIf { it != "null" } ?: "",
+      avatarUrl = normalizeStorageMediaUrl(p.avatarUrl, defaultBucket = "avatars"),
+      coverUrl = normalizeStorageMediaUrl(p.coverUrl, defaultBucket = "avatars"),
       dateOfBirth = p.dateOfBirth?.takeIf { it != "null" } ?: "",
       age = p.age ?: 20,
       isUnder18 = p.isUnder18 ?: false,
@@ -1472,6 +1503,75 @@ class SupabaseRepository {
       Log.w(TAG, "fetchMyIncomingFollows warning: ${e.message}")
     }
     emptyList()
+  }
+
+  suspend fun fetchFollowListUsers(
+    targetUserId: String,
+    fetchFollowers: Boolean,
+    accessToken: String? = null
+  ): Result<List<User>> = withContext(Dispatchers.IO) {
+    if (!isConfigured || targetUserId.isBlank()) {
+      return@withContext Result.success(emptyList())
+    }
+    val authHeader = authHeaderFor(accessToken)
+    try {
+      val followsResp = if (fetchFollowers) {
+        SupabaseNetworkClient.restApi.getFollowsByFollowed(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          followedIdFilter = "eq.$targetUserId"
+        )
+      } else {
+        SupabaseNetworkClient.restApi.getFollowsByFollower(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          followerIdFilter = "eq.$targetUserId"
+        )
+      }
+      if (!followsResp.isSuccessful) {
+        return@withContext Result.failure(
+          Exception(parseErrorMessage(followsResp.errorBody()?.string().orEmpty(), "Unable to load connections."))
+        )
+      }
+      val acceptedRows = (followsResp.body() ?: emptyList()).filter { row ->
+        row.status.isNullOrBlank() || row.status.equals("ACCEPTED", ignoreCase = true)
+      }
+      val peerIds = acceptedRows.mapNotNull { row ->
+        val rawId = if (fetchFollowers) row.followerId else row.followedId
+        rawId.takeIf { it.isNotBlank() && !it.equals(targetUserId, ignoreCase = true) }
+      }.distinct()
+
+      if (peerIds.isEmpty()) {
+        return@withContext Result.success(emptyList())
+      }
+
+      val usersById = linkedMapOf<String, User>()
+      for (chunk in peerIds.chunked(40)) {
+        val profResp = SupabaseNetworkClient.restApi.getProfilesByIds(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          idsInFilter = "in.(${chunk.joinToString(",")})"
+        )
+        if (profResp.isSuccessful) {
+          profResp.body().orEmpty()
+            .filter { !(it.isDeactivated ?: false) }
+            .forEach { dto ->
+              val mapped = mapProfileDtoToUser(dto)
+              usersById[mapped.id] = mapped
+            }
+        } else if (usersById.isEmpty()) {
+          return@withContext Result.failure(
+            Exception(parseErrorMessage(profResp.errorBody()?.string().orEmpty(), "Unable to load profile details."))
+          )
+        }
+      }
+
+      val orderedUsers = peerIds.mapNotNull { usersById[it] }
+      Result.success(orderedUsers)
+    } catch (e: Exception) {
+      Log.w(TAG, "fetchFollowListUsers warning: ${e.message}")
+      Result.failure(Exception(friendlyNetworkMessage(e, "Unable to load connections.")))
+    }
   }
 
   suspend fun followUser(

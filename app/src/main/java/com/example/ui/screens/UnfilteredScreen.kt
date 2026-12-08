@@ -192,7 +192,7 @@ fun UnfilteredScreen(viewModel: VybeViewModel) {
             onClick = { launchCameraSafely() },
             colors = ButtonDefaults.buttonColors(
               containerColor = palette.accent,
-              contentColor = Color.White
+              contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
             ),
             shape = RoundedCornerShape(VybeTokens.Radius.md),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -604,7 +604,7 @@ fun UnfilteredScreen(viewModel: VybeViewModel) {
                 enabled = !isPublishingRaw && capturedCameraUri != null,
                 colors = ButtonDefaults.buttonColors(
                   containerColor = palette.accent,
-                  contentColor = Color.White
+                  contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
                 ),
                 shape = RoundedCornerShape(VybeTokens.Radius.md),
                 modifier = Modifier
@@ -613,7 +613,11 @@ fun UnfilteredScreen(viewModel: VybeViewModel) {
                   .testTag("unfiltered_publish_button")
               ) {
                 if (isPublishingRaw) {
-                  CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(15.dp))
+                  CircularProgressIndicator(
+                    color = com.example.ui.components.contrastingContentColor(palette.accent),
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(15.dp)
+                  )
                 } else {
                   Text(
                     text = "Publish",

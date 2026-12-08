@@ -81,6 +81,7 @@ fun PostCard(
   onReactComment: ((String, VybeReaction) -> Unit)? = null,
   onHidePost: (() -> Unit)? = null,
   onMuteCreator: (() -> Unit)? = null,
+  onOpenReel: (() -> Unit)? = null,
   modifier: Modifier = Modifier
 ) {
   val palette = LocalVybePalette.current
@@ -168,19 +169,17 @@ fun PostCard(
     }
   }
 
-  Card(
+  Column(
     modifier = modifier
       .fillMaxWidth()
-      .padding(horizontal = 2.dp, vertical = 4.dp)
-      .testTag("post_card_${post.id}"),
-    colors = CardDefaults.cardColors(containerColor = palette.card),
-    shape = RoundedCornerShape(VybeTokens.Radius.lg),
-    border = BorderStroke(
-      width = if (isHighlighted) 1.6.dp else 1.dp,
-      color = if (isHighlighted) palette.accent else palette.border
-    )
+      .background(if (isHighlighted) palette.accent.copy(alpha = 0.06f) else palette.canvas)
+      .testTag("post_card_${post.id}")
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
       // Header: Author Avatar + Verified + Timestamp • Privacy + Link Up + Overflow Menu
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -606,6 +605,38 @@ fun PostCard(
             }
           }
 
+          if (isVideoPost && onOpenReel != null) {
+            Surface(
+              color = Color.Black.copy(alpha = 0.65f),
+              shape = RoundedCornerShape(VybeTokens.Radius.pill),
+              modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(10.dp)
+                .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                .clickable { onOpenReel() }
+                .testTag("post_open_reel_${post.id}")
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Fullscreen,
+                  contentDescription = "Open in Reels",
+                  tint = Color.White,
+                  modifier = Modifier.size(16.dp)
+                )
+                Text(
+                  text = "Reels",
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = Color.White
+                )
+              }
+            }
+          }
+
           FingerHeartDoubleTapOverlay(
             visible = showDoubleTapResonance,
             burstKey = doubleTapBurstNonce,
@@ -873,6 +904,7 @@ fun PostCard(
         }
       }
     }
+    HorizontalDivider(thickness = 0.6.dp, color = palette.border)
   }
 
   // VYBE Comments Bottom Sheet
@@ -1043,7 +1075,12 @@ fun PostCard(
               .clip(CircleShape)
               .background(palette.accent)
           ) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send Comment", tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(
+              Icons.AutoMirrored.Filled.Send,
+              contentDescription = "Send Comment",
+              tint = contrastingContentColor(palette.accent),
+              modifier = Modifier.size(18.dp)
+            )
           }
         }
         Spacer(modifier = Modifier.height(8.dp))

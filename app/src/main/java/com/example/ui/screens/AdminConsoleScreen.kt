@@ -130,10 +130,13 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
           Spacer(modifier = Modifier.height(16.dp))
           Button(
             onClick = { viewModel.navigateBack() },
-            colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = palette.accent,
+              contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+            ),
             shape = RoundedCornerShape(VybeTokens.Radius.md)
           ) {
-            Text("Go Back", color = Color.White)
+            Text("Go Back", color = com.example.ui.components.contrastingContentColor(palette.accent))
           }
         }
       }
@@ -592,14 +595,22 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
                       }
                     },
                     enabled = selectedTargetUserId.isNotBlank() && !isTargetingSelf && !isAssigningBadge,
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = palette.accent,
+                      contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+                    ),
                     shape = RoundedCornerShape(VybeTokens.Radius.md),
                     modifier = Modifier
                       .weight(1f)
                       .heightIn(min = 46.dp)
                       .testTag("admin_assign_badge_button")
                   ) {
-                    Text("Assign Badge", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                      "Assign Badge",
+                      color = com.example.ui.components.contrastingContentColor(palette.accent),
+                      fontWeight = FontWeight.Bold,
+                      fontSize = 12.sp
+                    )
                   }
 
                   OutlinedButton(

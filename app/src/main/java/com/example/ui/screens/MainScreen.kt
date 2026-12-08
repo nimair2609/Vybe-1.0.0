@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,12 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.MainTab
 import com.example.ui.Screen
 import com.example.ui.VybeViewModel
 import com.example.ui.theme.*
+import kotlinx.coroutines.delay
 
 @Composable
 fun MainScreen(viewModel: VybeViewModel) {
@@ -45,6 +52,20 @@ fun MainScreen(viewModel: VybeViewModel) {
     notifications.count { !it.isRead }
   }
   val showWorkspaceTopBar = true
+
+  var lastObservedMode by remember { mutableStateOf(experienceMode) }
+  var showGrowIntroBanner by remember { mutableStateOf(false) }
+
+  LaunchedEffect(experienceMode) {
+    if (experienceMode == VybeExperienceMode.GROW && lastObservedMode == VybeExperienceMode.SOCIAL) {
+      showGrowIntroBanner = true
+      delay(550L)
+      showGrowIntroBanner = false
+    } else if (experienceMode == VybeExperienceMode.SOCIAL) {
+      showGrowIntroBanner = false
+    }
+    lastObservedMode = experienceMode
+  }
 
   // Handle back press cleanly across both Social and Grow modes
   androidx.activity.compose.BackHandler(
@@ -141,6 +162,62 @@ fun MainScreen(viewModel: VybeViewModel) {
           MainTab.CROSSED_PATHS -> CrossedPathsScreen(viewModel)
         }
       }
+
+      AnimatedVisibility(
+        visible = showGrowIntroBanner,
+        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)),
+        exit = fadeOut(tween(220))
+      ) {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .background(
+              Brush.verticalGradient(
+                listOf(Color.Black, Color(0xFF0A1224), Color.Black)
+              )
+            )
+            .testTag("grow_transition_overlay"),
+          contentAlignment = Alignment.Center
+        ) {
+          Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 32.dp)
+          ) {
+            Surface(
+              color = VybeGrowBlue.copy(alpha = 0.18f),
+              border = BorderStroke(1.dp, VybeGrowBlue.copy(alpha = 0.45f)),
+              shape = RoundedCornerShape(VybeTokens.Radius.pill)
+            ) {
+              Text(
+                text = "VYBE GROW",
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 2.sp,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+              )
+            }
+            Text(
+              text = "LET'S GROW TOGETHER",
+              fontFamily = PlusJakartaSansFontFamily,
+              fontWeight = FontWeight.ExtraBold,
+              fontSize = 26.sp,
+              letterSpacing = 1.2.sp,
+              textAlign = TextAlign.Center,
+              color = Color.White
+            )
+            Text(
+              text = "Circles • Projects • Opportunities",
+              fontFamily = InterFontFamily,
+              fontSize = 13.sp,
+              color = Color.White.copy(alpha = 0.72f),
+              textAlign = TextAlign.Center
+            )
+          }
+        }
+      }
     }
   }
 }
@@ -188,10 +265,12 @@ private fun SocialBottomBar(
       modifier = Modifier.weight(1f)
     )
 
-    // Center elevated + Create circular FAB matching reference image (pure white circle, black plus icon)
+    // Center Create (+) action at position 3
     Box(
       contentAlignment = Alignment.Center,
-      modifier = Modifier.weight(1f)
+      modifier = Modifier
+        .weight(1f)
+        .defaultMinSize(minHeight = 48.dp)
     ) {
       Box(
         contentAlignment = Alignment.Center,
@@ -204,12 +283,24 @@ private fun SocialBottomBar(
       ) {
         Icon(
           imageVector = Icons.Filled.Add,
-          contentDescription = "Create Post or Story",
+          contentDescription = "Create",
           tint = Color.Black,
           modifier = Modifier.size(24.dp)
         )
       }
     }
+
+    NavTabButton(
+      label = "Reels",
+      selected = selectedTab == MainTab.VYBES,
+      selectedIcon = Icons.Filled.OndemandVideo,
+      unselectedIcon = Icons.Outlined.OndemandVideo,
+      activeTint = activeTint,
+      inactiveTint = inactiveTint,
+      testTag = "nav_tab_vybes",
+      onClick = { onSelectTab(MainTab.VYBES) },
+      modifier = Modifier.weight(1f)
+    )
 
     NavTabButton(
       label = "Inbox",
@@ -221,18 +312,6 @@ private fun SocialBottomBar(
       badgeCount = unreadMessagesCount,
       testTag = "nav_tab_inbox",
       onClick = { onSelectTab(MainTab.INBOX) },
-      modifier = Modifier.weight(1f)
-    )
-
-    NavTabButton(
-      label = "Profile",
-      selected = selectedTab == MainTab.PROFILE,
-      selectedIcon = Icons.Filled.Person,
-      unselectedIcon = Icons.Outlined.PersonOutline,
-      activeTint = activeTint,
-      inactiveTint = inactiveTint,
-      testTag = "nav_tab_profile",
-      onClick = { onSelectTab(MainTab.PROFILE) },
       modifier = Modifier.weight(1f)
     )
   }

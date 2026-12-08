@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Search, MessageCircle, User, Plus, ArrowLeft } from 'lucide-react';
+import { Home, Search, MessageCircle, User, Plus, ArrowLeft, Film } from 'lucide-react';
 import { useVybe, MainTab } from '../context/VybeContext';
 
 export const BottomNav: React.FC = () => {
@@ -35,7 +35,7 @@ export const BottomNav: React.FC = () => {
               setAppMode('SOCIAL');
               setSelectedTab('FEED');
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--vybe-accent)] text-white keep-white text-xs font-bold"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Social</span>
@@ -48,6 +48,7 @@ export const BottomNav: React.FC = () => {
   const socialLeft: { tab: MainTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { tab: 'FEED', label: 'Home', icon: Home },
     { tab: 'EXPLORE', label: 'Search', icon: Search },
+    { tab: 'REELS', label: 'Reels', icon: Film },
   ];
 
   const socialRight: { tab: MainTab; label: string; icon: React.FC<{ className?: string }> }[] = [

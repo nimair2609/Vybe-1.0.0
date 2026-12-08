@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -244,7 +245,7 @@ fun VybeWorkspaceTopBar(
             Box(
               contentAlignment = Alignment.Center,
               modifier = Modifier
-                .size(38.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(palette.elevated)
                 .border(0.8.dp, palette.border, CircleShape)
@@ -264,6 +265,38 @@ fun VybeWorkspaceTopBar(
             onClick = onNotificationsClick,
             testTag = "workspace_notifications_button"
           )
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(44.dp)
+              .clip(CircleShape)
+              .clickable(onClick = onProfileClick)
+              .testTag("workspace_profile_button")
+          ) {
+            if (currentUser != null) {
+              VybeAvatar(
+                user = currentUser,
+                size = 34.dp,
+                showPulseDot = false
+              )
+            } else {
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                  .size(34.dp)
+                  .clip(CircleShape)
+                  .background(palette.elevated)
+                  .border(0.8.dp, palette.border, CircleShape)
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Person,
+                  contentDescription = "Profile",
+                  tint = palette.textPrimary,
+                  modifier = Modifier.size(18.dp)
+                )
+              }
+            }
+          }
         }
       }
       HorizontalDivider(thickness = 0.6.dp, color = palette.border)
@@ -540,6 +573,9 @@ fun VybeUnderlineTabs(
   }
 }
 
+fun contrastingContentColor(containerColor: Color): Color =
+  if (containerColor == Color.White || containerColor.luminance() > 0.52f) Color.Black else Color.White
+
 @Composable
 fun VybePrimaryButton(
   text: String,
@@ -553,7 +589,7 @@ fun VybePrimaryButton(
 ) {
   val palette = LocalVybePalette.current
   val resolvedContainer = containerColor ?: palette.accent
-  val resolvedContent = if (resolvedContainer.luminance() > 0.55f) Color.Black else Color.White
+  val resolvedContent = contrastingContentColor(resolvedContainer)
 
   Button(
     onClick = onClick,

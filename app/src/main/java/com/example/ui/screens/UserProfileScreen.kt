@@ -15,6 +15,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,16 +35,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.data.model.MediaType
 import com.example.data.model.User
+import com.example.ui.FollowListUiState
 import com.example.ui.MainTab
 import com.example.ui.Screen
 import com.example.ui.VybeViewModel
@@ -50,16 +58,22 @@ import com.example.ui.components.ProfileQrCodeDialog
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeEmptyState
+import com.example.ui.components.VybeErrorRetryBanner
+import com.example.ui.components.VybeFollowButton
+import com.example.ui.components.VybeInboxSkeleton
 import com.example.ui.components.VybeModeSwitch
 import com.example.ui.components.VybePrimaryButton
+import com.example.ui.components.VybeProfileSkeleton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.components.VybeUnderlineTabs
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 import com.example.util.MediaUtils
 import com.example.util.ProfileInputValidator
 import com.example.util.QrCodeGenerator
 import com.example.util.TimestampUtils
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -126,17 +140,12 @@ fun UserProfileScreen(
       ) {
         when {
           isResolvingProfile -> {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(12.dp),
-              modifier = Modifier.testTag("profile_loading_state")
+            Box(
+              modifier = Modifier
+                .fillMaxSize()
+                .testTag("profile_loading_state")
             ) {
-              CircularProgressIndicator(color = palette.accent)
-              Text(
-                text = "Loading profile...",
-                fontSize = 13.sp,
-                color = palette.textSecondary
-              )
+              VybeProfileSkeleton()
             }
           }
           isOwnProfileContext -> {
@@ -188,6 +197,12 @@ fun UserProfileScreen(
   var showPhotoActionSheet by remember { mutableStateOf(false) }
   var photoActionTarget by remember { mutableStateOf<String?>(null) }
   var showReportDialog by remember { mutableStateOf(false) }
+  var fullScreenImageUrl by remember { mutableStateOf<String?>(null) }
+  var fullScreenImageTitle by remember { mutableStateOf("") }
+  var showFollowListSheet by remember { mutableStateOf(false) }
+  var followSheetTitle by remember { mutableStateOf("Followers") }
+  var followSheetFetchFollowers by remember { mutableStateOf(true) }
+  val followListState by viewModel.followListState.collectAsState()
 
   var editDisplayName by remember(user) { mutableStateOf(user.displayName) }
   var editBio by remember(user) { mutableStateOf(user.bio) }
@@ -353,12 +368,16 @@ fun UserProfileScreen(
               contentScale = ContentScale.Crop,
               modifier = Modifier
                 .fillMaxSize()
-                .then(
-                  if (effectiveIsMe) Modifier.clickable {
+                .clickable {
+                  if (effectiveIsMe) {
                     photoActionTarget = "BANNER"
                     showPhotoActionSheet = true
-                  } else Modifier
-                )
+                  } else {
+                    fullScreenImageUrl = user.coverUrl
+                    fullScreenImageTitle = "$safeDisplayName · Cover Photo"
+                  }
+                }
+                .testTag("profile_cover_image")
             )
           } else {
             Box(
@@ -562,15 +581,21 @@ fun UserProfileScreen(
                   .background(palette.canvas)
                   .border(3.dp, palette.canvas, CircleShape)
                   .then(
-                    if (effectiveIsMe) {
+                    if (effectiveIsMe || user.avatarUrl.isNotBlank()) {
                       Modifier.clickable {
-                        photoActionTarget = "AVATAR"
-                        showPhotoActionSheet = true
+                        if (effectiveIsMe) {
+                          photoActionTarget = "AVATAR"
+                          showPhotoActionSheet = true
+                        } else if (user.avatarUrl.isNotBlank()) {
+                          fullScreenImageUrl = user.avatarUrl
+                          fullScreenImageTitle = "$safeDisplayName · Profile Photo"
+                        }
                       }
                     } else {
                       Modifier
                     }
                   )
+                  .testTag("profile_avatar_hero")
               ) {
                 if (user.avatarUrl.isNotBlank()) {
                   AsyncImage(
@@ -580,7 +605,7 @@ fun UserProfileScreen(
                     modifier = Modifier.fillMaxSize()
                   )
                 } else {
-                  VybeAvatar(user = user, size = 88.dp)
+                  VybeAvatar(user = user, size = 88.dp, showPulseDot = false)
                 }
               }
 
@@ -627,7 +652,7 @@ fun UserProfileScreen(
                     Icon(
                       imageVector = Icons.Default.CameraAlt,
                       contentDescription = "Change Avatar",
-                      tint = Color.White,
+                      tint = contrastingContentColor(palette.accent),
                       modifier = Modifier.size(14.dp)
                     )
                   }
@@ -687,22 +712,27 @@ fun UserProfileScreen(
                   }
                 }
               } else {
+                val followContainer = if (isFollowed || isFollowRequested) palette.elevated else palette.accent
+                val followTextColor = if (isFollowed) palette.textSecondary else if (isFollowRequested) palette.warning else contrastingContentColor(followContainer)
                 Button(
                   onClick = { viewModel.toggleFollowUser(user.id) },
                   colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFollowed) palette.elevated else palette.accent
+                    containerColor = followContainer,
+                    contentColor = followTextColor
                   ),
-                  border = if (isFollowed) BorderStroke(1.dp, palette.border) else null,
+                  border = if (isFollowed || isFollowRequested) BorderStroke(1.dp, palette.border) else null,
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
                   contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                  modifier = Modifier.height(38.dp)
+                  modifier = Modifier
+                    .height(40.dp)
+                    .testTag("profile_follow_btn")
                 ) {
                   Text(
                     text = if (isFollowed) "LINKED" else if (isFollowRequested) "Requested" else "Follow",
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isFollowed) palette.textSecondary else Color.White
+                    color = followTextColor
                   )
                 }
 
@@ -846,23 +876,80 @@ fun UserProfileScreen(
             }
           }
 
-          // 4-Column Statistics Bar
-          VybeSurfaceCard(
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 8.dp),
+          // 4-Column Edge-to-Edge Statistics Bar (Interactive Followers & Following)
+          Column(
             modifier = Modifier
               .fillMaxWidth()
               .offset(y = (-8).dp)
           ) {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
             Row(
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
               horizontalArrangement = Arrangement.SpaceAround,
               verticalAlignment = Alignment.CenterVertically
             ) {
-              ProfileStatCol("${statsPosts}", "Posts", palette.textPrimary, palette.textSecondary)
-              ProfileStatCol(formatCount(statsFollowers.toLong()), "Followers", palette.textPrimary, palette.textSecondary)
-              ProfileStatCol(formatCount(statsFollowing.toLong()), "Following", palette.textPrimary, palette.textSecondary)
-              ProfileStatCol(if (statsViews > 0) formatCount(statsViews) else "0", "Views", palette.accent, palette.textSecondary)
+              ProfileStatCol(
+                value = "$statsPosts",
+                label = "Posts",
+                valueColor = palette.textPrimary,
+                labelColor = palette.textSecondary,
+                modifier = Modifier.weight(1f)
+              )
+              ProfileStatCol(
+                value = formatCount(statsFollowers.toLong()),
+                label = "Followers",
+                valueColor = palette.textPrimary,
+                labelColor = palette.textSecondary,
+                modifier = Modifier
+                  .weight(1f)
+                  .clip(RoundedCornerShape(VybeTokens.Radius.sm))
+                  .clickable {
+                    if (!canViewContent) {
+                      coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Follow @$safeUsername to view their followers.")
+                      }
+                    } else {
+                      followSheetTitle = "Followers"
+                      followSheetFetchFollowers = true
+                      viewModel.loadFollowersList(user.id)
+                      showFollowListSheet = true
+                    }
+                  }
+                  .testTag("profile_followers_stat")
+              )
+              ProfileStatCol(
+                value = formatCount(statsFollowing.toLong()),
+                label = "Following",
+                valueColor = palette.textPrimary,
+                labelColor = palette.textSecondary,
+                modifier = Modifier
+                  .weight(1f)
+                  .clip(RoundedCornerShape(VybeTokens.Radius.sm))
+                  .clickable {
+                    if (!canViewContent) {
+                      coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Follow @$safeUsername to view who they follow.")
+                      }
+                    } else {
+                      followSheetTitle = "Following"
+                      followSheetFetchFollowers = false
+                      viewModel.loadFollowingList(user.id)
+                      showFollowListSheet = true
+                    }
+                  }
+                  .testTag("profile_following_stat")
+              )
+              ProfileStatCol(
+                value = if (statsViews > 0) formatCount(statsViews) else "0",
+                label = "Views",
+                valueColor = palette.accent,
+                labelColor = palette.textSecondary,
+                modifier = Modifier.weight(1f)
+              )
             }
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
 
           Spacer(modifier = Modifier.height(4.dp))
@@ -1074,7 +1161,11 @@ fun UserProfileScreen(
                   .weight(1f)
                   .aspectRatio(1f)
                   .clickable {
-                    viewModel.openPostFromNotification(post.id)
+                    if (isVideo) {
+                      viewModel.openReelPost(post.id)
+                    } else {
+                      viewModel.openPostFromNotification(post.id)
+                    }
                   }
               ) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -1204,6 +1295,7 @@ fun UserProfileScreen(
             }
           },
           actions = {
+            val saveContentColor = contrastingContentColor(palette.accent)
             Button(
               enabled = !isSavingProfile,
               onClick = {
@@ -1246,7 +1338,10 @@ fun UserProfileScreen(
                   )
                 }
               },
-              colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = saveContentColor
+              ),
               shape = RoundedCornerShape(VybeTokens.Radius.md),
               modifier = Modifier
                 .defaultMinSize(minHeight = 48.dp)
@@ -1257,10 +1352,10 @@ fun UserProfileScreen(
                 CircularProgressIndicator(
                   modifier = Modifier.size(16.dp),
                   strokeWidth = 2.dp,
-                  color = Color.White
+                  color = saveContentColor
                 )
               } else {
-                Text("Save", fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Save", fontWeight = FontWeight.Bold, color = saveContentColor)
               }
             }
           }
@@ -1399,6 +1494,7 @@ fun UserProfileScreen(
   }
 
   if (showPhotoActionSheet) {
+    val existingTargetUrl = if (photoActionTarget == "AVATAR") user.avatarUrl else user.coverUrl
     AlertDialog(
       onDismissRequest = {
         showPhotoActionSheet = false
@@ -1409,14 +1505,29 @@ fun UserProfileScreen(
       textContentColor = palette.textSecondary,
       title = {
         Text(
-          text = if (photoActionTarget == "AVATAR") "Update Profile Photo" else "Update Cover Banner",
+          text = if (photoActionTarget == "AVATAR") "Profile Photo" else "Cover Banner",
           fontWeight = FontWeight.Bold,
           color = palette.textPrimary
         )
       },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("Choose where you would like to select your image:", color = palette.textSecondary)
+          Text("View full-screen or update your image:", color = palette.textSecondary)
+          if (existingTargetUrl.isNotBlank()) {
+            val capturedTitle = if (photoActionTarget == "AVATAR") "$safeDisplayName · Profile Photo" else "$safeDisplayName · Cover Photo"
+            VybeSecondaryButton(
+              text = "View Full Photo",
+              icon = Icons.Default.ZoomIn,
+              onClick = {
+                showPhotoActionSheet = false
+                photoActionTarget = null
+                fullScreenImageUrl = existingTargetUrl
+                fullScreenImageTitle = capturedTitle
+              },
+              testTag = "view_full_photo_btn",
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
           VybePrimaryButton(
             text = "Select from Gallery",
             icon = Icons.Default.PhotoLibrary,
@@ -1445,6 +1556,244 @@ fun UserProfileScreen(
         }
       }
     )
+  }
+
+  // Real Database Followers / Following Sheet
+  if (showFollowListSheet) {
+    ModalBottomSheet(
+      onDismissRequest = {
+        showFollowListSheet = false
+        viewModel.clearFollowList()
+      },
+      containerColor = palette.canvas,
+      contentColor = palette.textPrimary,
+      modifier = Modifier.testTag("follow_list_modal")
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .navigationBarsPadding()
+          .heightIn(min = 240.dp, max = 520.dp)
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Column {
+            Text(
+              text = "$followSheetTitle · @$safeUsername",
+              fontFamily = PlusJakartaSansFontFamily,
+              fontSize = 17.sp,
+              fontWeight = FontWeight.ExtraBold,
+              color = palette.textPrimary
+            )
+            Text(
+              text = if (followSheetFetchFollowers) "Accounts following this profile" else "Accounts followed by this profile",
+              fontSize = 11.sp,
+              color = palette.textSecondary
+            )
+          }
+          IconButton(
+            onClick = {
+              showFollowListSheet = false
+              viewModel.clearFollowList()
+            },
+            modifier = Modifier.size(48.dp)
+          ) {
+            Icon(Icons.Default.Close, contentDescription = "Close $followSheetTitle", tint = palette.textSecondary)
+          }
+        }
+        HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+
+        when (val state = followListState) {
+          is FollowListUiState.Idle,
+          is FollowListUiState.Loading -> {
+            VybeInboxSkeleton(rowCount = 4)
+          }
+          is FollowListUiState.Error -> {
+            VybeErrorRetryBanner(
+              message = state.message,
+              onRetry = {
+                if (followSheetFetchFollowers) viewModel.loadFollowersList(user.id)
+                else viewModel.loadFollowingList(user.id)
+              }
+            )
+          }
+          is FollowListUiState.Success -> {
+            if (state.users.isEmpty()) {
+              Box(modifier = Modifier.padding(20.dp)) {
+                VybeEmptyState(
+                  icon = Icons.Default.Group,
+                  title = if (followSheetFetchFollowers) "No followers yet" else "Not following anyone yet",
+                  subtitle = if (followSheetFetchFollowers) "People who follow @$safeUsername will appear here." else "Accounts @$safeUsername follows will appear here."
+                )
+              }
+            } else {
+              LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(state.users, key = { it.id }) { peer ->
+                  val isSelf = currentUser?.id?.equals(peer.id, ignoreCase = true) == true
+                  val peerFollowed = followingUserIds.contains(peer.id) || peer.isFollowedByMe
+                  val peerRequested = requestedFollowUserIds.contains(peer.id) || peer.isFollowRequestedByMe
+                  Column(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clickable {
+                        showFollowListSheet = false
+                        viewModel.clearFollowList()
+                        viewModel.openUserProfile(peer)
+                      }
+                      .testTag("follow_list_user_${peer.id}")
+                  ) {
+                    Row(
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      VybeAvatar(user = peer, size = 44.dp, showPulseDot = false)
+                      Spacer(modifier = Modifier.width(12.dp))
+                      Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                          Text(
+                            text = peer.displayName.ifBlank { peer.username },
+                            fontFamily = PlusJakartaSansFontFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                          )
+                          Spacer(modifier = Modifier.width(4.dp))
+                          VerificationBadge(user = peer)
+                        }
+                        Text(
+                          text = "@${peer.username}",
+                          fontSize = 12.sp,
+                          color = palette.textSecondary,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis
+                        )
+                      }
+                      if (!isSelf) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        VybeFollowButton(
+                          isFollowing = peerFollowed,
+                          isFollowRequested = peerRequested,
+                          followsMe = peer.followsMe,
+                          targetUsername = peer.username,
+                          compact = true,
+                          onClick = { viewModel.toggleFollowUser(peer.id) }
+                        )
+                      }
+                    }
+                    HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Fullscreen Zoomable Photo Viewer (DP & Cover)
+  if (!fullScreenImageUrl.isNullOrBlank()) {
+    val activeImageUrl = fullScreenImageUrl.orEmpty()
+    Dialog(
+      onDismissRequest = { fullScreenImageUrl = null },
+      properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+      var zoomScale by remember(activeImageUrl) { mutableFloatStateOf(1f) }
+      var offsetX by remember(activeImageUrl) { mutableFloatStateOf(0f) }
+      var offsetY by remember(activeImageUrl) { mutableFloatStateOf(0f) }
+
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .background(Color.Black)
+          .testTag("fullscreen_photo_viewer")
+      ) {
+        AsyncImage(
+          model = activeImageUrl,
+          contentDescription = fullScreenImageTitle.ifBlank { "Full Profile Photo" },
+          contentScale = ContentScale.Fit,
+          modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(activeImageUrl) {
+              detectTransformGestures { _, pan, zoom, _ ->
+                val nextScale = (zoomScale * zoom).coerceIn(1f, 4f)
+                zoomScale = nextScale
+                if (nextScale > 1f) {
+                  offsetX += pan.x
+                  offsetY += pan.y
+                } else {
+                  offsetX = 0f
+                  offsetY = 0f
+                }
+              }
+            }
+            .pointerInput(activeImageUrl) {
+              detectTapGestures(
+                onDoubleTap = {
+                  if (zoomScale > 1.05f) {
+                    zoomScale = 1f
+                    offsetX = 0f
+                    offsetY = 0f
+                  } else {
+                    zoomScale = 2.2f
+                  }
+                }
+              )
+            }
+            .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+            .graphicsLayer {
+              scaleX = zoomScale
+              scaleY = zoomScale
+            }
+        )
+
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .align(Alignment.TopCenter),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = fullScreenImageTitle.ifBlank { "@$safeUsername" },
+            fontFamily = PlusJakartaSansFontFamily,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+              .weight(1f)
+              .padding(horizontal = 8.dp)
+          )
+          IconButton(
+            onClick = { fullScreenImageUrl = null },
+            modifier = Modifier
+              .size(48.dp)
+              .clip(CircleShape)
+              .background(Color.Black.copy(alpha = 0.65f))
+              .testTag("close_photo_viewer")
+          ) {
+            Icon(
+              imageVector = Icons.Default.Close,
+              contentDescription = "Close photo viewer",
+              tint = Color.White
+            )
+          }
+        }
+      }
+    }
   }
 
   if (showReportDialog) {
@@ -1501,9 +1850,16 @@ private fun ProfileStatCol(
   value: String,
   label: String,
   valueColor: Color,
-  labelColor: Color
+  labelColor: Color,
+  modifier: Modifier = Modifier
 ) {
-  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+    modifier = modifier
+      .defaultMinSize(minHeight = 48.dp)
+      .padding(vertical = 4.dp)
+  ) {
     Text(
       text = value,
       fontFamily = PlusJakartaSansFontFamily,

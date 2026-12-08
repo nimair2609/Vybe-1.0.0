@@ -40,9 +40,10 @@ import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeBrandHeaderLogo
 import com.example.ui.components.VybeEmptyState
+import com.example.ui.components.VybeExploreSkeleton
 import com.example.ui.components.VybeNotificationBellButton
 import com.example.ui.components.VybeSearchBar
-import com.example.ui.components.VybeSurfaceCard
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 import com.example.util.ProfileInputValidator
 
@@ -359,7 +360,7 @@ fun ExploreScreen(
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) Color.White else palette.textSecondary,
+                    color = if (isSelected) contrastingContentColor(palette.accent) else palette.textSecondary,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                   )
                 }
@@ -479,7 +480,7 @@ fun ExploreScreen(
                     text = tab,
                     fontSize = 11.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) Color.White else palette.textSecondary,
+                    color = if (isSelected) contrastingContentColor(palette.accent) else palette.textSecondary,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                   )
                 }
@@ -490,57 +491,41 @@ fun ExploreScreen(
 
         if (isSearchingExplore) {
           item(key = "search_loading_indicator") {
-            Row(
+            VybeExploreSkeleton(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .testTag("explore_search_loading"),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-                color = palette.accent
-              )
-              Text(
-                text = "Searching VYBE...",
-                fontSize = 12.sp,
-                color = palette.textSecondary
-              )
-            }
+                .testTag("explore_search_loading")
+            )
           }
         }
 
         if (!exploreSearchError.isNullOrBlank()) {
           item(key = "search_error_banner") {
-            VybeSurfaceCard(
+            Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .testTag("explore_search_error")
+                .padding(vertical = 8.dp)
+                .testTag("explore_search_error"),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
             ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+              Text(
+                text = exploreSearchError.orEmpty(),
+                fontSize = 12.sp,
+                color = palette.danger,
+                modifier = Modifier.weight(1f)
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              TextButton(
+                onClick = { viewModel.retryExploreSearch() },
+                modifier = Modifier
+                  .defaultMinSize(minHeight = 48.dp)
+                  .testTag("explore_search_retry_btn")
               ) {
-                Text(
-                  text = exploreSearchError.orEmpty(),
-                  fontSize = 12.sp,
-                  color = palette.danger,
-                  modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                  onClick = { viewModel.retryExploreSearch() },
-                  modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("explore_search_retry_btn")
-                ) {
-                  Text("Retry", fontWeight = FontWeight.Bold, color = palette.accent)
-                }
+                Text("Retry", fontWeight = FontWeight.Bold, color = palette.accent)
               }
             }
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
         }
 
@@ -552,16 +537,18 @@ fun ExploreScreen(
             items(matchedUsers.take(8), key = { "search_u_${it.id}" }) { user ->
               val isFollowing = followingUserIds.contains(user.id)
               val isRequested = requestedFollowUserIds.contains(user.id)
-              VybeSurfaceCard(
-                onClick = {
-                  viewModel.addSearchQueryToHistory("@${user.username}")
-                  viewModel.openUserProfile(user)
-                },
-                contentPadding = PaddingValues(12.dp),
-                modifier = Modifier.fillMaxWidth()
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    viewModel.addSearchQueryToHistory("@${user.username}")
+                    viewModel.openUserProfile(user)
+                  }
               ) {
                 Row(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -592,13 +579,14 @@ fun ExploreScreen(
                           text = if (isFollowing) "LINKED" else if (isRequested) "Requested" else "Follow",
                           fontSize = 11.sp,
                           fontWeight = FontWeight.Bold,
-                          color = if (isFollowing) palette.textSecondary else Color.White,
+                          color = if (isFollowing) palette.textSecondary else contrastingContentColor(palette.accent),
                           modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                       }
                     }
                   }
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -610,16 +598,18 @@ fun ExploreScreen(
               Text("Hashtags", fontFamily = PlusJakartaSansFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             }
             items(matchedHashtags, key = { "tag_${it.first}" }) { (tag, count, _) ->
-              VybeSurfaceCard(
-                onClick = {
-                  viewModel.addSearchQueryToHistory("#$tag")
-                  viewModel.setSearchQuery("#$tag")
-                },
-                contentPadding = PaddingValues(12.dp),
-                modifier = Modifier.fillMaxWidth()
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    viewModel.addSearchQueryToHistory("#$tag")
+                    viewModel.setSearchQuery("#$tag")
+                  }
               ) {
                 Row(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -641,6 +631,7 @@ fun ExploreScreen(
                   }
                   Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(14.dp))
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -653,17 +644,23 @@ fun ExploreScreen(
               Text("Posts", fontFamily = PlusJakartaSansFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             }
             items(postList, key = { "search_p_${it.id}" }) { post ->
-              VybeSurfaceCard(
-                onClick = {
-                  if (searchQuery.trim().length >= 2) {
-                    viewModel.addSearchQueryToHistory(searchQuery.trim())
+              val isVid = post.mediaType == MediaType.VIDEO || post.mediaType == MediaType.REEL || post.isVybesReel
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    if (searchQuery.trim().length >= 2) {
+                      viewModel.addSearchQueryToHistory(searchQuery.trim())
+                    }
+                    if (isVid) viewModel.openReelPost(post.id) else viewModel.openPostFromNotification(post.id)
                   }
-                  viewModel.openPostFromNotification(post.id)
-                },
-                contentPadding = PaddingValues(10.dp),
-                modifier = Modifier.fillMaxWidth()
               ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
                   val mediaUrl = post.mediaUrls.firstOrNull().orEmpty()
                   if (mediaUrl.isNotBlank()) {
                     AsyncImage(
@@ -689,6 +686,7 @@ fun ExploreScreen(
                     Text("@${post.author.username} • ${post.likesCount} likes", fontSize = 10.sp, color = palette.textSecondary)
                   }
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -700,16 +698,18 @@ fun ExploreScreen(
               Text("Circles", fontFamily = PlusJakartaSansFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             }
             items(matchedCommunities, key = { "search_comm_${it.id}" }) { comm ->
-              VybeSurfaceCard(
-                onClick = {
-                  if (searchQuery.trim().length >= 2) viewModel.addSearchQueryToHistory(searchQuery.trim())
-                  viewModel.openCommunity(comm)
-                },
-                contentPadding = PaddingValues(12.dp),
-                modifier = Modifier.fillMaxWidth()
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    if (searchQuery.trim().length >= 2) viewModel.addSearchQueryToHistory(searchQuery.trim())
+                    viewModel.openCommunity(comm)
+                  }
               ) {
                 Row(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -718,9 +718,13 @@ fun ExploreScreen(
                     Text("${comm.category} • ${comm.membersCount} members", fontSize = 11.sp, color = palette.textSecondary)
                   }
                   Spacer(modifier = Modifier.width(8.dp))
+                  val joinFg = if (comm.isJoined) palette.textSecondary else contrastingContentColor(palette.accent)
                   Button(
                     onClick = { viewModel.toggleJoinCommunity(comm.id) },
-                    colors = ButtonDefaults.buttonColors(containerColor = if (comm.isJoined) palette.elevated else palette.accent),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = if (comm.isJoined) palette.elevated else palette.accent,
+                      contentColor = joinFg
+                    ),
                     border = if (comm.isJoined) BorderStroke(1.dp, palette.border) else null,
                     shape = RoundedCornerShape(VybeTokens.Radius.pill),
                     modifier = Modifier.defaultMinSize(minHeight = 40.dp)
@@ -729,10 +733,11 @@ fun ExploreScreen(
                       text = if (comm.isJoined) "Joined" else "Join",
                       fontSize = 11.sp,
                       fontWeight = FontWeight.Bold,
-                      color = if (comm.isJoined) palette.textSecondary else Color.White
+                      color = joinFg
                     )
                   }
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -843,13 +848,12 @@ fun ExploreScreen(
                     }
                   }
                 } else {
-                  VybeSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                      text = "No trending topics yet. Start a conversation and make something trend.",
-                      fontSize = 12.sp,
-                      color = palette.textSecondary
-                    )
-                  }
+                  Text(
+                    text = "No trending topics yet. Start a conversation and make something trend.",
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                  )
                 }
               }
             }
@@ -961,9 +965,13 @@ fun ExploreScreen(
                             }
                             Text("${creator.followersCount} Followers", color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp)
                             Spacer(modifier = Modifier.height(6.dp))
+                            val followFg = if (isFollowing) Color.White else contrastingContentColor(palette.accent)
                             Button(
                               onClick = { viewModel.toggleFollowUser(creator.id) },
-                              colors = ButtonDefaults.buttonColors(containerColor = if (isFollowing) Color.White.copy(alpha = 0.2f) else palette.accent),
+                              colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isFollowing) Color.White.copy(alpha = 0.22f) else palette.accent,
+                                contentColor = followFg
+                              ),
                               shape = RoundedCornerShape(VybeTokens.Radius.pill),
                               contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                               modifier = Modifier
@@ -974,7 +982,7 @@ fun ExploreScreen(
                                 text = if (isFollowing) "LINKED" else if (isRequested) "Requested" else "Follow",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = followFg
                               )
                             }
                           }
@@ -983,22 +991,14 @@ fun ExploreScreen(
                     }
                   }
                 } else if (isSyncingFeed) {
-                  Box(
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .padding(vertical = 18.dp),
-                    contentAlignment = Alignment.Center
-                  ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = palette.accent, strokeWidth = 2.dp)
-                  }
+                  VybeExploreSkeleton()
                 } else {
-                  VybeSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                      text = "No creators discovered yet. Pull down or tap Refresh to sync.",
-                      fontSize = 12.sp,
-                      color = palette.textSecondary
-                    )
-                  }
+                  Text(
+                    text = "No creators discovered yet. Pull down or tap Refresh to sync.",
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                  )
                 }
               }
             }
@@ -1044,14 +1044,7 @@ fun ExploreScreen(
             if (recommendedPosts.isEmpty()) {
               item(key = "recommended_empty_or_loading") {
                 if (isSyncingFeed) {
-                  Box(
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                  ) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = palette.accent, strokeWidth = 2.5.dp)
-                  }
+                  VybeExploreSkeleton()
                 } else {
                   VybeEmptyState(
                     icon = Icons.Outlined.Explore,
@@ -1069,16 +1062,16 @@ fun ExploreScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
               ) {
                 pair.forEach { post ->
+                  val isVid = post.mediaType == MediaType.VIDEO || post.mediaType == MediaType.REEL || post.isVybesReel
                   Surface(
                     color = palette.elevated,
                     shape = RoundedCornerShape(VybeTokens.Radius.md),
-                    border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
                       .weight(1f)
                       .height(180.dp)
                       .clip(RoundedCornerShape(VybeTokens.Radius.md))
                       .clickable {
-                        viewModel.openPostFromNotification(post.id)
+                        if (isVid) viewModel.openReelPost(post.id) else viewModel.openPostFromNotification(post.id)
                       }
                   ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -1138,12 +1131,16 @@ fun ExploreScreen(
             }
 
             item(key = "landing_spiritual_gateway") {
-              VybeSurfaceCard(
-                onClick = { viewModel.navigateTo(Screen.SPIRITUAL_MODE) },
-                modifier = Modifier.fillMaxWidth()
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable { viewModel.navigateTo(Screen.SPIRITUAL_MODE) }
               ) {
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 Row(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1165,6 +1162,7 @@ fun ExploreScreen(
                   }
                   Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = palette.success, modifier = Modifier.size(18.dp))
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -1211,67 +1209,75 @@ fun ExploreScreen(
               items(featuredCreators, key = { "p_creator_${it.id}" }) { user ->
                 val isFollowing = followingUserIds.contains(user.id)
                 val isRequested = requestedFollowUserIds.contains(user.id)
-                VybeSurfaceCard(
-                  onClick = { viewModel.openUserProfile(user) },
-                  modifier = Modifier.fillMaxWidth()
+                val followFg = if (isFollowing) palette.textSecondary else contrastingContentColor(palette.accent)
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.openUserProfile(user) }
                 ) {
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                  ) {
-                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                      VybeAvatar(user = user, size = 48.dp)
-                      Spacer(modifier = Modifier.width(10.dp))
-                      Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                          Text(user.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                          Spacer(modifier = Modifier.width(4.dp))
-                          VerificationBadge(user = user, iconSize = 14.dp)
+                  Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        VybeAvatar(user = user, size = 48.dp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                          Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(user.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            VerificationBadge(user = user, iconSize = 14.dp)
+                          }
+                          Text("@${user.username}", fontSize = 11.sp, color = palette.accent)
+                          if (user.followsMe) {
+                            Text("Linked with you", fontSize = 10.sp, color = palette.accentSecondary, fontWeight = FontWeight.SemiBold)
+                          }
                         }
-                        Text("@${user.username}", fontSize = 11.sp, color = palette.accent)
-                        if (user.followsMe) {
-                          Text("Linked with you", fontSize = 10.sp, color = palette.accentSecondary, fontWeight = FontWeight.SemiBold)
+                      }
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(
+                          onClick = { viewModel.dismissSuggestedUser(user.id) },
+                          modifier = Modifier.size(48.dp)
+                        ) {
+                          Icon(Icons.Default.Close, contentDescription = "Dismiss creator", tint = palette.textMuted, modifier = Modifier.size(16.dp))
                         }
-                      }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                      IconButton(
-                        onClick = { viewModel.dismissSuggestedUser(user.id) },
-                        modifier = Modifier.size(48.dp)
-                      ) {
-                        Icon(Icons.Default.Close, contentDescription = "Dismiss creator", tint = palette.textMuted, modifier = Modifier.size(16.dp))
-                      }
-                      Button(
-                        onClick = { viewModel.toggleFollowUser(user.id) },
-                        colors = ButtonDefaults.buttonColors(containerColor = if (isFollowing) palette.elevated else palette.accent),
-                        border = if (isFollowing) BorderStroke(1.dp, palette.border) else null,
-                        shape = RoundedCornerShape(VybeTokens.Radius.md),
-                        modifier = Modifier.defaultMinSize(minHeight = 40.dp)
-                      ) {
-                        Text(
-                          text = if (isFollowing) "LINKED" else if (isRequested) "Requested" else "Follow",
-                          fontSize = 11.sp,
-                          fontWeight = FontWeight.Bold,
-                          color = if (isFollowing) palette.textSecondary else Color.White
-                        )
-                      }
-                    }
-                  }
-                  if (user.bio.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(user.bio, fontSize = 12.sp, color = palette.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                  }
-                  if (user.interestTags.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                      user.interestTags.take(3).forEach { tag ->
-                        Surface(color = palette.elevated, shape = RoundedCornerShape(VybeTokens.Radius.xs)) {
-                          Text("#$tag", fontSize = 10.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        Button(
+                          onClick = { viewModel.toggleFollowUser(user.id) },
+                          colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isFollowing) palette.elevated else palette.accent,
+                            contentColor = followFg
+                          ),
+                          border = if (isFollowing) BorderStroke(1.dp, palette.border) else null,
+                          shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                          modifier = Modifier.defaultMinSize(minHeight = 40.dp)
+                        ) {
+                          Text(
+                            text = if (isFollowing) "LINKED" else if (isRequested) "Requested" else "Follow",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = followFg
+                          )
                         }
                       }
                     }
+                    if (user.bio.isNotBlank()) {
+                      Spacer(modifier = Modifier.height(6.dp))
+                      Text(user.bio, fontSize = 12.sp, color = palette.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (user.interestTags.isNotEmpty()) {
+                      Spacer(modifier = Modifier.height(6.dp))
+                      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        user.interestTags.take(3).forEach { tag ->
+                          Surface(color = palette.elevated, shape = RoundedCornerShape(VybeTokens.Radius.xs)) {
+                            Text("#$tag", fontSize = 10.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                          }
+                        }
+                      }
+                    }
                   }
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 }
               }
             }
@@ -1308,12 +1314,16 @@ fun ExploreScreen(
               }
             } else {
               items(communities, key = { "explore_comm_${it.id}" }) { comm ->
-                VybeSurfaceCard(
-                  onClick = { viewModel.openCommunity(comm) },
-                  modifier = Modifier.fillMaxWidth()
+                val joinFg = if (comm.isJoined) palette.textSecondary else contrastingContentColor(palette.accent)
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.openCommunity(comm) }
                 ) {
                   Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                   ) {
@@ -1328,7 +1338,10 @@ fun ExploreScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Button(
                       onClick = { viewModel.toggleJoinCommunity(comm.id) },
-                      colors = ButtonDefaults.buttonColors(containerColor = if (comm.isJoined) palette.elevated else palette.accent),
+                      colors = ButtonDefaults.buttonColors(
+                        containerColor = if (comm.isJoined) palette.elevated else palette.accent,
+                        contentColor = joinFg
+                      ),
                       border = if (comm.isJoined) BorderStroke(1.dp, palette.border) else null,
                       shape = RoundedCornerShape(VybeTokens.Radius.pill),
                       modifier = Modifier.defaultMinSize(minHeight = 40.dp)
@@ -1337,10 +1350,11 @@ fun ExploreScreen(
                         text = if (comm.isJoined) "Joined" else "Join",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (comm.isJoined) palette.textSecondary else Color.White
+                        color = joinFg
                       )
                     }
                   }
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 }
               }
             }
@@ -1349,22 +1363,25 @@ fun ExploreScreen(
           "Nearby" -> {
             item(key = "nearby_header") {
               Column(modifier = Modifier.fillMaxWidth()) {
-                VybeSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                      modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(palette.accentSecondary.copy(alpha = 0.14f)),
-                      contentAlignment = Alignment.Center
-                    ) {
-                      Icon(Icons.Default.LocationOn, contentDescription = null, tint = palette.accentSecondary, modifier = Modifier.size(20.dp))
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text("Nearby Safe Discovery", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
-                      Text("Explore public creators and moments around you. Exact GPS is never shared.", fontSize = 11.sp, color = palette.textSecondary)
-                    }
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .size(38.dp)
+                      .clip(CircleShape)
+                      .background(palette.accentSecondary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = palette.accentSecondary, modifier = Modifier.size(20.dp))
+                  }
+                  Spacer(modifier = Modifier.width(12.dp))
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text("Nearby Safe Discovery", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+                    Text("Explore public creators and moments around you. Exact GPS is never shared.", fontSize = 11.sp, color = palette.textSecondary)
                   }
                 }
 
@@ -1410,7 +1427,7 @@ fun ExploreScreen(
                           text = city,
                           fontSize = 11.sp,
                           fontWeight = if (isCitySelected) FontWeight.Bold else FontWeight.Medium,
-                          color = if (isCitySelected) Color.White else palette.textSecondary,
+                          color = if (isCitySelected) contrastingContentColor(palette.accentSecondary) else palette.textSecondary,
                           modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                       }
@@ -1430,12 +1447,20 @@ fun ExploreScreen(
               }
             } else {
               items(nearbyPosts, key = { "nearby_p_${it.id}" }) { post ->
-                VybeSurfaceCard(
-                  onClick = { viewModel.openPostFromNotification(post.id) },
-                  contentPadding = PaddingValues(12.dp),
-                  modifier = Modifier.fillMaxWidth()
+                val isVid = post.mediaType == MediaType.VIDEO || post.mediaType == MediaType.REEL || post.isVybesReel
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                      if (isVid) viewModel.openReelPost(post.id) else viewModel.openPostFromNotification(post.id)
+                    }
                 ) {
-                  Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
                     val mediaUrl = post.mediaUrls.firstOrNull().orEmpty()
                     if (mediaUrl.isNotBlank()) {
                       AsyncImage(
@@ -1459,6 +1484,7 @@ fun ExploreScreen(
                       Text("Shared by @${post.author.username}", fontSize = 10.sp, color = palette.textSecondary)
                     }
                   }
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 }
               }
             }
@@ -1484,7 +1510,7 @@ fun ExploreScreen(
                         text = cat,
                         fontSize = 11.sp,
                         fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isCatSelected) Color.White else palette.textSecondary,
+                        color = if (isCatSelected) contrastingContentColor(palette.accent) else palette.textSecondary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                       )
                     }
@@ -1503,12 +1529,20 @@ fun ExploreScreen(
               }
             } else {
               items(interestPosts, key = { "int_p_${it.id}" }) { post ->
-                VybeSurfaceCard(
-                  onClick = { viewModel.openPostFromNotification(post.id) },
-                  contentPadding = PaddingValues(12.dp),
-                  modifier = Modifier.fillMaxWidth()
+                val isVid = post.mediaType == MediaType.VIDEO || post.mediaType == MediaType.REEL || post.isVybesReel
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                      if (isVid) viewModel.openReelPost(post.id) else viewModel.openPostFromNotification(post.id)
+                    }
                 ) {
-                  Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
                     val mediaUrl = post.mediaUrls.firstOrNull().orEmpty()
                     if (mediaUrl.isNotBlank()) {
                       AsyncImage(
@@ -1527,6 +1561,7 @@ fun ExploreScreen(
                       Text("@${post.author.username} • ${post.likesCount} likes", fontSize = 10.sp, color = palette.textSecondary)
                     }
                   }
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 }
               }
             }
@@ -1557,6 +1592,7 @@ fun ExploreScreen(
         )
       },
       confirmButton = {
+        val allowFg = contrastingContentColor(palette.accent)
         Button(
           onClick = {
             showNearbyRationaleDialog = false
@@ -1564,9 +1600,12 @@ fun ExploreScreen(
               arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             )
           },
-          colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = allowFg
+          )
         ) {
-          Text("Allow Location", color = Color.White, fontWeight = FontWeight.Bold)
+          Text("Allow Location", color = allowFg, fontWeight = FontWeight.Bold)
         }
       },
       dismissButton = {
@@ -1589,12 +1628,11 @@ private fun ExploreSignatureChip(
 ) {
   Surface(
     modifier = modifier
-      .clip(RoundedCornerShape(VybeTokens.Radius.md))
+      .clip(RoundedCornerShape(VybeTokens.Radius.pill))
       .clickable(onClick = onClick)
       .testTag(testTag),
     color = palette.elevated,
-    shape = RoundedCornerShape(VybeTokens.Radius.md),
-    border = BorderStroke(1.dp, palette.border)
+    shape = RoundedCornerShape(VybeTokens.Radius.pill)
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),

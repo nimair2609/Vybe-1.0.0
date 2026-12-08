@@ -203,7 +203,7 @@ fun UnloadScreen(viewModel: VybeViewModel) {
               },
               colors = ButtonDefaults.buttonColors(
                 containerColor = palette.accent,
-                contentColor = Color.White
+                contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
               ),
               shape = RoundedCornerShape(VybeTokens.Radius.md),
               contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -289,16 +289,12 @@ fun UnloadScreen(viewModel: VybeViewModel) {
         contentPadding = PaddingValues(top = 14.dp, bottom = 72.dp)
       ) {
         item {
-          VybeSurfaceCard(
-            containerColor = palette.accent.copy(alpha = 0.12f),
-            borderColor = palette.accent.copy(alpha = 0.35f),
-            contentPadding = PaddingValues(16.dp)
-          ) {
+          Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Box(
                 modifier = Modifier
                   .size(44.dp)
-                  .clip(RoundedCornerShape(VybeTokens.Radius.md))
+                  .clip(CircleShape)
                   .background(palette.accentSecondary.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
               ) {
@@ -333,16 +329,14 @@ fun UnloadScreen(viewModel: VybeViewModel) {
               color = palette.textSecondary,
               lineHeight = 17.sp
             )
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
         }
 
-        // Join by Room ID Card
+        // Join by Room ID
         item {
-          VybeSurfaceCard(
-            borderColor = palette.accentSecondary.copy(alpha = 0.35f),
-            contentPadding = PaddingValues(14.dp),
-            modifier = Modifier.fillMaxWidth()
-          ) {
+          Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(Icons.Default.Tag, contentDescription = null, tint = palette.accentSecondary, modifier = Modifier.size(18.dp))
               Spacer(modifier = Modifier.width(6.dp))
@@ -374,6 +368,7 @@ fun UnloadScreen(viewModel: VybeViewModel) {
                   .weight(1f)
                   .testTag("unload_join_code_input")
               )
+              val joinCodeFg = com.example.ui.components.contrastingContentColor(palette.accentSecondary)
               Button(
                 onClick = {
                   val code = joinRoomCodeInput.trim()
@@ -393,9 +388,9 @@ fun UnloadScreen(viewModel: VybeViewModel) {
                 enabled = joinRoomCodeInput.trim().isNotBlank() && !isJoiningByCode,
                 colors = ButtonDefaults.buttonColors(
                   containerColor = palette.accentSecondary,
-                  contentColor = Color.White
+                  contentColor = joinCodeFg
                 ),
-                shape = RoundedCornerShape(VybeTokens.Radius.md),
+                shape = RoundedCornerShape(VybeTokens.Radius.pill),
                 modifier = Modifier
                   .heightIn(min = 48.dp)
                   .testTag("unload_join_code_button")
@@ -404,7 +399,8 @@ fun UnloadScreen(viewModel: VybeViewModel) {
                   text = if (isJoiningByCode) "Joining..." else "Join ID",
                   fontFamily = PlusJakartaSansFontFamily,
                   fontWeight = FontWeight.Bold,
-                  fontSize = 12.sp
+                  fontSize = 12.sp,
+                  color = joinCodeFg
                 )
               }
             }
@@ -412,6 +408,8 @@ fun UnloadScreen(viewModel: VybeViewModel) {
               Spacer(modifier = Modifier.height(6.dp))
               Text(joinRoomCodeError!!, color = palette.danger, fontSize = 11.sp)
             }
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
         }
 

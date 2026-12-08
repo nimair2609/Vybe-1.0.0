@@ -121,6 +121,14 @@ interface SupabaseRestApi {
   ): Response<List<SupabaseProfileDto>>
 
   @GET("profiles")
+  suspend fun getProfilesByIds(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String? = null,
+    @Query("id") idsInFilter: String,
+    @Query("select") select: String = PUBLIC_PROFILE_SELECT_COLUMNS
+  ): Response<List<SupabaseProfileDto>>
+
+  @GET("profiles")
   suspend fun getProfileByEmail(
     @Header("apikey") apiKey: String,
     @Header("Authorization") authHeader: String? = null,

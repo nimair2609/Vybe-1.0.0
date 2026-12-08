@@ -364,7 +364,7 @@ fun GrowCircleWorkspace(viewModel: VybeViewModel) {
       FloatingActionButton(
         onClick = { showCreateDialog = true },
         containerColor = palette.accent,
-        contentColor = Color.White,
+        contentColor = contrastingContentColor(palette.accent),
         modifier = Modifier.testTag("grow_circle_fab")
       ) {
         Icon(Icons.Filled.Add, contentDescription = "Create Circle")
@@ -448,7 +448,7 @@ fun GrowCircleWorkspace(viewModel: VybeViewModel) {
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                color = if (isDiscover) Color.White else palette.textSecondary,
+                color = if (isDiscover) contrastingContentColor(palette.accent) else palette.textSecondary,
                 maxLines = 1,
                 softWrap = false
               )
@@ -471,7 +471,7 @@ fun GrowCircleWorkspace(viewModel: VybeViewModel) {
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                color = if (isMy) Color.White else palette.textSecondary,
+                color = if (isMy) contrastingContentColor(palette.accent) else palette.textSecondary,
                 maxLines = 1,
                 softWrap = false
               )

@@ -221,21 +221,25 @@ fun GitHubUpdateSectionCard(isOnline: Boolean) {
         }
       },
       enabled = !isCheckingUpdate && !isDownloadingApk && githubRepoInput.isNotBlank(),
-      colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+      colors = ButtonDefaults.buttonColors(
+        containerColor = palette.accent,
+        contentColor = contrastingContentColor(palette.accent)
+      ),
       shape = RoundedCornerShape(VybeTokens.Radius.md),
       modifier = Modifier
         .fillMaxWidth()
         .heightIn(min = 48.dp)
         .testTag("check_github_updates_button")
     ) {
+      val btnContent = contrastingContentColor(palette.accent)
       if (isCheckingUpdate) {
-        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = btnContent, strokeWidth = 2.dp)
         Spacer(modifier = Modifier.width(8.dp))
-        Text("Checking GitHub Releases...", fontSize = 13.sp, color = Color.White)
+        Text("Checking GitHub Releases...", fontSize = 13.sp, color = btnContent)
       } else {
-        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp), tint = btnContent)
         Spacer(modifier = Modifier.width(8.dp))
-        Text("Check for Updates", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Check for Updates", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = btnContent)
       }
     }
 
@@ -433,16 +437,20 @@ fun GitHubUpdateSectionCard(isOnline: Boolean) {
                       Spacer(modifier = Modifier.height(10.dp))
                       Button(
                         onClick = { GitHubUpdater.openAppInfoForCleanInstall(context) },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                        colors = ButtonDefaults.buttonColors(
+                          containerColor = palette.accent,
+                          contentColor = contrastingContentColor(palette.accent)
+                        ),
                         shape = RoundedCornerShape(VybeTokens.Radius.sm),
                         modifier = Modifier
                           .fillMaxWidth()
                           .heightIn(min = 48.dp)
                           .testTag("open_app_info_uninstall_button")
                       ) {
-                        Icon(Icons.Default.SettingsApplications, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        val appInfoContent = contrastingContentColor(palette.accent)
+                        Icon(Icons.Default.SettingsApplications, contentDescription = null, modifier = Modifier.size(16.dp), tint = appInfoContent)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("1. Open App Info to Uninstall Old Build", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("1. Open App Info to Uninstall Old Build", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = appInfoContent)
                       }
                       Spacer(modifier = Modifier.height(6.dp))
                       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

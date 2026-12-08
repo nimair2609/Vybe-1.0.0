@@ -247,20 +247,36 @@ fun GrowScreen(viewModel: VybeViewModel) {
               if (journey.isJoined) {
                 Button(
                   onClick = { showReflectionDialogForJourney = journey },
-                  colors = ButtonDefaults.buttonColors(containerColor = palette.accentSecondary),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accentSecondary,
+                    contentColor = com.example.ui.components.contrastingContentColor(palette.accentSecondary)
+                  ),
                   shape = RoundedCornerShape(VybeTokens.Radius.md),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                  Text("Reflect", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                  Text(
+                    "Reflect",
+                    color = com.example.ui.components.contrastingContentColor(palette.accentSecondary),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                  )
                 }
               } else {
                 Button(
                   onClick = { viewModel.joinGrowJourney(journey.id) },
-                  colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accent,
+                    contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+                  ),
                   shape = RoundedCornerShape(VybeTokens.Radius.md),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                  Text("Start", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                  Text(
+                    "Start",
+                    color = com.example.ui.components.contrastingContentColor(palette.accent),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                  )
                 }
               }
             }
@@ -431,5 +447,74 @@ fun GrowScreen(viewModel: VybeViewModel) {
         }
       }
     )
+  }
+}
+
+@Composable
+fun GrowComingSoonScreen(viewModel: VybeViewModel) {
+  val palette = LocalVybePalette.current
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(palette.canvas)
+      .padding(24.dp)
+      .testTag("grow_coming_soon_screen"),
+    contentAlignment = Alignment.Center
+  ) {
+    VybeSurfaceCard(
+      borderColor = palette.accent.copy(alpha = 0.35f),
+      contentPadding = PaddingValues(24.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .widthIn(max = 480.dp)
+    ) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+      ) {
+        Box(
+          modifier = Modifier
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue))),
+          contentAlignment = Alignment.Center
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.WorkspacePremium,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(32.dp)
+          )
+        }
+        Text(
+          text = "VYBE Grow",
+          fontFamily = PlusJakartaSansFontFamily,
+          fontWeight = FontWeight.Black,
+          fontSize = 24.sp,
+          color = palette.textPrimary
+        )
+        Text(
+          text = "Coming Soon — Experience in Preparation",
+          fontFamily = PlusJakartaSansFontFamily,
+          fontWeight = FontWeight.Bold,
+          fontSize = 15.sp,
+          color = palette.accent,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Text(
+          text = "We are preparing an advanced self-expansion, mentorship, and peer collaboration ecosystem. All underlying growth data, tracking modules, and community tables remain fully preserved.",
+          fontSize = 13.sp,
+          color = palette.textSecondary,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+          lineHeight = 20.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        VybePrimaryButton(
+          text = "Return to Social Feed",
+          onClick = { viewModel.setExperienceMode(VybeExperienceMode.SOCIAL) },
+          modifier = Modifier.fillMaxWidth()
+        )
+      }
+    }
   }
 }

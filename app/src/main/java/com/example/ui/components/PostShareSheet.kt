@@ -254,16 +254,20 @@ fun PostShareBottomSheet(
               onDismiss()
             },
             enabled = canShareExternally,
-            colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = palette.accent,
+              contentColor = contrastingContentColor(palette.accent)
+            ),
             shape = RoundedCornerShape(VybeTokens.Radius.md),
             modifier = Modifier
               .weight(1f)
               .heightIn(min = 48.dp)
               .testTag("post_share_external_btn")
           ) {
-            Icon(Icons.Outlined.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            val externalBtnContent = contrastingContentColor(palette.accent)
+            Icon(Icons.Outlined.Share, contentDescription = null, tint = externalBtnContent, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Share via...", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Share via...", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = externalBtnContent)
           }
         }
 
@@ -510,6 +514,7 @@ private fun ShareRecipientRow(
         enabled = enabled && !isSending && !isSent,
         colors = ButtonDefaults.buttonColors(
           containerColor = if (isSent) palette.success else palette.accent,
+          contentColor = if (isSent) Color.White else contrastingContentColor(palette.accent),
           disabledContainerColor = if (isSent) palette.success.copy(alpha = 0.85f) else palette.elevated
         ),
         shape = RoundedCornerShape(VybeTokens.Radius.pill),
@@ -518,12 +523,13 @@ private fun ShareRecipientRow(
           .defaultMinSize(minWidth = 74.dp, minHeight = 40.dp)
           .testTag(testTag)
       ) {
+        val activeBtnContent = contrastingContentColor(palette.accent)
         when {
           isSending -> {
             CircularProgressIndicator(
               modifier = Modifier.size(15.dp),
               strokeWidth = 2.dp,
-              color = Color.White
+              color = activeBtnContent
             )
           }
           isSent -> {
@@ -534,7 +540,7 @@ private fun ShareRecipientRow(
               text = "Send",
               fontSize = 12.sp,
               fontWeight = FontWeight.Bold,
-              color = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+              color = if (enabled) activeBtnContent else MaterialTheme.colorScheme.onSurfaceVariant
             )
           }
         }

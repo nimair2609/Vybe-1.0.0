@@ -106,12 +106,15 @@ fun InAppUpdateBanner(
 
         Button(
           onClick = onUpdateClick,
-          colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = contrastingContentColor(palette.accent)
+          ),
           shape = RoundedCornerShape(VybeTokens.Radius.sm),
           contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
           modifier = Modifier.testTag("banner_update_button")
         ) {
-          Text("Update", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+          Text("Update", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = contrastingContentColor(palette.accent))
         }
 
         IconButton(
@@ -164,11 +167,14 @@ fun UpdateInstallPermissionDialog(
     confirmButton = {
       Button(
         onClick = onGrantPermission,
-        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = palette.accent,
+          contentColor = contrastingContentColor(palette.accent)
+        ),
         shape = RoundedCornerShape(VybeTokens.Radius.sm),
         modifier = Modifier.testTag("grant_install_permission_button")
       ) {
-        Text("Allow Permission", fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Allow Permission", fontWeight = FontWeight.Bold, color = contrastingContentColor(palette.accent))
       }
     },
     dismissButton = {
@@ -218,10 +224,13 @@ fun DeveloperGitReleaseGuideDialog(
     confirmButton = {
       Button(
         onClick = onDismiss,
-        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = palette.accent,
+          contentColor = contrastingContentColor(palette.accent)
+        ),
         shape = RoundedCornerShape(VybeTokens.Radius.sm)
       ) {
-        Text("Got It", color = Color.White)
+        Text("Got It", color = contrastingContentColor(palette.accent))
       }
     }
   )

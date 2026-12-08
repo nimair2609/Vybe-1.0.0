@@ -103,98 +103,93 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
         .fillMaxSize()
         .padding(paddingValues)
     ) {
-      // Live Availability Pulse
+      // Live Availability Pulse (Edge-to-Edge)
       if (currentUser != null) {
         item {
-          VybeSurfaceCard(
+          Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 10.dp),
-            elevated = true
+              .padding(horizontal = 16.dp, vertical = 12.dp)
           ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-              Text(
-                text = "Current Mood: ${selectedMood?.title ?: currentUser?.currentMood?.title ?: "All Vibes"}",
-                fontFamily = PlusJakartaSansFontFamily,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
-              )
-              Spacer(modifier = Modifier.height(4.dp))
-              Text(
-                text = "Availability Status",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(LivePulseStatus.values().filter { it != LivePulseStatus.NONE }) { pulse ->
-                  val isActivePulse = currentUser?.livePulse == pulse
-                  FilterChip(
+            Text(
+              text = "Current Mood: ${selectedMood?.title ?: currentUser?.currentMood?.title ?: "All Vibes"}",
+              fontFamily = PlusJakartaSansFontFamily,
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.Bold,
+              color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = "Availability Status",
+              style = MaterialTheme.typography.labelSmall,
+              color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              items(LivePulseStatus.values().filter { it != LivePulseStatus.NONE }) { pulse ->
+                val isActivePulse = currentUser?.livePulse == pulse
+                FilterChip(
+                  selected = isActivePulse,
+                  onClick = {
+                    val nextPulse = if (isActivePulse) LivePulseStatus.NONE else pulse
+                    viewModel.updateUserMoodAndPulse(selectedMood ?: currentUser?.currentMood, nextPulse)
+                  },
+                  shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                  colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = palette.accent,
+                    selectedLabelColor = com.example.ui.components.contrastingContentColor(palette.accent),
+                    containerColor = palette.card,
+                    labelColor = palette.textSecondary
+                  ),
+                  border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
                     selected = isActivePulse,
-                    onClick = {
-                      val nextPulse = if (isActivePulse) LivePulseStatus.NONE else pulse
-                      viewModel.updateUserMoodAndPulse(selectedMood ?: currentUser?.currentMood, nextPulse)
-                    },
-                    shape = RoundedCornerShape(VybeTokens.Radius.pill),
-                    colors = FilterChipDefaults.filterChipColors(
-                      selectedContainerColor = palette.accent,
-                      selectedLabelColor = Color.White,
-                      containerColor = palette.card,
-                      labelColor = palette.textSecondary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                      enabled = true,
-                      selected = isActivePulse,
-                      borderColor = palette.border,
-                      selectedBorderColor = palette.accent
-                    ),
-                    label = {
-                      Text(
-                        pulse.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (isActivePulse) FontWeight.Bold else FontWeight.Medium,
-                        fontFamily = PlusJakartaSansFontFamily
-                      )
-                    }
-                  )
-                }
+                    borderColor = palette.border,
+                    selectedBorderColor = palette.accent
+                  ),
+                  label = {
+                    Text(
+                      pulse.label,
+                      fontSize = 11.sp,
+                      fontWeight = if (isActivePulse) FontWeight.Bold else FontWeight.Medium,
+                      fontFamily = PlusJakartaSansFontFamily
+                    )
+                  }
+                )
               }
             }
           }
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
-      // Spiritual Sanctuary & Zen Breathwork Card
+      // Spiritual Sanctuary & Zen Breathwork Row (Edge-to-Edge)
       item {
         val sanctuaryGreen = Color(0xFF10B981)
-        Surface(
+        Column(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(VybeTokens.Radius.lg))
             .clickable { viewModel.navigateTo(Screen.SPIRITUAL_MODE) }
-            .testTag("enter_spiritual_mode_card"),
-          color = sanctuaryGreen.copy(alpha = 0.12f),
-          shape = RoundedCornerShape(VybeTokens.Radius.lg),
-          border = BorderStroke(1.dp, sanctuaryGreen.copy(alpha = 0.35f))
+            .testTag("enter_spiritual_mode_card")
         ) {
           Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
             Box(
               modifier = Modifier
-                .size(46.dp)
+                .size(42.dp)
                 .clip(RoundedCornerShape(VybeTokens.Radius.sm))
-                .background(sanctuaryGreen.copy(alpha = 0.2f)),
+                .background(sanctuaryGreen.copy(alpha = 0.16f)),
               contentAlignment = Alignment.Center
             ) {
               Icon(
                 imageVector = Icons.Outlined.Spa,
                 contentDescription = null,
                 tint = sanctuaryGreen,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(22.dp)
               )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -214,6 +209,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
             }
             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = sanctuaryGreen)
           }
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
@@ -225,17 +221,16 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
           color = palette.textPrimary,
-          modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
         )
       }
 
       items(MoodType.values(), key = { it.name }) { mood ->
         val isSelected = selectedMood == mood
-        Surface(
+        Column(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
-            .clip(RoundedCornerShape(VybeTokens.Radius.lg))
+            .background(if (isSelected) mood.accentColor.copy(alpha = 0.10f) else palette.canvas)
             .clickable {
               val nextMood = if (isSelected) null else mood
               viewModel.selectMoodFilter(nextMood)
@@ -244,21 +239,17 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
                 pulse = currentUser?.livePulse ?: LivePulseStatus.OPEN_TO_CHAT
               )
             }
-            .testTag("mood_card_${mood.name}"),
-          color = if (isSelected) mood.accentColor.copy(alpha = 0.14f) else palette.card,
-          border = BorderStroke(
-            if (isSelected) 1.5.dp else 1.dp,
-            if (isSelected) mood.accentColor else palette.border
-          ),
-          shape = RoundedCornerShape(VybeTokens.Radius.lg)
+            .testTag("mood_card_${mood.name}")
         ) {
           Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
             Box(
               modifier = Modifier
-                .size(46.dp)
+                .size(42.dp)
                 .clip(RoundedCornerShape(VybeTokens.Radius.sm))
                 .background(mood.accentColor.copy(alpha = 0.18f)),
               contentAlignment = Alignment.Center
@@ -266,7 +257,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
               VybeMoodOutlineIcon(
                 mood = mood,
                 tint = mood.accentColor,
-                size = 22.dp
+                size = 20.dp
               )
             }
 
@@ -289,7 +280,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
                   ) {
                     Text(
                       text = "SELECTED",
-                      color = Color.Black,
+                      color = com.example.ui.components.contrastingContentColor(mood.accentColor),
                       fontSize = 9.sp,
                       fontWeight = FontWeight.Bold,
                       fontFamily = PlusJakartaSansFontFamily,
@@ -311,6 +302,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
               tint = if (isSelected) mood.accentColor else palette.textSecondary
             )
           }
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
@@ -355,6 +347,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
             onShareClick = { viewModel.openPostShareSheet(post) },
             onUserClick = { u -> viewModel.openUserProfile(u) },
             onRemixClick = { viewModel.openPostFromNotification(post.id) },
+            onOpenReel = { viewModel.openReelPost(post.id) },
             onDeleteClick = { viewModel.deletePost(post.id) },
             onReportPost = { reason ->
               scope.launch {
@@ -378,39 +371,34 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
 
       // Emotional Safety Guarantee
       item {
-        VybeSurfaceCard(
+        Row(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-          elevated = true
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+          verticalAlignment = Alignment.Top
         ) {
-          Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.Top
-          ) {
-            Icon(
-              Icons.Outlined.Shield,
-              contentDescription = null,
-              tint = palette.accent,
-              modifier = Modifier.size(20.dp)
+          Icon(
+            Icons.Outlined.Shield,
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(20.dp)
+          )
+          Spacer(modifier = Modifier.width(10.dp))
+          Column {
+            Text(
+              text = "VYBE Emotional Safety Guarantee",
+              fontWeight = FontWeight.Bold,
+              fontFamily = PlusJakartaSansFontFamily,
+              fontSize = 13.sp,
+              color = palette.textPrimary
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-              Text(
-                text = "VYBE Emotional Safety Guarantee",
-                fontWeight = FontWeight.Bold,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 13.sp,
-                color = palette.textPrimary
-              )
-              Spacer(modifier = Modifier.height(4.dp))
-              Text(
-                text = "Mood selections are temporary and user-controlled. VYBE never uses mood states for ad targeting. Appearance and theme controls remain in Settings.",
-                fontSize = 11.sp,
-                color = palette.textSecondary,
-                lineHeight = 16.sp
-              )
-            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = "Mood selections are temporary and user-controlled. VYBE never uses mood states for ad targeting. Appearance and theme controls remain in Settings.",
+              fontSize = 11.sp,
+              color = palette.textSecondary,
+              lineHeight = 16.sp
+            )
           }
         }
       }
