@@ -159,8 +159,7 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_inbox").performClick()
     assertSwitchInvariant("Social Inbox")
 
-    composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
-    composeTestRule.onNodeWithTag("workspace_profile_button").performClick()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertIsDisplayed().performClick()
     assertSwitchInvariant("Social Profile")
 
     composeTestRule.onNodeWithTag("nav_tab_feed").performClick()
@@ -383,7 +382,7 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_create").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertIsDisplayed()
     composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed()
 
     val forYouBounds = composeTestRule.onNodeWithTag("feed_mode_FOR_YOU").assertIsDisplayed().getUnclippedBoundsInRoot()
@@ -462,5 +461,45 @@ class Vybe2PolishAndSeparationTest {
     }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("reels_viewer_screen").assertIsDisplayed()
+  }
+
+  @Test
+  fun `FloatingAutoHideBottomNav renders all 5 tabs and supports interactive switching`() {
+    val me = seedUser()
+    var selectedTab by mutableStateOf(MainTab.FEED)
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK, experienceMode = VybeExperienceMode.SOCIAL) {
+        com.example.ui.components.FloatingAutoHideBottomNav(
+          selectedTab = selectedTab,
+          onSelectTab = { selectedTab = it },
+          currentUser = me,
+          unreadMessagesCount = 3,
+          inactivityTimeoutSeconds = 20
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("main_bottom_nav").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_feed").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_explore").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertIsDisplayed()
+
+    // Click Vybes / Reels
+    composeTestRule.onNodeWithTag("nav_tab_vybes").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(MainTab.VYBES, selectedTab)
+
+    // Click Inbox / Send
+    composeTestRule.onNodeWithTag("nav_tab_inbox").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(MainTab.INBOX, selectedTab)
+
+    // Click Profile
+    composeTestRule.onNodeWithTag("nav_tab_profile").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(MainTab.PROFILE, selectedTab)
   }
 }

@@ -108,24 +108,16 @@ fun MainScreen(viewModel: VybeViewModel) {
       }
     },
     bottomBar = {
-      Surface(
-        color = palette.card.copy(alpha = 0.98f),
-        tonalElevation = 0.dp,
-        modifier = Modifier
-          .fillMaxWidth()
-          .testTag("main_bottom_nav")
-      ) {
-        Column {
-          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
-          if (experienceMode == VybeExperienceMode.SOCIAL) {
-            SocialBottomBar(
-              selectedTab = selectedTab,
-              unreadMessagesCount = unreadMessagesCount,
-              palette = palette,
-              onSelectTab = { viewModel.selectTab(it) },
-              onCreateClick = { viewModel.navigateTo(Screen.CREATE_POST) }
-            )
-          } else {
+      if (experienceMode == VybeExperienceMode.GROW) {
+        Surface(
+          color = palette.card.copy(alpha = 0.98f),
+          tonalElevation = 0.dp,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("grow_bottom_nav")
+        ) {
+          Column {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
             GrowBottomBar(
               activeGrowTab = growTab,
               palette = palette,
@@ -161,6 +153,15 @@ fun MainScreen(viewModel: VybeViewModel) {
           MainTab.MOOD_ZONES -> MoodZonesScreen(viewModel)
           MainTab.CROSSED_PATHS -> CrossedPathsScreen(viewModel)
         }
+
+        com.example.ui.components.FloatingAutoHideBottomNav(
+          selectedTab = selectedTab,
+          onSelectTab = { viewModel.selectTab(it) },
+          currentUser = currentUser,
+          unreadMessagesCount = unreadMessagesCount,
+          onCreateClick = { viewModel.navigateTo(Screen.CREATE_POST) },
+          modifier = Modifier.align(Alignment.BottomCenter)
+        )
       }
 
       AnimatedVisibility(

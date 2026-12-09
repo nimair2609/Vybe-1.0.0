@@ -145,7 +145,7 @@ export const AuthModal: React.FC = () => {
               }}
               className={`py-2 rounded-xl text-xs font-bold transition-colors ${
                 mode === 'LOGIN'
-                  ? 'bg-[var(--vybe-accent)] text-white keep-white shadow-sm'
+                  ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] shadow-sm'
                   : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
               }`}
             >
@@ -159,7 +159,7 @@ export const AuthModal: React.FC = () => {
               }}
               className={`py-2 rounded-xl text-xs font-bold transition-colors ${
                 mode === 'SIGNUP'
-                  ? 'bg-[var(--vybe-accent)] text-white keep-white shadow-sm'
+                  ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] shadow-sm'
                   : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
               }`}
             >
@@ -243,7 +243,7 @@ export const AuthModal: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting || !identifier.trim() || !password}
-              className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-white keep-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
+              className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-[var(--vybe-on-accent)] text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
               <span>{isSubmitting ? 'Signing in...' : 'Sign In'}</span>
@@ -336,7 +336,7 @@ export const AuthModal: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-white keep-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
+              className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-[var(--vybe-on-accent)] text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
               <span>{isSubmitting ? 'Creating account...' : 'Create Account'}</span>
@@ -365,7 +365,7 @@ export const AuthModal: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting || !email.trim()}
-              className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-white keep-white text-xs font-bold flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-[var(--vybe-on-accent)] text-xs font-bold flex items-center justify-center gap-2"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
               <span>{isSubmitting ? 'Sending...' : 'Send Recovery Link'}</span>
