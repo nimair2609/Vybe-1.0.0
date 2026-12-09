@@ -65,10 +65,12 @@ import com.example.ui.components.LocationPickerDialog
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VideoFitMode
 import com.example.ui.components.VybeAvatar
+import com.example.ui.components.VybeChatSkeleton
 import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeVideoPlayer
+import com.example.ui.components.vybeTextFieldColors
 import com.example.ui.theme.*
 import com.example.util.MediaUtils
 import com.example.util.QrCodeGenerator
@@ -88,6 +90,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
   val palette = LocalVybePalette.current
   val context = LocalContext.current
   val conversation by viewModel.selectedConversation.collectAsState()
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
   var messageInput by remember { mutableStateOf("") }
   val listState = rememberLazyListState()
   val coroutineScope = rememberCoroutineScope()
@@ -386,7 +389,10 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
                       modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(palette.success)
+                        .background(Color(0xFF0F0F0F))
+                        .padding(1.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
                     )
                   }
                   Text(
@@ -402,7 +408,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
                     fontSize = 12.sp,
                     color = when {
                       conv.typingIndicator != null -> themeAccent
-                      showOnlineDot -> palette.success
+                      showOnlineDot -> palette.textPrimary
                       else -> palette.textSecondary
                     },
                     maxLines = 1,
@@ -677,13 +683,9 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
               onValueChange = { messageInput = it },
               placeholder = { Text("Write a message...", fontSize = 14.sp, color = palette.textMuted) },
               shape = RoundedCornerShape(VybeTokens.Radius.pill),
-              colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = palette.elevated,
-                unfocusedContainerColor = palette.elevated,
-                focusedBorderColor = themeAccent,
-                unfocusedBorderColor = palette.border,
-                focusedTextColor = palette.textPrimary,
-                unfocusedTextColor = palette.textPrimary
+              colors = vybeTextFieldColors(
+                palette = palette,
+                focusedBorderColor = themeAccent
               ),
               maxLines = 4,
               keyboardOptions = KeyboardOptions(
@@ -722,18 +724,28 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
     }
   ) { paddingValues ->
     if (visibleMessages.isEmpty() && conv.typingIndicator == null) {
-      Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(paddingValues)
-          .padding(24.dp),
-        contentAlignment = Alignment.Center
-      ) {
-        VybeEmptyState(
-          icon = Icons.Outlined.ChatBubbleOutline,
-          title = "Start the Conversation",
-          subtitle = "Say hello to ${conv.groupName ?: conv.peerUser.displayName}. Messages are delivered cleanly in real time."
-        )
+      if (isSyncingFeed) {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)
+        ) {
+          VybeChatSkeleton()
+        }
+      } else {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)
+            .padding(24.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          VybeEmptyState(
+            icon = Icons.Outlined.ChatBubbleOutline,
+            title = "Start the Conversation",
+            subtitle = "Say hello to ${conv.groupName ?: conv.peerUser.displayName}. Messages are delivered cleanly in real time."
+          )
+        }
       }
     } else {
       val lastSentByMeId = remember(visibleMessages) {
@@ -1122,6 +1134,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
           onValueChange = { editTextValue = it },
           label = { Text("Updated message") },
           shape = RoundedCornerShape(VybeTokens.Radius.md),
+          colors = vybeTextFieldColors(palette = palette, focusedBorderColor = themeAccent),
           modifier = Modifier.fillMaxWidth()
         )
       },
@@ -1164,13 +1177,9 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
           label = { Text("Nickname for ${conv.peerUser.displayName}", fontFamily = PlusJakartaSansFontFamily) },
           singleLine = true,
           shape = RoundedCornerShape(VybeTokens.Radius.sm),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = themeAccent,
-            unfocusedBorderColor = palette.border,
-            focusedContainerColor = palette.elevated,
-            unfocusedContainerColor = palette.elevated,
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary
+          colors = vybeTextFieldColors(
+            palette = palette,
+            focusedBorderColor = themeAccent
           ),
           modifier = Modifier.fillMaxWidth()
         )
@@ -1439,13 +1448,9 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
             onValueChange = { reportReason = it },
             label = { Text("Details (optional)", fontFamily = PlusJakartaSansFontFamily) },
             shape = RoundedCornerShape(VybeTokens.Radius.sm),
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = themeAccent,
-              unfocusedBorderColor = palette.border,
-              focusedContainerColor = palette.elevated,
-              unfocusedContainerColor = palette.elevated,
-              focusedTextColor = palette.textPrimary,
-              unfocusedTextColor = palette.textPrimary
+            colors = vybeTextFieldColors(
+              palette = palette,
+              focusedBorderColor = themeAccent
             ),
             modifier = Modifier.fillMaxWidth(),
             maxLines = 3
@@ -1639,13 +1644,9 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
                   },
                   placeholder = { Text("@username", fontSize = 12.sp, color = palette.textMuted) },
                   singleLine = true,
-                  colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = themeAccent,
-                    unfocusedBorderColor = palette.border,
-                    focusedContainerColor = palette.elevated,
-                    unfocusedContainerColor = palette.elevated,
-                    focusedTextColor = palette.textPrimary,
-                    unfocusedTextColor = palette.textPrimary
+                  colors = vybeTextFieldColors(
+                    palette = palette,
+                    focusedBorderColor = themeAccent
                   ),
                   modifier = Modifier.weight(1f),
                   shape = RoundedCornerShape(VybeTokens.Radius.sm)

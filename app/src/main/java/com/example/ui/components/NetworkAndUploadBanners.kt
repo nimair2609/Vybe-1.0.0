@@ -497,14 +497,7 @@ fun VybeMatchesManagerDialog(
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textMuted) },
           singleLine = true,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = palette.elevated,
-            unfocusedContainerColor = palette.elevated,
-            focusedBorderColor = palette.accent,
-            unfocusedBorderColor = palette.border,
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary
-          ),
+          colors = vybeTextFieldColors(palette = palette),
           modifier = Modifier
             .fillMaxWidth()
             .testTag("vybe_matches_search_input")

@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.example.ui.VybeViewModel
 import com.example.ui.components.VybeGradientButton
-import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 
@@ -47,14 +46,7 @@ import com.example.ui.theme.*
 @Composable
 fun AuthScreen(viewModel: VybeViewModel) {
   val palette = LocalVybePalette.current
-  val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = palette.elevated,
-    unfocusedContainerColor = palette.elevated,
-    focusedBorderColor = palette.accent,
-    unfocusedBorderColor = palette.border,
-    focusedTextColor = palette.textPrimary,
-    unfocusedTextColor = palette.textPrimary
-  )
+  val fieldColors = com.example.ui.components.vybeTextFieldColors(palette = palette)
   var isRegisterMode by remember { mutableStateOf(false) }
 
   // Account Type Selection (Section 2 & 11)
@@ -376,16 +368,12 @@ fun AuthScreen(viewModel: VybeViewModel) {
           if (accountType == "INDIVIDUAL") {
             if (registrationStep == 2) {
               // Dual Email + Phone SMS OTP Verification Step (Section 9)
-              VybeSurfaceCard(
-                borderColor = palette.accent.copy(alpha = 0.38f),
-                containerColor = palette.card,
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
               ) {
-                Column(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalAlignment = Alignment.CenterHorizontally
-                ) {
                   Text(
                     "Step 2 of 2: Dual Account Verification",
                     fontFamily = PlusJakartaSansFontFamily,
@@ -466,12 +454,11 @@ fun AuthScreen(viewModel: VybeViewModel) {
                   }
 
                   Spacer(modifier = Modifier.height(14.dp))
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+                  Spacer(modifier = Modifier.height(12.dp))
 
-                  // --- 1. EMAIL OTP CARD ---
-                  VybeSurfaceCard(
-                    containerColor = palette.elevated,
-                    cornerRadius = VybeTokens.Radius.md,
-                    contentPadding = PaddingValues(12.dp),
+                  // --- 1. EMAIL OTP SECTION ---
+                  Column(
                     modifier = Modifier.fillMaxWidth()
                   ) {
                     Text(
@@ -564,13 +551,12 @@ fun AuthScreen(viewModel: VybeViewModel) {
                     }
                   }
 
+                  Spacer(modifier = Modifier.height(14.dp))
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                   Spacer(modifier = Modifier.height(12.dp))
 
-                  // --- 2. PHONE SMS OTP CARD ---
-                  VybeSurfaceCard(
-                    containerColor = palette.elevated,
-                    cornerRadius = VybeTokens.Radius.md,
-                    contentPadding = PaddingValues(12.dp),
+                  // --- 2. PHONE SMS OTP SECTION ---
+                  Column(
                     modifier = Modifier.fillMaxWidth()
                   ) {
                     Text(
@@ -688,7 +674,6 @@ fun AuthScreen(viewModel: VybeViewModel) {
                     Text("Back to Edit Registration Details", fontSize = 12.sp)
                   }
                 }
-              }
             } else {
             val cleanUsername = username.trim().removePrefix("@")
             val isFirstNameInvalid = attemptedRegisterSubmit && firstName.trim().length < 2
@@ -1116,10 +1101,12 @@ fun AuthScreen(viewModel: VybeViewModel) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Document & Logo Upload Preview Card (PDF / JPEG to backend team)
-            VybeSurfaceCard(
-              borderColor = VybeVerifiedGold.copy(alpha = 0.45f),
-              modifier = Modifier.fillMaxWidth()
+            // Document & Logo Upload Section (PDF / JPEG to backend team)
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp)
             ) {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.UploadFile, contentDescription = null, tint = VybeVerifiedGold, modifier = Modifier.size(22.dp))
@@ -1195,6 +1182,7 @@ fun AuthScreen(viewModel: VybeViewModel) {
                 }
               }
             }
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
 
             Spacer(modifier = Modifier.height(12.dp))
 

@@ -152,14 +152,17 @@ class Vybe2PolishAndSeparationTest {
       )
     }
 
-    // Navigate through Social tabs
+    // Navigate through Social tabs (4-item bottom nav + Home Messages pill + top bar Profile)
     composeTestRule.onNodeWithTag("nav_tab_explore").performClick()
     assertSwitchInvariant("Social Explore")
 
-    composeTestRule.onNodeWithTag("nav_tab_inbox").performClick()
+    composeTestRule.onNodeWithTag("nav_tab_feed").performClick()
+    assertSwitchInvariant("Social Feed Return")
+
+    composeTestRule.onNodeWithTag("home_messages_action").assertIsDisplayed().performClick()
     assertSwitchInvariant("Social Inbox")
 
-    composeTestRule.onNodeWithTag("nav_tab_profile").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed().performClick()
     assertSwitchInvariant("Social Profile")
 
     composeTestRule.onNodeWithTag("nav_tab_feed").performClick()
@@ -366,7 +369,7 @@ class Vybe2PolishAndSeparationTest {
   }
 
   @Test
-  fun `Social bottom nav displays exact 5 tabs and HomeScreen renders centered feed tabs`() {
+  fun `Social bottom nav displays exact 4 tabs and HomeScreen renders centered feed tabs`() {
     seedUser()
     val vm = VybeViewModel()
 
@@ -381,8 +384,9 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_explore").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_create").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_profile").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("nav_tab_inbox").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("home_messages_action").assertIsDisplayed()
     composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed()
 
     val forYouBounds = composeTestRule.onNodeWithTag("feed_mode_FOR_YOU").assertIsDisplayed().getUnclippedBoundsInRoot()
@@ -464,9 +468,10 @@ class Vybe2PolishAndSeparationTest {
   }
 
   @Test
-  fun `FloatingAutoHideBottomNav renders all 5 tabs and supports interactive switching`() {
+  fun `FloatingAutoHideBottomNav renders all 4 tabs enforces 48dp touch targets and supports interactive switching`() {
     val me = seedUser()
     var selectedTab by mutableStateOf(MainTab.FEED)
+    var createClicks = 0
     composeTestRule.setContent {
       VybeTheme(themeMode = AppThemeMode.DARK, experienceMode = VybeExperienceMode.SOCIAL) {
         com.example.ui.components.FloatingAutoHideBottomNav(
@@ -474,6 +479,7 @@ class Vybe2PolishAndSeparationTest {
           onSelectTab = { selectedTab = it },
           currentUser = me,
           unreadMessagesCount = 3,
+          onCreateClick = { createClicks += 1 },
           inactivityTimeoutSeconds = 20
         )
       }
@@ -481,25 +487,118 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("main_bottom_nav").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_feed").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_explore").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_profile").assertIsDisplayed()
+    val tags = listOf("nav_tab_feed", "nav_tab_explore", "nav_tab_create", "nav_tab_vybes")
+    tags.forEach { tag ->
+      val bounds = composeTestRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+      val widthDp = (bounds.right - bounds.left).value
+      val heightDp = (bounds.bottom - bounds.top).value
+      assertTrue("$tag width must be >= 48dp (was $widthDp)", widthDp >= 47.5f)
+      assertTrue("$tag height must be >= 48dp (was $heightDp)", heightDp >= 47.5f)
+    }
+
+    composeTestRule.onNodeWithTag("nav_tab_inbox").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
+
+    // Click Explore
+    composeTestRule.onNodeWithTag("nav_tab_explore").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(MainTab.EXPLORE, selectedTab)
+
+    // Click Create Post
+    composeTestRule.onNodeWithTag("nav_tab_create").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(1, createClicks)
 
     // Click Vybes / Reels
     composeTestRule.onNodeWithTag("nav_tab_vybes").performClick()
     composeTestRule.waitForIdle()
     assertEquals(MainTab.VYBES, selectedTab)
+  }
 
-    // Click Inbox / Send
-    composeTestRule.onNodeWithTag("nav_tab_inbox").performClick()
+  @Test
+  fun `VybeClapReactionAnimation displays clap overlay when visible is true and hides when false`() {
+    var visible by mutableStateOf(true)
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK) {
+        com.example.ui.components.VybeClapReactionAnimation(visible = visible)
+      }
+    }
     composeTestRule.waitForIdle()
-    assertEquals(MainTab.INBOX, selectedTab)
+    composeTestRule.onNodeWithTag("vybe_clap_reaction_animation").assertIsDisplayed()
 
-    // Click Profile
-    composeTestRule.onNodeWithTag("nav_tab_profile").performClick()
+    visible = false
     composeTestRule.waitForIdle()
-    assertEquals(MainTab.PROFILE, selectedTab)
+    composeTestRule.onNodeWithTag("vybe_clap_reaction_animation").assertDoesNotExist()
+  }
+
+  @Test
+  fun `VybeAvatar displays single white online dot only when showPulseDot and isOnline are true`() {
+    val baseUser = seedUser()
+    var online by mutableStateOf(true)
+    var showDot by mutableStateOf(true)
+
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK) {
+        com.example.ui.components.VybeAvatar(
+          user = baseUser.copy(isOnline = online),
+          size = 48.dp,
+          showPulseDot = showDot
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("online_status_dot", useUnmergedTree = true).assertIsDisplayed()
+
+    online = false
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("online_status_dot", useUnmergedTree = true).assertDoesNotExist()
+
+    online = true
+    showDot = false
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("online_status_dot", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun `UserProfileScreen hides Views stat for non-owners and displays Views stat for owner`() {
+    val me = seedUser()
+    val vm = VybeViewModel()
+    var forceOwn by mutableStateOf(false)
+    vm.openUserProfile(
+      User(
+        id = "u_other_views_check",
+        username = "other_creator",
+        displayName = "Other Creator",
+        followersCount = 20,
+        followingCount = 10
+      )
+    )
+
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK, experienceMode = VybeExperienceMode.SOCIAL) {
+        UserProfileScreen(viewModel = vm, forceOwnProfile = forceOwn, showTopOverlay = false)
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Views").assertDoesNotExist()
+
+    forceOwn = true
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Views").assertIsDisplayed()
+  }
+
+  @Test
+  fun `VybeNotificationSkeleton and VybeChatSkeleton render cleanly without error`() {
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK) {
+        androidx.compose.foundation.layout.Column {
+          com.example.ui.components.VybeNotificationSkeleton(rowCount = 2)
+          com.example.ui.components.VybeChatSkeleton()
+        }
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("vybe_notification_skeleton").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("vybe_chat_skeleton").assertIsDisplayed()
   }
 }

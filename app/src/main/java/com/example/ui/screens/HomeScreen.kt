@@ -67,6 +67,7 @@ fun HomeScreen(
   val crossedPaths by viewModel.crossedPaths.collectAsState()
   val vybeMatches by viewModel.vybeMatches.collectAsState()
   val communities by viewModel.communities.collectAsState()
+  val conversations by viewModel.conversations.collectAsState()
   val notifications by viewModel.notifications.collectAsState()
   val stories by viewModel.stories.collectAsState()
   val posts by viewModel.posts.collectAsState()
@@ -87,6 +88,9 @@ fun HomeScreen(
 
   val unreadNotificationsCount = remember(notifications) {
     notifications.count { !it.isRead }
+  }
+  val unreadMessagesCount = remember(conversations) {
+    conversations.sumOf { it.unreadCount }
   }
 
   val modePosts = remember(posts, feedMode, followingUserIds, hiddenPostIds, mutedCreatorIds) {
@@ -170,7 +174,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(6.dp))
           }
 
-          // Compact status strip: Live Pulse + Quick Create
+          // Compact status strip: Live Pulse + Quick Actions (Messages & Create)
           Row(
             modifier = Modifier
               .fillMaxWidth()
@@ -185,6 +189,7 @@ fun HomeScreen(
               border = BorderStroke(1.dp, palette.border),
               shape = RoundedCornerShape(VybeTokens.Radius.pill),
               modifier = Modifier
+                .weight(1f, fill = false)
                 .clip(RoundedCornerShape(VybeTokens.Radius.pill))
                 .clickable { showLivePulseDialog = true }
                 .testTag("home_live_pulse_badge")
@@ -221,33 +226,89 @@ fun HomeScreen(
               }
             }
 
-            Surface(
-              color = palette.accent.copy(alpha = 0.14f),
-              shape = RoundedCornerShape(VybeTokens.Radius.pill),
-              border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
-              modifier = Modifier
-                .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-                .clickable { viewModel.navigateTo(Screen.CREATE_POST) }
-                .testTag("home_create_action")
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+              Surface(
+                color = palette.elevated,
+                shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier
+                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                  .clickable { viewModel.selectTab(MainTab.INBOX) }
+                  .testTag("home_messages_action")
               ) {
-                Icon(
-                  imageVector = Icons.Outlined.AddCircleOutline,
-                  contentDescription = "Create",
-                  tint = palette.accent,
-                  modifier = Modifier.size(15.dp)
-                )
-                Text(
-                  text = "New Post",
-                  fontFamily = PlusJakartaSansFontFamily,
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = palette.accent
-                )
+                Row(
+                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.Forum,
+                    contentDescription = "Messages",
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(14.dp)
+                  )
+                  Text(
+                    text = "Messages",
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                    maxLines = 1
+                  )
+                  if (unreadMessagesCount > 0) {
+                    Box(
+                      contentAlignment = Alignment.Center,
+                      modifier = Modifier
+                        .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
+                        .clip(CircleShape)
+                        .background(palette.danger)
+                        .padding(horizontal = 4.dp)
+                    ) {
+                      Text(
+                        text = if (unreadMessagesCount > 99) "99+" else unreadMessagesCount.toString(),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                      )
+                    }
+                  }
+                }
+              }
+
+              Surface(
+                color = palette.accent.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
+                modifier = Modifier
+                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                  .clickable { viewModel.navigateTo(Screen.CREATE_POST) }
+                  .testTag("home_create_action")
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.AddCircleOutline,
+                    contentDescription = "Create",
+                    tint = palette.accent,
+                    modifier = Modifier.size(15.dp)
+                  )
+                  Text(
+                    text = "New Post",
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.accent,
+                    maxLines = 1
+                  )
+                }
               }
             }
           }
@@ -1051,7 +1112,7 @@ fun HomeScreen(
       }
 
       item {
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(92.dp))
       }
     }
   }

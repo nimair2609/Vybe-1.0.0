@@ -47,8 +47,8 @@ import com.example.ui.components.VybeMoodOutlineIcon
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSubScreenTopBar
-import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.components.VybeVideoPlayer
+import com.example.ui.components.vybeTextFieldColors
 import com.example.ui.theme.*
 import com.example.util.FeedAudioController
 import com.example.util.MediaUtils
@@ -341,14 +341,7 @@ fun CreatePostScreen(viewModel: VybeViewModel) {
             )
           },
           minLines = 3,
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = palette.elevated,
-            unfocusedContainerColor = palette.elevated,
-            focusedBorderColor = palette.accent,
-            unfocusedBorderColor = palette.border,
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary
-          ),
+          colors = vybeTextFieldColors(palette = palette),
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier
             .fillMaxWidth()
@@ -643,61 +636,54 @@ fun CreatePostScreen(viewModel: VybeViewModel) {
           }
         }
 
-        // Real Google Maps Location Picker Row
+        // Real Google Maps Location Picker Row (Flat divider row)
         Spacer(modifier = Modifier.height(16.dp))
-        VybeSurfaceCard(
-          onClick = if (!isSubmitting) {
-            { showLocationDialog = true }
-          } else null,
-          containerColor = palette.card,
-          borderColor = palette.border,
-          cornerRadius = VybeTokens.Radius.md,
-          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+        Row(
           modifier = Modifier
             .fillMaxWidth()
-            .testTag("open_location_picker_row")
+            .clickable(enabled = !isSubmitting) { showLocationDialog = true }
+            .padding(vertical = 12.dp)
+            .testTag("open_location_picker_row"),
+          verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Icon(
-              Icons.Default.LocationOn,
-              contentDescription = null,
-              tint = palette.danger,
-              modifier = Modifier.size(20.dp)
+          Icon(
+            Icons.Default.LocationOn,
+            contentDescription = null,
+            tint = palette.danger,
+            modifier = Modifier.size(20.dp)
+          )
+          Spacer(modifier = Modifier.width(10.dp))
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = selectedLocationResult?.displayName ?: "Add Location",
+              fontWeight = if (selectedLocationResult != null) FontWeight.Bold else FontWeight.Medium,
+              fontSize = 13.sp,
+              color = if (selectedLocationResult != null) palette.textPrimary else palette.textSecondary
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-              Text(
-                text = selectedLocationResult?.displayName ?: "Add Location",
-                fontWeight = if (selectedLocationResult != null) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 13.sp,
-                color = if (selectedLocationResult != null) palette.textPrimary else palette.textSecondary
-              )
-              Text(
-                text = when {
-                  selectedLocationResult == null -> "Pin on Google Maps, use GPS, or enter a manual place"
-                  selectedLocationResult!!.isCoordinatesVerified -> "Map coordinates attached"
-                  else -> "Manual location label"
-                },
-                fontSize = 11.sp,
-                color = palette.textMuted
-              )
+            Text(
+              text = when {
+                selectedLocationResult == null -> "Pin on Google Maps, use GPS, or enter a manual place"
+                selectedLocationResult!!.isCoordinatesVerified -> "Map coordinates attached"
+                else -> "Manual location label"
+              },
+              fontSize = 11.sp,
+              color = palette.textMuted
+            )
+          }
+          if (selectedLocationResult != null) {
+            IconButton(
+              onClick = { selectedLocationResult = null },
+              enabled = !isSubmitting,
+              modifier = Modifier.size(48.dp)
+            ) {
+              Icon(Icons.Default.Close, contentDescription = "Remove location", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
             }
-            if (selectedLocationResult != null) {
-              IconButton(
-                onClick = { selectedLocationResult = null },
-                enabled = !isSubmitting,
-                modifier = Modifier.size(40.dp)
-              ) {
-                Icon(Icons.Default.Close, contentDescription = "Remove location", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
-              }
-            } else {
-              Icon(Icons.Default.ChevronRight, contentDescription = null, tint = palette.textMuted)
-            }
+          } else {
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = palette.textMuted)
           }
         }
+        HorizontalDivider(thickness = 0.6.dp, color = palette.border)
 
         if (!localValidationMessage.isNullOrBlank()) {
           Spacer(modifier = Modifier.height(12.dp))

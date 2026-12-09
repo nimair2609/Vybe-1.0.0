@@ -119,6 +119,28 @@ export const Navbar: React.FC = () => {
           {!isGrow && (
             <button
               type="button"
+              onClick={() => setSelectedTab('INBOX')}
+              aria-label="Messages"
+              title="Messages"
+              data-testid="navbar_messages_button"
+              className={`lg:hidden relative p-2 rounded-full border transition-colors ${
+                selectedTab === 'INBOX'
+                  ? 'bg-[var(--vybe-accent)] border-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
+                  : 'bg-[var(--vybe-surface)] border-[var(--vybe-border)] text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]'
+              }`}
+            >
+              <MessageCircle className="w-4 h-4" />
+              {totalUnread > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white keep-white text-[9px] font-bold flex items-center justify-center ring-2 ring-black">
+                  {totalUnread > 9 ? '9+' : totalUnread}
+                </span>
+              )}
+            </button>
+          )}
+
+          {!isGrow && (
+            <button
+              type="button"
               onClick={() => setSelectedTab('EXPLORE')}
               aria-label="Search VYBE"
               title="Search"
@@ -277,7 +299,8 @@ export const Navbar: React.FC = () => {
               }}
               aria-label="Open profile"
               title={currentUser.displayName}
-              className="hidden sm:inline-flex rounded-full overflow-hidden border border-[var(--vybe-border)] hover:border-[var(--vybe-text-secondary)] transition-colors shrink-0"
+              data-testid="navbar_profile_button"
+              className="inline-flex rounded-full overflow-hidden border border-[var(--vybe-border)] hover:border-[var(--vybe-text-secondary)] transition-colors shrink-0"
             >
               <VybeAvatar
                 src={currentUser.avatarUrl}

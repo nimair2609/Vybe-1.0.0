@@ -573,6 +573,43 @@ fun VybeUnderlineTabs(
   }
 }
 
+@Composable
+fun vybeTextFieldColors(
+  palette: VybePalette = LocalVybePalette.current,
+  focusedBorderColor: Color = palette.accent,
+  containerColor: Color = palette.elevated
+): TextFieldColors = OutlinedTextFieldDefaults.colors(
+  focusedTextColor = palette.textPrimary,
+  unfocusedTextColor = palette.textPrimary,
+  disabledTextColor = palette.textSecondary,
+  errorTextColor = palette.textPrimary,
+  focusedContainerColor = containerColor,
+  unfocusedContainerColor = containerColor,
+  disabledContainerColor = containerColor.copy(alpha = 0.6f),
+  errorContainerColor = containerColor,
+  cursorColor = focusedBorderColor,
+  errorCursorColor = palette.danger,
+  focusedBorderColor = focusedBorderColor,
+  unfocusedBorderColor = palette.border,
+  disabledBorderColor = palette.border.copy(alpha = 0.5f),
+  errorBorderColor = palette.danger,
+  focusedLabelColor = focusedBorderColor,
+  unfocusedLabelColor = palette.textSecondary,
+  disabledLabelColor = palette.textMuted,
+  errorLabelColor = palette.danger,
+  focusedPlaceholderColor = palette.textMuted,
+  unfocusedPlaceholderColor = palette.textMuted,
+  disabledPlaceholderColor = palette.textMuted,
+  errorPlaceholderColor = palette.textMuted,
+  focusedLeadingIconColor = palette.textSecondary,
+  unfocusedLeadingIconColor = palette.textSecondary,
+  focusedTrailingIconColor = palette.textSecondary,
+  unfocusedTrailingIconColor = palette.textSecondary,
+  focusedSupportingTextColor = palette.textSecondary,
+  unfocusedSupportingTextColor = palette.textSecondary,
+  errorSupportingTextColor = palette.danger
+)
+
 fun contrastingContentColor(containerColor: Color): Color =
   if (containerColor == Color.White || containerColor.luminance() > 0.52f) Color.Black else Color.White
 

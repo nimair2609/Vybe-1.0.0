@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Home, Film, Send, Search, User as UserIcon, ArrowLeft } from 'lucide-react';
-import { useVybe, MainTab } from '../context/VybeContext';
+import { Home, Search, Plus, Film, ArrowLeft } from 'lucide-react';
+import { useVybe } from '../context/VybeContext';
 
 export const BottomNav: React.FC = () => {
   const {
@@ -8,16 +8,14 @@ export const BottomNav: React.FC = () => {
     setAppMode,
     selectedTab,
     setSelectedTab,
-    conversations,
-    currentUser
+    openModal,
+    openReels,
   } = useVybe();
-
-  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   // Inactivity timeout: 20 seconds (configurable between 15 and 30 seconds)
   const INACTIVITY_TIMEOUT_MS = 20000;
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetTimer = useCallback(() => {
     if (timerRef.current) {
@@ -33,7 +31,6 @@ export const BottomNav: React.FC = () => {
     resetTimer();
 
     const handleActivity = () => {
-      // Only keep timer fresh while expanded
       if (!isCollapsed) {
         resetTimer();
       }
@@ -58,11 +55,6 @@ export const BottomNav: React.FC = () => {
     resetTimer();
   };
 
-  const handleSelectTab = (tab: MainTab) => {
-    setSelectedTab(tab);
-    resetTimer();
-  };
-
   if (appMode === 'GROW') {
     return (
       <nav
@@ -77,7 +69,8 @@ export const BottomNav: React.FC = () => {
             type="button"
             onClick={() => {
               setAppMode('SOCIAL');
-              handleSelectTab('FEED');
+              setSelectedTab('FEED');
+              resetTimer();
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-black font-bold text-xs shadow hover:opacity-90 transition-opacity"
           >
@@ -89,33 +82,60 @@ export const BottomNav: React.FC = () => {
     );
   }
 
-  // 5 navigation tabs: Home, Reels, Send, Search, Profile
-  const navTabs: { tab: MainTab; label: string; icon: React.FC<{ className?: string }> }[] = [
-    { tab: 'FEED', label: 'Home', icon: Home },
-    { tab: 'REELS', label: 'Reels', icon: Film },
-    { tab: 'INBOX', label: 'Send', icon: Send },
-    { tab: 'EXPLORE', label: 'Search', icon: Search },
-    { tab: 'PROFILE', label: 'Profile', icon: UserIcon }
+  // Exact 4 Social navigation items: Home, Explore, Create Post, Vybes
+  // Profile lives in the top bar; Messages/Inbox is 1-tap from Feed & Top Bar.
+  const navItems: {
+    id: string;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    isSelected: boolean;
+    onClick: () => void;
+  }[] = [
+    {
+      id: 'feed',
+      label: 'Home',
+      icon: Home,
+      isSelected: selectedTab === 'FEED',
+      onClick: () => {
+        setSelectedTab('FEED');
+        resetTimer();
+      },
+    },
+    {
+      id: 'explore',
+      label: 'Explore',
+      icon: Search,
+      isSelected: selectedTab === 'EXPLORE',
+      onClick: () => {
+        setSelectedTab('EXPLORE');
+        resetTimer();
+      },
+    },
+    {
+      id: 'create',
+      label: 'Create Post',
+      icon: Plus,
+      isSelected: false,
+      onClick: () => {
+        openModal('CREATE_POST');
+        resetTimer();
+      },
+    },
+    {
+      id: 'vybes',
+      label: 'Vybes',
+      icon: Film,
+      isSelected: selectedTab === 'REELS',
+      onClick: () => {
+        openReels();
+        resetTimer();
+      },
+    },
   ];
 
-  // Helper to render active icon in collapsed dot
   const renderActiveIcon = () => {
-    if (selectedTab === 'PROFILE') {
-      if (currentUser?.avatarUrl) {
-        return (
-          <img
-            src={currentUser.avatarUrl}
-            alt="Profile"
-            className="w-7 h-7 rounded-full object-cover border border-white/60"
-          />
-        );
-      }
-      return <UserIcon className="w-6 h-6 text-white" />;
-    }
-    if (selectedTab === 'FEED') return <Home className="w-6 h-6 text-white" />;
-    if (selectedTab === 'REELS') return <Film className="w-6 h-6 text-white" />;
-    if (selectedTab === 'INBOX') return <Send className="w-5 h-5 text-white" />;
     if (selectedTab === 'EXPLORE') return <Search className="w-6 h-6 text-white" />;
+    if (selectedTab === 'REELS') return <Film className="w-6 h-6 text-white" />;
     return <Home className="w-6 h-6 text-white" />;
   };
 
@@ -126,7 +146,7 @@ export const BottomNav: React.FC = () => {
       style={{
         bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
         left: isCollapsed ? '1.25rem' : '50%',
-        transform: isCollapsed ? 'translateX(0)' : 'translateX(-50%)'
+        transform: isCollapsed ? 'translateX(0)' : 'translateX(-50%)',
       }}
     >
       {isCollapsed ? (
@@ -137,68 +157,37 @@ export const BottomNav: React.FC = () => {
           data-testid="floating_nav_dot"
           aria-label="Expand navigation"
           title="Tap to expand navigation"
-          className="pointer-events-auto relative w-[52px] h-[52px] rounded-full bg-[#0F0F0F] border border-[#262626] shadow-2xl shadow-black flex items-center justify-center active:scale-90 hover:scale-105 transition-transform group cursor-pointer"
+          className="pointer-events-auto relative w-[56px] h-[56px] rounded-full bg-[#121212] border border-[#262626] shadow-2xl shadow-black flex items-center justify-center active:scale-90 hover:scale-105 transition-transform cursor-pointer"
         >
           {renderActiveIcon()}
-          {/* Subtle active glow dot at the bottom of the collapsed button */}
           <span className="absolute bottom-1.5 w-1.5 h-1.5 rounded-full bg-white/80 ring-2 ring-black" />
-          {/* Unread badge if messages exist */}
-          {totalUnread > 0 && selectedTab !== 'INBOX' && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#E50914] border-2 border-black" />
-          )}
         </button>
       ) : (
-        /* Expanded state: Floating dark capsule pill with 5 navigation items */
+        /* Expanded state: Floating dark capsule pill with 4 navigation items */
         <nav
           aria-label="Main Navigation"
-          className="pointer-events-auto flex items-center justify-between w-[336px] max-w-[calc(100vw-2rem)] h-[54px] px-2 rounded-full bg-[#0F0F0F]/95 backdrop-blur-xl border border-[#262626] shadow-2xl shadow-black transition-all"
+          className="pointer-events-auto flex items-center justify-between w-[296px] max-w-[calc(100vw-2rem)] h-[56px] px-2.5 rounded-full bg-[#121212]/95 backdrop-blur-xl border border-[#262626] shadow-2xl shadow-black transition-all"
         >
-          {navTabs.map((item, idx) => {
+          {navItems.map((item, idx) => {
             const Icon = item.icon;
-            const isSelected = selectedTab === item.tab;
-            const isProfile = item.tab === 'PROFILE';
-
             return (
               <button
-                key={item.tab}
+                key={item.id}
                 type="button"
-                onClick={() => handleSelectTab(item.tab)}
-                data-testid={`nav_tab_${item.tab.toLowerCase()}`}
+                onClick={item.onClick}
+                data-testid={`nav_tab_${item.id}`}
                 aria-label={item.label}
                 title={item.label}
                 style={{
-                  animationDelay: `${idx * 40}ms`
+                  animationDelay: `${idx * 40}ms`,
                 }}
-                className={`relative flex items-center justify-center w-11 h-11 rounded-full transition-all duration-200 active:scale-95 ${
-                  isSelected
+                className={`relative flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full transition-all duration-200 active:scale-95 ${
+                  item.isSelected
                     ? 'bg-[#262626] text-white shadow-inner'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                    : 'text-white/70 hover:text-white hover:bg-white/5'
                 }`}
               >
-                {isProfile ? (
-                  currentUser?.avatarUrl ? (
-                    <img
-                      src={currentUser.avatarUrl}
-                      alt={item.label}
-                      className={`w-7 h-7 rounded-full object-cover transition-all ${
-                        isSelected
-                          ? 'border-[1.5px] border-white'
-                          : 'border border-white/25 opacity-70'
-                      }`}
-                    />
-                  ) : (
-                    <Icon className="w-[22px] h-[22px]" />
-                  )
-                ) : (
-                  <Icon className="w-[22px] h-[22px]" />
-                )}
-
-                {/* Send unread badge */}
-                {item.tab === 'INBOX' && totalUnread > 0 && (
-                  <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[#E50914] text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-[#0F0F0F]">
-                    {totalUnread > 9 ? '9+' : totalUnread}
-                  </span>
-                )}
+                <Icon className="w-[22px] h-[22px]" />
               </button>
             );
           })}

@@ -34,10 +34,10 @@ import com.example.ui.Screen
 import com.example.ui.VybeViewModel
 import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeEmptyState
+import com.example.ui.components.VybeNotificationSkeleton
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSubScreenTopBar
-import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.components.reactionColor
 import com.example.ui.theme.*
 import com.example.util.rememberRelativeTimestamp
@@ -53,6 +53,7 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
   val notifications by viewModel.notifications.collectAsState()
   val incomingFollowRequestUserIds by viewModel.incomingFollowRequestUserIds.collectAsState()
   val allUsers by viewModel.allUsers.collectAsState()
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
 
   var filterUnreadOnly by remember { mutableStateOf(false) }
   var notificationToDelete by remember { mutableStateOf<NotificationItem?>(null) }
@@ -160,23 +161,26 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
       }
 
       if (filteredNotifications.isEmpty() && pendingFollowRequesters.isEmpty()) {
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          VybeEmptyState(
-            icon = Icons.Default.NotificationsNone,
-            title = if (filterUnreadOnly) "No unread notifications" else "No notifications yet",
-            subtitle = "Likes, comments, LINKUPS, and message alerts from real interactions will appear here."
-          )
+        if (isSyncingFeed) {
+          VybeNotificationSkeleton(modifier = Modifier.padding(top = 8.dp))
+        } else {
+          Box(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(24.dp),
+            contentAlignment = Alignment.Center
+          ) {
+            VybeEmptyState(
+              icon = Icons.Default.NotificationsNone,
+              title = if (filterUnreadOnly) "No unread notifications" else "No notifications yet",
+              subtitle = "Likes, comments, LINKUPS, and message alerts from real interactions will appear here."
+            )
+          }
         }
       } else {
         LazyColumn(
           modifier = Modifier.fillMaxSize(),
-          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp)
+          contentPadding = PaddingValues(vertical = 4.dp)
         ) {
           if (pendingFollowRequesters.isNotEmpty()) {
             item {
@@ -187,19 +191,20 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
                 fontSize = 11.sp,
                 letterSpacing = 0.8.sp,
                 color = palette.accent,
-                modifier = Modifier.padding(vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
               )
             }
             items(pendingFollowRequesters, key = { "req_${it.id}" }) { requester ->
-              VybeSurfaceCard(
-                borderColor = palette.accent.copy(alpha = 0.35f),
+              Column(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .testTag("follow_request_item_${requester.id}"),
-                contentPadding = PaddingValues(12.dp)
+                  .background(palette.canvas)
+                  .testTag("follow_request_item_${requester.id}")
               ) {
                 Row(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                   verticalAlignment = Alignment.CenterVertically
                 ) {
                   VybeAvatar(
@@ -241,6 +246,7 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
                     Text("Decline", fontSize = 11.sp, color = palette.textSecondary)
                   }
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -294,7 +300,7 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
             )
           }
 
-          item { Spacer(modifier = Modifier.height(24.dp)) }
+          item { Spacer(modifier = Modifier.height(92.dp)) }
         }
       }
     }
@@ -409,17 +415,17 @@ fun NotificationCard(
     }
   }
 
-  VybeSurfaceCard(
-    onClick = onClick,
-    containerColor = if (!item.isRead) palette.accent.copy(alpha = 0.08f) else palette.card,
-    borderColor = if (!item.isRead) palette.accent.copy(alpha = 0.35f) else palette.border,
-    contentPadding = PaddingValues(12.dp),
+  Column(
     modifier = Modifier
       .fillMaxWidth()
+      .background(if (!item.isRead) palette.accent.copy(alpha = 0.06f) else palette.canvas)
+      .clickable(onClick = onClick)
       .testTag("notification_item_${item.id}")
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
       if (item.actorUser != null) {
@@ -618,5 +624,6 @@ fun NotificationCard(
         )
       }
     }
+    HorizontalDivider(thickness = 0.6.dp, color = palette.border)
   }
 }

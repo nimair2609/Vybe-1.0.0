@@ -225,14 +225,7 @@ fun LocationPickerDialog(
               }
             }
           },
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = palette.elevated,
-            unfocusedContainerColor = palette.elevated,
-            focusedBorderColor = palette.accent,
-            unfocusedBorderColor = palette.border,
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary
-          ),
+          colors = vybeTextFieldColors(palette = palette),
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier
             .fillMaxWidth()

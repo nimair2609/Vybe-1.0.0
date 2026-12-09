@@ -874,14 +874,7 @@ fun StoryCreateDialog(
             },
             enabled = !isPublishingStory,
             placeholder = { Text(if (selectedMode == StoryCreateMode.TYPE_TEXT) "Write what's on your mind..." else "Add a caption...", color = palette.textMuted) },
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = palette.accent,
-              unfocusedBorderColor = palette.border,
-              focusedContainerColor = palette.elevated,
-              unfocusedContainerColor = palette.elevated,
-              focusedTextColor = palette.textPrimary,
-              unfocusedTextColor = palette.textPrimary
-            ),
+            colors = vybeTextFieldColors(palette = palette),
             modifier = Modifier.fillMaxWidth().testTag("story_caption_input"),
             shape = RoundedCornerShape(VybeTokens.Radius.md),
             minLines = if (selectedMode == StoryCreateMode.TYPE_TEXT) 2 else 1

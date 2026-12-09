@@ -29,7 +29,7 @@ import com.example.ui.VybeViewModel
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSubScreenTopBar
-import com.example.ui.components.VybeSurfaceCard
+import com.example.ui.components.vybeTextFieldColors
 import com.example.ui.theme.LocalVybePalette
 import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.VybeTokens
@@ -77,14 +77,7 @@ fun PasswordRecoveryScreen(viewModel: VybeViewModel) {
     viewModel.exitPasswordRecoveryToLogin()
   }
 
-  val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = palette.elevated,
-    unfocusedContainerColor = palette.elevated,
-    focusedBorderColor = palette.accent,
-    unfocusedBorderColor = palette.border,
-    focusedTextColor = palette.textPrimary,
-    unfocusedTextColor = palette.textPrimary
-  )
+  val fieldColors = vybeTextFieldColors(palette = palette)
 
   Scaffold(
     contentWindowInsets = WindowInsets(0.dp),
@@ -194,7 +187,7 @@ fun PasswordRecoveryScreen(viewModel: VybeViewModel) {
 
           Spacer(Modifier.height(16.dp))
 
-          VybeSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+          Column(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
               value = newPassword,
               onValueChange = {
@@ -372,7 +365,10 @@ fun PasswordRecoveryScreen(viewModel: VybeViewModel) {
 
           Spacer(Modifier.height(16.dp))
 
-          VybeSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+          HorizontalDivider(color = palette.border)
+          Spacer(Modifier.height(16.dp))
+
+          Column(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
               value = emailInput,
               onValueChange = {
@@ -475,25 +471,26 @@ fun PasswordRecoveryScreen(viewModel: VybeViewModel) {
 
         is PasswordRecoveryState.Completed -> {
           Spacer(Modifier.height(24.dp))
-          VybeSurfaceCard(
-            borderColor = palette.success.copy(alpha = 0.4f),
-            modifier = Modifier.fillMaxWidth()
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = 12.dp)
           ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                Icons.Default.CheckCircle,
-                contentDescription = null,
-                tint = palette.success
-              )
-              Spacer(Modifier.width(12.dp))
-              Text(
-                text = state.message,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = palette.textPrimary
-              )
-            }
+            Icon(
+              Icons.Default.CheckCircle,
+              contentDescription = null,
+              tint = palette.success
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+              text = state.message,
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Medium,
+              color = palette.textPrimary
+            )
           }
+          HorizontalDivider(color = palette.border)
           Spacer(Modifier.height(20.dp))
           VybePrimaryButton(
             text = "Login with New Password",

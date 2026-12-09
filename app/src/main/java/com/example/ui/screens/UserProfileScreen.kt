@@ -671,18 +671,21 @@ fun UserProfileScreen(
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
                   border = BorderStroke(1.dp, palette.border),
                   modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
                     .clip(RoundedCornerShape(VybeTokens.Radius.pill))
                     .clickable { showEditProfileModal = true }
                     .testTag("edit_profile_btn")
                 ) {
-                  Text(
-                    text = "Edit Profile",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                  )
+                  Box(contentAlignment = Alignment.Center) {
+                    Text(
+                      text = "Edit Profile",
+                      fontFamily = PlusJakartaSansFontFamily,
+                      fontSize = 12.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = palette.textPrimary,
+                      modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                  }
                 }
 
                 Surface(
@@ -690,7 +693,7 @@ fun UserProfileScreen(
                   shape = CircleShape,
                   border = BorderStroke(1.dp, palette.border),
                   modifier = Modifier
-                    .size(38.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable {
                       val canonicalUrl = QrCodeGenerator.buildCanonicalProfileUrl(user.id, user.username)
@@ -724,7 +727,7 @@ fun UserProfileScreen(
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
                   contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                   modifier = Modifier
-                    .height(40.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("profile_follow_btn")
                 ) {
                   Text(
@@ -747,7 +750,7 @@ fun UserProfileScreen(
                   border = BorderStroke(1.dp, palette.border),
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
                   contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                  modifier = Modifier.height(38.dp)
+                  modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                   Text(
                     text = "Message",
@@ -941,13 +944,15 @@ fun UserProfileScreen(
                   }
                   .testTag("profile_following_stat")
               )
-              ProfileStatCol(
-                value = if (statsViews > 0) formatCount(statsViews) else "0",
-                label = "Views",
-                valueColor = palette.accent,
-                labelColor = palette.textSecondary,
-                modifier = Modifier.weight(1f)
-              )
+              if (effectiveIsMe) {
+                ProfileStatCol(
+                  value = if (statsViews > 0) formatCount(statsViews) else "0",
+                  label = "Views",
+                  valueColor = palette.accent,
+                  labelColor = palette.textSecondary,
+                  modifier = Modifier.weight(1f)
+                )
+              }
             }
             HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
@@ -1269,7 +1274,7 @@ fun UserProfileScreen(
       }
 
       item {
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(92.dp))
       }
     }
   }
@@ -1414,11 +1419,14 @@ fun UserProfileScreen(
           )
         }
 
+        val editFieldColors = com.example.ui.components.vybeTextFieldColors(palette = palette)
+
         OutlinedTextField(
           value = editDisplayName,
           onValueChange = { editDisplayName = it },
           label = { Text("Display Name") },
           singleLine = true,
+          colors = editFieldColors,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier.fillMaxWidth()
         )
@@ -1427,6 +1435,7 @@ fun UserProfileScreen(
           value = editBio,
           onValueChange = { editBio = it },
           label = { Text("Bio") },
+          colors = editFieldColors,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier.fillMaxWidth(),
           minLines = 3,
@@ -1438,6 +1447,7 @@ fun UserProfileScreen(
           onValueChange = { editLocation = it },
           label = { Text("Location (e.g. Mumbai, India)") },
           singleLine = true,
+          colors = editFieldColors,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier.fillMaxWidth()
         )
@@ -1447,6 +1457,7 @@ fun UserProfileScreen(
           onValueChange = { editWebsite = it },
           label = { Text("Website / Portfolio Link") },
           singleLine = true,
+          colors = editFieldColors,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier.fillMaxWidth()
         )
@@ -1456,30 +1467,33 @@ fun UserProfileScreen(
           onValueChange = { editInterestsText = it },
           label = { Text("Interest Tags (comma separated)") },
           placeholder = { Text("Travel, Tech, Music, Fitness") },
+          colors = editFieldColors,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
           modifier = Modifier.fillMaxWidth()
         )
 
-        VybeSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Column(modifier = Modifier.weight(1f)) {
-              Text("Private Account", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
-              Text(
-                "Only approved followers can view your moments and reels.",
-                fontSize = 12.sp,
-                color = palette.textSecondary
-              )
-            }
-            Switch(
-              checked = editIsPrivate,
-              onCheckedChange = { editIsPrivate = it }
+        HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Private Account", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+            Text(
+              "Only approved followers can view your moments and reels.",
+              fontSize = 12.sp,
+              color = palette.textSecondary
             )
           }
+          Switch(
+            checked = editIsPrivate,
+            onCheckedChange = { editIsPrivate = it }
+          )
         }
+        HorizontalDivider(thickness = 0.6.dp, color = palette.border)
 
         Spacer(modifier = Modifier.height(20.dp))
       }

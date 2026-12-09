@@ -118,13 +118,14 @@ fun VybeAvatar(
     if (showPulseDot && user.isOnline) {
       Box(
         modifier = Modifier
-          .size((size * 0.28f).coerceIn(9.dp, 14.dp))
+          .size((size * 0.28f).coerceIn(8.dp, 13.dp))
           .align(Alignment.BottomEnd)
           .clip(CircleShape)
-          .background(palette.canvas)
+          .background(Color(0xFF0F0F0F))
           .padding(1.5.dp)
           .clip(CircleShape)
-          .background(palette.success)
+          .background(Color.White)
+          .testTag("online_status_dot")
       )
     }
   }

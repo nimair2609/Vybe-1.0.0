@@ -716,6 +716,7 @@ fun InboxScreen(
               if (lockPinError != null) Text(lockPinError ?: "", color = palette.danger)
             },
             shape = RoundedCornerShape(VybeTokens.Radius.md),
+            colors = com.example.ui.components.vybeTextFieldColors(palette = palette),
             modifier = Modifier.fillMaxWidth()
           )
         }
@@ -767,6 +768,7 @@ fun InboxScreen(
               if (pinError) Text("Incorrect PIN.", color = palette.danger)
             },
             shape = RoundedCornerShape(VybeTokens.Radius.md),
+            colors = com.example.ui.components.vybeTextFieldColors(palette = palette),
             modifier = Modifier.fillMaxWidth()
           )
         }
@@ -814,6 +816,7 @@ fun InboxScreen(
             label = { Text("New PIN (4-6 digits)") },
             singleLine = true,
             shape = RoundedCornerShape(VybeTokens.Radius.md),
+            colors = com.example.ui.components.vybeTextFieldColors(palette = palette),
             modifier = Modifier.fillMaxWidth()
           )
         }
@@ -934,6 +937,7 @@ fun InboxScreen(
               placeholder = { Text("Enter group name") },
               singleLine = true,
               shape = RoundedCornerShape(VybeTokens.Radius.md),
+              colors = com.example.ui.components.vybeTextFieldColors(palette = palette),
               modifier = Modifier.fillMaxWidth()
             )
           }

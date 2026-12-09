@@ -32,7 +32,6 @@ import com.example.ui.VybeViewModel
 import com.example.ui.components.PostCard
 import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybeMoodOutlineIcon
-import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -404,7 +403,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
       }
 
       item {
-        Spacer(modifier = Modifier.height(84.dp))
+        Spacer(modifier = Modifier.height(92.dp))
       }
     }
   }

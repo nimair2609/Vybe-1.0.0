@@ -95,6 +95,7 @@ fun PostCard(
   var detectedMediaRatio by remember(post.id, post.mediaAspectRatio) { mutableStateOf(post.mediaAspectRatio) }
   var showDoubleTapResonance by remember { mutableStateOf(false) }
   var doubleTapBurstNonce by remember { mutableIntStateOf(0) }
+  var showClapResonance by remember { mutableStateOf(false) }
   val localCommentReactions = remember(post.id) { mutableStateMapOf<String, VybeReaction>() }
 
   val isCurrentlyLiked = post.isLiked || post.userReaction != null
@@ -105,6 +106,12 @@ fun PostCard(
       onDoubleTapLike()
     } else if (!isCurrentlyLiked) {
       if (onReact != null) onReact(VybeReaction.LOVE) else onLikeClick()
+    }
+  }
+
+  LaunchedEffect(post.userReaction) {
+    if (post.userReaction == VybeReaction.CLAP) {
+      showClapResonance = true
     }
   }
 
@@ -642,6 +649,26 @@ fun PostCard(
             burstKey = doubleTapBurstNonce,
             modifier = Modifier.align(Alignment.Center)
           )
+
+          VybeClapReactionAnimation(
+            visible = showClapResonance,
+            modifier = Modifier.align(Alignment.Center),
+            onAnimationFinished = { showClapResonance = false }
+          )
+        }
+      }
+
+      if (showClapResonance && post.mediaUrls.isEmpty()) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(110.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          VybeClapReactionAnimation(
+            visible = showClapResonance,
+            onAnimationFinished = { showClapResonance = false }
+          )
         }
       }
 
@@ -669,6 +696,9 @@ fun PostCard(
             countColorOverride = palette.textPrimary,
             testTag = "like_button_${post.id}",
             onReact = { rx ->
+              if (rx == VybeReaction.CLAP) {
+                showClapResonance = true
+              }
               if (onReact != null) onReact(rx) else onLikeClick()
             },
             onClick = {
@@ -1057,6 +1087,7 @@ fun PostCard(
             placeholder = { Text("Add a comment for ${post.author.displayName}...") },
             maxLines = 4,
             shape = RoundedCornerShape(VybeTokens.Radius.pill),
+            colors = vybeTextFieldColors(palette = palette),
             modifier = Modifier
               .weight(1f)
               .testTag("comment_input_${post.id}")

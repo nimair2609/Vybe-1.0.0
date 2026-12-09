@@ -283,14 +283,7 @@ fun PostShareBottomSheet(
           placeholder = { Text("Write a message (optional)...", fontSize = 12.sp, color = palette.textMuted) },
           singleLine = true,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = palette.elevated,
-            unfocusedContainerColor = palette.elevated,
-            focusedBorderColor = palette.accent,
-            unfocusedBorderColor = palette.border,
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary
-          ),
+          colors = vybeTextFieldColors(palette = palette),
           modifier = Modifier
             .fillMaxWidth()
             .testTag("post_share_note_input")
@@ -306,14 +299,7 @@ fun PostShareBottomSheet(
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.textMuted) },
           singleLine = true,
           shape = RoundedCornerShape(VybeTokens.Radius.md),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = palette.elevated,
-            unfocusedContainerColor = palette.elevated,
-            focusedBorderColor = palette.accent,
-            unfocusedBorderColor = palette.border,
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary
-          ),
+          colors = vybeTextFieldColors(palette = palette),
           modifier = Modifier
             .fillMaxWidth()
             .testTag("post_share_search_input")

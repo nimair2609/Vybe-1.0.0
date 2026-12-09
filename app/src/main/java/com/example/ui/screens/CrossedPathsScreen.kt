@@ -37,7 +37,7 @@ import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSubScreenTopBar
-import com.example.ui.components.VybeSurfaceCard
+import com.example.ui.components.vybeTextFieldColors
 import com.example.ui.theme.*
 import com.example.util.MediaUtils
 
@@ -72,14 +72,7 @@ fun CrossedPathsScreen(viewModel: VybeViewModel) {
     encounters.filter { it.type == selectedTab }
   }
 
-  val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = palette.accent,
-    unfocusedBorderColor = palette.border,
-    focusedContainerColor = palette.elevated,
-    unfocusedContainerColor = palette.elevated,
-    focusedTextColor = palette.textPrimary,
-    unfocusedTextColor = palette.textPrimary
-  )
+  val fieldColors = vybeTextFieldColors(palette = palette)
 
   Scaffold(
     containerColor = palette.canvas,
@@ -123,23 +116,18 @@ fun CrossedPathsScreen(viewModel: VybeViewModel) {
         .fillMaxSize()
         .padding(paddingValues)
         .navigationBarsPadding(),
-      contentPadding = PaddingValues(bottom = 24.dp)
+      contentPadding = PaddingValues(bottom = 92.dp)
     ) {
-      // Consent & Safety Banner
+      // Consent & Safety Banner (Flat divider section)
       item {
-        VybeSurfaceCard(
-          elevated = true,
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-        ) {
-          Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+          Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(
                 imageVector = Icons.Default.Lock,
                 contentDescription = null,
                 tint = palette.accentSecondary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
               )
               Spacer(modifier = Modifier.width(8.dp))
               Text(
@@ -158,6 +146,7 @@ fun CrossedPathsScreen(viewModel: VybeViewModel) {
               lineHeight = 15.sp
             )
           }
+          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
 
@@ -209,13 +198,12 @@ fun CrossedPathsScreen(viewModel: VybeViewModel) {
         }
       } else {
         items(filteredEncounters, key = { it.id }) { encounter ->
-          VybeSurfaceCard(
+          Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 6.dp)
               .testTag("encounter_card_${encounter.id}")
           ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -340,6 +328,7 @@ fun CrossedPathsScreen(viewModel: VybeViewModel) {
                 }
               }
             }
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
         }
       }

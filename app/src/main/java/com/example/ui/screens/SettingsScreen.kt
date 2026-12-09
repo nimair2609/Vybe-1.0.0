@@ -40,7 +40,6 @@ import com.example.ui.components.VybeMatchesManagerDialog
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSubScreenTopBar
-import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.theme.*
 import com.example.util.GitHubUpdater
 
@@ -106,14 +105,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
     editUserId = currentUser?.username.orEmpty()
   }
 
-  val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = palette.elevated,
-    unfocusedContainerColor = palette.elevated,
-    focusedBorderColor = palette.accent,
-    unfocusedBorderColor = palette.border,
-    focusedTextColor = palette.textPrimary,
-    unfocusedTextColor = palette.textPrimary
-  )
+  val fieldColors = com.example.ui.components.vybeTextFieldColors(palette = palette)
 
   Scaffold(
     contentWindowInsets = WindowInsets(0.dp),
@@ -566,7 +558,9 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           }
 
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
               Text(
                 "Personal & Identity Information",
                 fontFamily = PlusJakartaSansFontFamily,
@@ -660,7 +654,9 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           }
 
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
               Text(
                 "Active Logged-in Sessions",
                 fontFamily = PlusJakartaSansFontFamily,
@@ -731,8 +727,13 @@ fun SettingsScreen(viewModel: VybeViewModel) {
             }
           } else {
             items(savedPosts, key = { it.id }) { post ->
-              VybeSurfaceCard(contentPadding = PaddingValues(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
                   VybeAvatar(user = post.author, size = 40.dp)
                   Spacer(modifier = Modifier.width(12.dp))
                   Column(modifier = Modifier.weight(1f)) {
@@ -744,10 +745,14 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                       color = palette.textSecondary
                     )
                   }
-                  IconButton(onClick = { viewModel.toggleSave(post.id) }) {
+                  IconButton(
+                    onClick = { viewModel.toggleSave(post.id) },
+                    modifier = Modifier.size(48.dp)
+                  ) {
                     Icon(Icons.Default.BookmarkRemove, contentDescription = "Remove", tint = palette.danger)
                   }
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -782,8 +787,13 @@ fun SettingsScreen(viewModel: VybeViewModel) {
             }
           } else {
             items(archivedPosts, key = { it.id }) { post ->
-              VybeSurfaceCard(contentPadding = PaddingValues(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
                   Column(modifier = Modifier.weight(1f)) {
                     Text(post.caption.ifBlank { "Media Post" }, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = palette.textPrimary)
                     Text("Archived • ${post.timestamp}", fontSize = 11.sp, color = palette.textSecondary)
@@ -793,6 +803,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                     onClick = { viewModel.restoreArchivedPost(post.id) }
                   )
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -826,12 +837,13 @@ fun SettingsScreen(viewModel: VybeViewModel) {
             }
           } else {
             items(activities) { act ->
-              VybeSurfaceCard(
-                cornerRadius = VybeTokens.Radius.md,
-                contentPadding = PaddingValues(12.dp),
-                modifier = Modifier.fillMaxWidth()
-              ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
                   Icon(
                     imageVector = when (act.type) {
                       "POST_CREATED" -> Icons.Default.PostAdd
@@ -849,6 +861,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                   }
                   Text(act.timestamp, fontSize = 10.sp, color = palette.textMuted)
                 }
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -910,8 +923,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(14.dp)) {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Phone System Notifications", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
                 Text(
                   text = if (osNotifEnabled) "Active — Heads-up banners, sound & lockscreen enabled" else "Blocked — Enable in Android settings to receive phone alerts",
@@ -954,10 +966,11 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                     modifier = Modifier.weight(1f)
                   )
                 }
-              }
             }
           }
           item {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
             val isReg = diagState.registrationStatus.equals("REGISTERED", ignoreCase = true)
             val isFail = diagState.registrationStatus.equals("FAILED", ignoreCase = true)
             val isPend = diagState.registrationStatus.equals("PENDING", ignoreCase = true) || diagState.isSyncing
@@ -968,8 +981,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
               else -> palette.textSecondary
             }
 
-            VybeSurfaceCard(contentPadding = PaddingValues(14.dp)) {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
@@ -1018,14 +1030,15 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                     modifier = Modifier.weight(1f)
                   )
                 }
-              }
             }
           }
           item {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(10.dp))
             Text("Configure in-app and push notification alerts:", fontSize = 13.sp, color = palette.textSecondary)
           }
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(14.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
               NotificationSwitchRow("Direct Messages & Calls", pDm) {
                 pDm = it; persistPrefs(dm = it)
               }
@@ -1060,7 +1073,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
               Text("Your Screen Time", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
               Spacer(modifier = Modifier.height(12.dp))
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1081,7 +1094,9 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           }
 
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
               Text("Break Reminders", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
               Spacer(modifier = Modifier.height(6.dp))
               Text("Schedule a gentle reminder to step away from the screen.", fontSize = 12.sp, color = palette.textSecondary)
@@ -1116,7 +1131,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
               Text("VYBE Community Standards & Safety", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
               Spacer(modifier = Modifier.height(8.dp))
               Text(
@@ -1129,22 +1144,19 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           }
 
           item {
-            VybeSurfaceCard(
-              borderColor = palette.accentSecondary.copy(alpha = 0.35f),
-              contentPadding = PaddingValues(16.dp)
-            ) {
-              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Data Storage, Access Security & Deletion Policy", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
-                Text(
-                  text = "• Cloud Storage Architecture: Profile records, posts, comments, stories, story views, VYBE Matches, social graph edges, notifications, and messages are stored in Supabase PostgreSQL with Row Level Security (RLS) enforced per authenticated user JWT. Uploaded media files are stored in dedicated Supabase Storage buckets ('avatars', 'posts', 'stories', and 'chat-media').\n\n" +
-                    "• Private Content & Signed URLs: Private account posts/stories, VYBE Matches stories, and chat attachments use restricted Storage buckets and time-limited signed URLs so unauthorized users cannot bypass privacy rules via direct API requests.\n\n" +
-                    "• Media & Record Deletion: Deleting a post or story removes the database row (cascading associated likes, comments, and view records) and requests deletion of the corresponding Supabase Storage object.\n\n" +
-                    "• Retention, CDN & Backup Transparency: While deleted content is immediately removed from active VYBE feeds and primary Storage buckets, copies may temporarily persist in edge CDN caches until cache TTL expiration, in recipient device memory/image caches if already viewed, or in encrypted Supabase point-in-time recovery database backups until standard cloud backup rotation completes.",
-                  fontSize = 12.sp,
-                  lineHeight = 18.sp,
-                  color = palette.textSecondary
-                )
-              }
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text("Data Storage, Access Security & Deletion Policy", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
+              Text(
+                text = "• Cloud Storage Architecture: Profile records, posts, comments, stories, story views, VYBE Matches, social graph edges, notifications, and messages are stored in Supabase PostgreSQL with Row Level Security (RLS) enforced per authenticated user JWT. Uploaded media files are stored in dedicated Supabase Storage buckets ('avatars', 'posts', 'stories', and 'chat-media').\n\n" +
+                  "• Private Content & Signed URLs: Private account posts/stories, VYBE Matches stories, and chat attachments use restricted Storage buckets and time-limited signed URLs so unauthorized users cannot bypass privacy rules via direct API requests.\n\n" +
+                  "• Media & Record Deletion: Deleting a post or story removes the database row (cascading associated likes, comments, and view records) and requests deletion of the corresponding Supabase Storage object.\n\n" +
+                  "• Retention, CDN & Backup Transparency: While deleted content is immediately removed from active VYBE feeds and primary Storage buckets, copies may temporarily persist in edge CDN caches until cache TTL expiration, in recipient device memory/image caches if already viewed, or in encrypted Supabase point-in-time recovery database backups until standard cloud backup rotation completes.",
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = palette.textSecondary
+              )
             }
           }
         }
@@ -1186,7 +1198,11 @@ fun SettingsScreen(viewModel: VybeViewModel) {
             }
           } else {
             items(supportTickets, key = { it.id }) { ticket ->
-              VybeSurfaceCard(contentPadding = PaddingValues(14.dp), modifier = Modifier.fillMaxWidth()) {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(vertical = 8.dp)
+              ) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
@@ -1226,6 +1242,8 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                     }
                   }
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }
@@ -1309,10 +1327,9 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           }
 
           item {
-            VybeSurfaceCard(
-              contentPadding = PaddingValues(18.dp),
-              modifier = Modifier.fillMaxWidth()
-            ) {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
               Text(
                 text = "BORN IN INDIA. BUILT FOR THE WORLD.",
                 fontFamily = PlusJakartaSansFontFamily,
@@ -1362,11 +1379,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
           item {
-            VybeSurfaceCard(
-              borderColor = palette.accent.copy(alpha = 0.35f),
-              contentPadding = PaddingValues(16.dp)
-            ) {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
@@ -1439,12 +1452,12 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                   }
                 }
               }
-            }
           }
 
           item {
-            VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                   "Cache Reset Controls",
                   fontFamily = PlusJakartaSansFontFamily,
@@ -1523,7 +1536,6 @@ fun SettingsScreen(viewModel: VybeViewModel) {
                   }
                 }
               }
-            }
           }
         }
       }

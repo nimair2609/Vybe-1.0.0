@@ -522,6 +522,106 @@ fun VybeReelsSkeleton(
 }
 
 /**
+ * Notifications Center Skeleton (Flat divider rows)
+ */
+@Composable
+fun VybeNotificationSkeleton(
+  rowCount: Int = 6,
+  modifier: Modifier = Modifier
+) {
+  val palette = LocalVybePalette.current
+  val shimmerBrush = rememberVybeShimmerBrush()
+  Column(
+    modifier = modifier
+      .fillMaxWidth()
+      .testTag("vybe_notification_skeleton")
+  ) {
+    repeat(rowCount) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        Box(
+          modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(shimmerBrush)
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth(0.62f)
+              .height(12.dp)
+              .clip(RoundedCornerShape(4.dp))
+              .background(shimmerBrush)
+          )
+          Box(
+            modifier = Modifier
+              .fillMaxWidth(0.85f)
+              .height(10.dp)
+              .clip(RoundedCornerShape(4.dp))
+              .background(shimmerBrush)
+          )
+        }
+        Box(
+          modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(VybeTokens.Radius.sm))
+            .background(shimmerBrush)
+        )
+      }
+      HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+    }
+  }
+}
+
+/**
+ * Chat Conversation Shimmer Skeleton
+ */
+@Composable
+fun VybeChatSkeleton(
+  modifier: Modifier = Modifier
+) {
+  val shimmerBrush = rememberVybeShimmerBrush()
+  Column(
+    modifier = modifier
+      .fillMaxSize()
+      .padding(horizontal = 16.dp, vertical = 16.dp)
+      .testTag("vybe_chat_skeleton"),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
+    repeat(5) { idx ->
+      val isOutgoing = idx % 2 == 1
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom
+      ) {
+        if (!isOutgoing) {
+          Box(
+            modifier = Modifier
+              .size(26.dp)
+              .clip(CircleShape)
+              .background(shimmerBrush)
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+        }
+        Box(
+          modifier = Modifier
+            .fillMaxWidth(if (idx % 3 == 0) 0.58f else 0.72f)
+            .height(if (idx % 2 == 0) 44.dp else 36.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(shimmerBrush)
+        )
+      }
+    }
+  }
+}
+
+/**
  * Reusable Network / Error Retry State
  */
 @Composable
