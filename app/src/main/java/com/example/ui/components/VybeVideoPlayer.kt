@@ -45,8 +45,10 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.example.util.DiscontinuityTolerantAudioSink
 import com.example.util.FeedAudioController
 import com.example.util.VybeCacheManager
+import com.example.util.VybeResilientRenderersFactory
 
 enum class VideoFitMode {
   /** Scales proportionally inside container without cropping important content (ideal for landscape/portrait in stories & reels). */
@@ -114,6 +116,7 @@ fun VybeVideoPlayer(
   var isMuted by remember(videoUrl) { mutableStateOf(initialMuted) }
   var playbackError by remember(videoUrl) { mutableStateOf<String?>(null) }
   var retryNonce by remember { mutableIntStateOf(0) }
+  var audioRecoveryAttempts by remember(videoUrl) { mutableIntStateOf(0) }
 
   // Keep latest state references accessible inside async ExoPlayer callbacks
   val latestAutoPlay by rememberUpdatedState(autoPlay)
@@ -276,7 +279,8 @@ fun VybeVideoPlayer(
         .setUsage(C.USAGE_MEDIA)
         .build()
 
-      val player = ExoPlayer.Builder(context)
+      val renderersFactory = VybeResilientRenderersFactory(context)
+      val player = ExoPlayer.Builder(context, renderersFactory)
         .setMediaSourceFactory(mediaSourceFactory)
         .setAudioAttributes(audioAttrs, false)
         .build()
@@ -355,6 +359,21 @@ fun VybeVideoPlayer(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+          if (DiscontinuityTolerantAudioSink.isRecoverableAudioPlaybackError(error) && audioRecoveryAttempts < 1) {
+            audioRecoveryAttempts += 1
+            try {
+              val resumePos = player.currentPosition.coerceAtLeast(0L)
+              val shouldResume = latestAutoPlay &&
+                !latestPausedExternal &&
+                !manuallyPausedByUser &&
+                !isSystemReducedMotion &&
+                lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+              player.seekTo(resumePos)
+              player.playWhenReady = shouldResume
+              player.prepare()
+              return
+            } catch (_: Exception) {}
+          }
           isPrepared = false
           isBuffering = false
           isPlaying = false

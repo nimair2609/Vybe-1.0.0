@@ -95,15 +95,12 @@ fun VybeFullScreenLoader(
         )
       }
       Spacer(modifier = Modifier.height(16.dp))
-      Text(
-        text = "VYBE",
-        fontFamily = PlusJakartaSansFontFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 1.2.sp,
-        color = palette.textPrimary
+      VybeStylizedWordmark(
+        height = 15.dp,
+        color = palette.textPrimary,
+        letterSpacingRatio = 0.52f
       )
-      Spacer(modifier = Modifier.height(4.dp))
+      Spacer(modifier = Modifier.height(6.dp))
       Text(
         text = message,
         fontSize = 13.sp,

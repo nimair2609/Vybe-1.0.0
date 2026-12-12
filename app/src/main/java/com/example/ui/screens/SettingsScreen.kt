@@ -1291,8 +1291,13 @@ fun SettingsScreen(viewModel: VybeViewModel) {
               )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("VYBE", fontFamily = PlusJakartaSansFontFamily, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+            Spacer(modifier = Modifier.height(14.dp))
+            com.example.ui.components.VybeStylizedWordmark(
+              height = 22.dp,
+              color = palette.textPrimary,
+              letterSpacingRatio = 0.54f
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
               "Version ${GitHubUpdater.INSTALLED_VERSION}",
               fontSize = 12.sp,
@@ -1300,11 +1305,11 @@ fun SettingsScreen(viewModel: VybeViewModel) {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "AN NR NEXT PRODUCT",
+              text = "VYBE BY NR NEXT",
               fontSize = 12.sp,
               fontWeight = FontWeight.Bold,
               color = palette.accentSecondary,
-              letterSpacing = 1.2.sp
+              letterSpacing = 1.4.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(

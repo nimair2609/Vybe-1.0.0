@@ -53,6 +53,7 @@ import com.example.ui.components.StoryGradients
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VideoFitMode
 import com.example.ui.components.VybeAvatar
+import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybeLikeIcon
 import com.example.ui.components.VybeVideoPlayer
 import com.example.ui.theme.*
@@ -151,9 +152,12 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
     showMenuDropdown ||
     replyMessage.isNotEmpty()
 
-  // Mark story viewed in backend whenever active story changes
-  LaunchedEffect(currentStory.id) {
+  // Mark story viewed in backend whenever active story changes, and load genuine viewers if own story
+  LaunchedEffect(currentStory.id, isMe) {
     viewModel.markStoryViewed(currentStory.id)
+    if (isMe) {
+      viewModel.loadStoryViewers(currentStory.id)
+    }
   }
 
   val progress = remember(currentStory.id) { Animatable(0f) }
@@ -638,9 +642,10 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
           .navigationBarsPadding()
           .padding(horizontal = 14.dp, vertical = 12.dp)
       ) {
-        val totalViewersCount = remember(currentStory.id, allUsers.size) {
-          (allUsers.filter { it.id != currentUser?.id }.size.coerceAtLeast(3) + currentStory.reactionsCount)
+        val genuineViewers = remember(currentStory.id, currentStory.viewers) {
+          currentStory.viewers.filterNot { it.id.equals(currentStory.author.id, ignoreCase = true) }
         }
+        val totalViewersCount = maxOf(currentStory.viewsCount, genuineViewers.size)
 
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -695,8 +700,9 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
                 inactiveTint = Color.White
               )
               Spacer(modifier = Modifier.width(6.dp))
+              val rxCount = currentStory.reactionsCount
               Text(
-                text = "${currentStory.reactionsCount.coerceAtLeast(1)} reactions",
+                text = if (rxCount == 1) "1 reaction" else "$rxCount reactions",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontFamily = PlusJakartaSansFontFamily,
@@ -742,10 +748,11 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
     // Viewers Bottom Sheet ("Who saw")
     if (showViewersSheet) {
       val viewersSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-      val viewerCandidates = remember(allUsers, currentUser) {
-        val filtered = allUsers.filter { it.id != currentUser?.id }
-        if (filtered.isNotEmpty()) filtered else listOfNotNull(currentUser)
+      val genuineViewers = remember(currentStory.id, currentStory.viewers) {
+        currentStory.viewers.filterNot { it.id.equals(currentStory.author.id, ignoreCase = true) }
       }
+      val viewerCount = maxOf(currentStory.viewsCount, genuineViewers.size)
+      val rxCount = currentStory.reactionsCount
       ModalBottomSheet(
         onDismissRequest = { showViewersSheet = false },
         sheetState = viewersSheetState,
@@ -773,7 +780,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
                 color = SocialDarkTextPrimary
               )
               Text(
-                text = "Seen by ${viewerCandidates.size} people • ${currentStory.reactionsCount.coerceAtLeast(1)} reactions",
+                text = "Seen by $viewerCount ${if (viewerCount == 1) "person" else "people"} • $rxCount ${if (rxCount == 1) "reaction" else "reactions"}",
                 fontSize = 12.sp,
                 color = SocialDarkTextSecondary
               )
@@ -785,49 +792,57 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
 
           HorizontalDivider(color = ObsidianBorder)
 
-          LazyColumn(
-            modifier = Modifier
-              .fillMaxWidth()
-              .heightIn(max = 380.dp)
-              .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-          ) {
-            items(viewerCandidates, key = { it.id }) { viewer ->
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                VybeAvatar(user = viewer, size = 42.dp)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                      text = viewer.displayName.ifBlank { viewer.username },
-                      fontWeight = FontWeight.Bold,
-                      fontFamily = PlusJakartaSansFontFamily,
-                      color = SocialDarkTextPrimary,
-                      fontSize = 13.sp,
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis
-                    )
-                    if (viewer.isVerified) {
-                      Spacer(modifier = Modifier.width(4.dp))
-                      VerificationBadge(user = viewer)
+          if (genuineViewers.isEmpty()) {
+            VybeEmptyState(
+              icon = Icons.Default.Visibility,
+              title = if (viewerCount > 0) "$viewerCount view${if (viewerCount == 1) "" else "s"}" else "No viewers yet",
+              subtitle = if (viewerCount > 0) {
+                "Viewer details are syncing."
+              } else {
+                "People who view your story within 24h will appear here."
+              },
+              modifier = Modifier.padding(vertical = 28.dp)
+            )
+          } else {
+            LazyColumn(
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 380.dp)
+                .padding(vertical = 8.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              items(genuineViewers, key = { it.id }) { viewer ->
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  VybeAvatar(user = viewer, size = 42.dp)
+                  Spacer(modifier = Modifier.width(12.dp))
+                  Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      Text(
+                        text = viewer.displayName.ifBlank { viewer.username },
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSansFontFamily,
+                        color = SocialDarkTextPrimary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                      )
+                      if (viewer.isVerified) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        VerificationBadge(user = viewer)
+                      }
                     }
+                    Text(
+                      text = "@${viewer.username} • Viewed story",
+                      fontSize = 11.sp,
+                      color = SocialDarkTextSecondary
+                    )
                   }
-                  Text(
-                    text = "@${viewer.username} • Viewed recently",
-                    fontSize = 11.sp,
-                    color = SocialDarkTextSecondary
-                  )
                 }
-
-                VybeLikeIcon(
-                  isLiked = true,
-                  size = 18.dp
-                )
               }
             }
           }
@@ -839,15 +854,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
     if (showCommentsSheet) {
       val commentsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
       var newStoryComment by remember { mutableStateOf("") }
-      var storyCommentsList by remember {
-        mutableStateOf(
-          listOf(
-            "Loving the vibe!",
-            "This view is unreal!",
-            "Need to catch up soon!"
-          )
-        )
-      }
+      val storyCommentsList = currentStory.comments
 
       ModalBottomSheet(
         onDismissRequest = { showCommentsSheet = false },
@@ -877,7 +884,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
                 color = SocialDarkTextPrimary
               )
               Text(
-                text = "Replies and reactions to your story",
+                text = "Replies and notes on your story",
                 fontSize = 12.sp,
                 color = SocialDarkTextSecondary
               )
@@ -889,35 +896,44 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
 
           HorizontalDivider(color = ObsidianBorder)
 
-          LazyColumn(
-            modifier = Modifier
-              .fillMaxWidth()
-              .heightIn(max = 280.dp)
-              .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-          ) {
-            items(storyCommentsList) { commentText ->
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.Top
-              ) {
-                VybeAvatar(user = currentStory.author, size = 36.dp)
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text = "Story Reply",
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    color = VybeSocialVioletBright,
-                    fontSize = 12.sp
-                  )
-                  Text(
-                    text = commentText,
-                    color = SocialDarkTextPrimary,
-                    fontSize = 13.sp
-                  )
+          if (storyCommentsList.isEmpty()) {
+            VybeEmptyState(
+              icon = Icons.Default.ChatBubbleOutline,
+              title = "No comments yet",
+              subtitle = "Genuine replies and notes on this story will appear here.",
+              modifier = Modifier.padding(vertical = 24.dp)
+            )
+          } else {
+            LazyColumn(
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 280.dp)
+                .padding(vertical = 8.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              items(storyCommentsList) { commentText ->
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                  verticalAlignment = Alignment.Top
+                ) {
+                  VybeAvatar(user = currentUser ?: currentStory.author, size = 36.dp)
+                  Spacer(modifier = Modifier.width(10.dp))
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = currentUser?.displayName?.ifBlank { currentUser?.username } ?: "Note",
+                      fontWeight = FontWeight.SemiBold,
+                      fontFamily = PlusJakartaSansFontFamily,
+                      color = VybeSocialVioletBright,
+                      fontSize = 12.sp
+                    )
+                    Text(
+                      text = commentText,
+                      color = SocialDarkTextPrimary,
+                      fontSize = 13.sp
+                    )
+                  }
                 }
               }
             }
@@ -949,7 +965,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
             IconButton(
               onClick = {
                 if (newStoryComment.isNotBlank()) {
-                  storyCommentsList = storyCommentsList + newStoryComment.trim()
+                  viewModel.addStoryComment(currentStory.id, newStoryComment.trim())
                   newStoryComment = ""
                 }
               },

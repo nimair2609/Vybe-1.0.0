@@ -384,7 +384,7 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_explore").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_create").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("nav_tab_inbox").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
     composeTestRule.onNodeWithTag("home_messages_action").assertIsDisplayed()
     composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed()
@@ -468,7 +468,7 @@ class Vybe2PolishAndSeparationTest {
   }
 
   @Test
-  fun `FloatingAutoHideBottomNav renders all 4 tabs enforces 48dp touch targets and supports interactive switching`() {
+  fun `FloatingAutoHideBottomNav renders all 5 tabs enforces 48dp touch targets and supports interactive switching`() {
     val me = seedUser()
     var selectedTab by mutableStateOf(MainTab.FEED)
     var createClicks = 0
@@ -487,7 +487,7 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("main_bottom_nav").assertIsDisplayed()
-    val tags = listOf("nav_tab_feed", "nav_tab_explore", "nav_tab_create", "nav_tab_vybes")
+    val tags = listOf("nav_tab_feed", "nav_tab_explore", "nav_tab_create", "nav_tab_vybes", "nav_tab_inbox")
     tags.forEach { tag ->
       val bounds = composeTestRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
       val widthDp = (bounds.right - bounds.left).value
@@ -496,7 +496,6 @@ class Vybe2PolishAndSeparationTest {
       assertTrue("$tag height must be >= 48dp (was $heightDp)", heightDp >= 47.5f)
     }
 
-    composeTestRule.onNodeWithTag("nav_tab_inbox").assertDoesNotExist()
     composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
 
     // Click Explore
@@ -513,6 +512,11 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_vybes").performClick()
     composeTestRule.waitForIdle()
     assertEquals(MainTab.VYBES, selectedTab)
+
+    // Click Inbox
+    composeTestRule.onNodeWithTag("nav_tab_inbox").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(MainTab.INBOX, selectedTab)
   }
 
   @Test

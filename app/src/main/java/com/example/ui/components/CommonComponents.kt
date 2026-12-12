@@ -34,9 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.model.Conversation
 import com.example.data.model.LivePulseStatus
 import com.example.data.model.User
 import com.example.data.model.UserRole
+import androidx.compose.material.icons.filled.Group
 import com.example.ui.theme.*
 
 @Composable
@@ -126,6 +128,77 @@ fun VybeAvatar(
           .clip(CircleShape)
           .background(Color.White)
           .testTag("online_status_dot")
+      )
+    }
+  }
+}
+
+@Composable
+fun GroupAvatar(
+  conversation: Conversation,
+  size: Dp = 48.dp,
+  onClick: (() -> Unit)? = null
+) {
+  val palette = LocalVybePalette.current
+  val borderBrush = Brush.linearGradient(listOf(VybeSocialVioletBright, VybeGrowBlueBright))
+
+  Box(
+    modifier = Modifier
+      .size(size)
+      .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+      .testTag("group_avatar_${conversation.id}"),
+    contentAlignment = Alignment.Center
+  ) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .clip(CircleShape)
+        .background(borderBrush)
+        .padding(2.dp)
+        .clip(CircleShape)
+        .background(palette.card)
+    ) {
+      if (!conversation.groupAvatarUrl.isNullOrEmpty()) {
+        AsyncImage(
+          model = conversation.groupAvatarUrl,
+          contentDescription = conversation.groupName ?: "Group Picture",
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize()
+        )
+      } else {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF7C3AED)))),
+          contentAlignment = Alignment.Center
+        ) {
+          Icon(
+            imageVector = Icons.Default.Group,
+            contentDescription = conversation.groupName ?: "Group",
+            tint = Color.White,
+            modifier = Modifier.size((size.value * 0.52f).dp)
+          )
+        }
+      }
+    }
+
+    // Mini Group Badge at Bottom-End
+    Box(
+      modifier = Modifier
+        .size(size * 0.38f)
+        .align(Alignment.BottomEnd)
+        .clip(CircleShape)
+        .background(palette.card)
+        .padding(1.5.dp)
+        .clip(CircleShape)
+        .background(Color(0xFF6366F1)),
+      contentAlignment = Alignment.Center
+    ) {
+      Icon(
+        imageVector = Icons.Default.Group,
+        contentDescription = null,
+        tint = Color.White,
+        modifier = Modifier.size(size * 0.22f)
       )
     }
   }
@@ -436,31 +509,53 @@ fun VybeGradientButton(
 ) {
   val palette = LocalVybePalette.current
   val interactive = enabled && !isLoading
+  val shape = RoundedCornerShape(VybeTokens.Radius.md)
+  val activeGradient = Brush.horizontalGradient(
+    colors = listOf(
+      Color(0xFF0284C7),
+      Color(0xFF2563EB),
+      Color(0xFF7C3AED)
+    )
+  )
+  val disabledGradient = Brush.horizontalGradient(
+    colors = listOf(palette.elevated, palette.elevated)
+  )
+
   Button(
     onClick = onClick,
     enabled = interactive,
     modifier = modifier
-      .heightIn(min = VybeTokens.Size.buttonHeight)
-      .fillMaxWidth(),
+      .fillMaxWidth()
+      .heightIn(min = 52.dp),
     colors = ButtonDefaults.buttonColors(
       containerColor = Color.Transparent,
-      disabledContainerColor = palette.elevated
+      contentColor = Color.White,
+      disabledContainerColor = Color.Transparent,
+      disabledContentColor = palette.textMuted
     ),
-    contentPadding = PaddingValues(),
-    shape = RoundedCornerShape(VybeTokens.Radius.md)
+    elevation = ButtonDefaults.buttonElevation(
+      defaultElevation = 0.dp,
+      pressedElevation = 0.dp,
+      disabledElevation = 0.dp
+    ),
+    contentPadding = PaddingValues(0.dp),
+    shape = shape
   ) {
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .heightIn(min = VybeTokens.Size.buttonHeight)
+        .heightIn(min = 52.dp)
+        .clip(shape)
         .background(
-          brush = if (interactive || isLoading) {
-            Brush.horizontalGradient(listOf(VybeSocialViolet, VybeGrowBlue))
-          } else {
-            Brush.horizontalGradient(listOf(palette.elevated, palette.elevated))
-          },
-          shape = RoundedCornerShape(VybeTokens.Radius.md)
-        ),
+          brush = if (interactive || isLoading) activeGradient else disabledGradient,
+          shape = shape
+        )
+        .border(
+          width = 1.dp,
+          color = if (interactive || isLoading) Color.White.copy(alpha = 0.22f) else palette.border,
+          shape = shape
+        )
+        .padding(horizontal = 20.dp, vertical = 14.dp),
       contentAlignment = Alignment.Center
     ) {
       Row(
@@ -482,7 +577,8 @@ fun VybeGradientButton(
           color = if (interactive || isLoading) Color.White else palette.textMuted,
           fontFamily = PlusJakartaSansFontFamily,
           fontWeight = FontWeight.Bold,
-          fontSize = 15.sp
+          fontSize = 15.sp,
+          maxLines = 1
         )
       }
     }

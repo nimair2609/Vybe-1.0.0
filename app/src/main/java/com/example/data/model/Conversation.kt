@@ -46,6 +46,7 @@ data class Conversation(
   val isGroup: Boolean = false,
   val groupName: String? = null,
   val groupMembers: List<User> = emptyList(),
+  val groupAvatarUrl: String? = null,
   val groupAdminId: String? = null,
   val groupAdminIds: List<String> = groupAdminId?.let { listOf(it) } ?: emptyList(),
   val messages: List<DirectMessage> = emptyList(),

@@ -584,6 +584,13 @@ interface SupabaseRestApi {
     @Query("viewer_id") viewerIdFilter: String
   ): Response<List<SupabaseStoryViewDto>>
 
+  @GET("story_views")
+  suspend fun getStoryViewsForStory(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String? = null,
+    @Query("story_id") storyIdFilter: String
+  ): Response<List<SupabaseStoryViewDto>>
+
   @POST("story_views")
   suspend fun upsertStoryView(
     @Header("apikey") apiKey: String,

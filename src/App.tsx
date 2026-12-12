@@ -36,7 +36,10 @@ import { VerificationCenterModal } from './views/VerificationCenterModal';
 import { QrCodeModal } from './views/QrCodeModal';
 import { NotificationsModal } from './views/NotificationsModal';
 
+import { VybeLaunchSplash } from './components/VybeLaunchSplash';
+
 export const App: React.FC = () => {
+  const [showSplash, setShowSplash] = React.useState(true);
   const {
     appMode,
     selectedTab,
@@ -129,6 +132,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="vybe-app-shell min-h-screen bg-[var(--vybe-bg)] text-[var(--vybe-text)] flex flex-col antialiased transition-colors">
+      {showSplash && <VybeLaunchSplash onComplete={() => setShowSplash(false)} />}
       <Navbar />
 
       {/* Offline / Connection Warning Strip */}

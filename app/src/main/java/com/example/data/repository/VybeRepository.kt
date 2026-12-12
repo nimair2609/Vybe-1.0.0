@@ -2267,26 +2267,92 @@ class VybeRepository private constructor() {
    * the unviewed story tray so it never repeatedly shows as new across restarts or devices.
    */
   fun markStoryViewed(storyId: String) {
-    val myId = _currentUser.value?.id.orEmpty()
+    val me = _currentUser.value
+    val myId = me?.id.orEmpty()
+    val wasAlreadyViewed = viewedStoryIdsLocal.contains(storyId)
     viewedStoryIdsLocal = viewedStoryIdsLocal + storyId
     if (myId.isNotBlank()) {
       VybeLocalStore.get()?.saveViewedStoryIds(myId, viewedStoryIdsLocal)
     }
 
     _stories.value = _stories.value
-      .map { if (it.id == storyId) it.copy(isViewed = true) else it }
+      .map { story ->
+        if (story.id == storyId) {
+          val isAuthorViewingOwnStory = myId.isNotBlank() && story.author.id.equals(myId, ignoreCase = true)
+          val updatedViewers = if (!isAuthorViewingOwnStory && me != null && story.viewers.none { it.id.equals(myId, ignoreCase = true) }) {
+            story.viewers + me
+          } else {
+            story.viewers
+          }
+          val nextViewsCount = if (!isAuthorViewingOwnStory && !wasAlreadyViewed) {
+            maxOf(story.viewsCount + 1, updatedViewers.size)
+          } else {
+            maxOf(story.viewsCount, updatedViewers.size)
+          }
+          story.copy(
+            isViewed = true,
+            viewers = updatedViewers,
+            viewsCount = nextViewsCount
+          )
+        } else {
+          story
+        }
+      }
       .sortedWith(compareBy<Story> { it.isViewed }.thenByDescending { it.author.id == myId })
     VybeLocalStore.get()?.saveStories(_stories.value)
 
     if (supabaseRepo.isConfigured && myId.isNotBlank()) {
-      ioScope.launch {
-        supabaseRepo.markStoryViewedOnSupabase(
-          storyId = storyId,
-          viewerId = myId,
-          accessToken = SessionManager.get()?.accessToken.orEmpty()
-        )
+      val targetStory = _stories.value.firstOrNull { it.id == storyId }
+      val isAuthor = targetStory != null && targetStory.author.id.equals(myId, ignoreCase = true)
+      if (!isAuthor) {
+        ioScope.launch {
+          supabaseRepo.markStoryViewedOnSupabase(
+            storyId = storyId,
+            viewerId = myId,
+            accessToken = SessionManager.get()?.accessToken.orEmpty()
+          )
+        }
       }
     }
+  }
+
+  fun loadStoryViewers(storyId: String) {
+    if (!supabaseRepo.isConfigured || storyId.isBlank()) return
+    ioScope.launch {
+      val token = SessionManager.get()?.accessToken.orEmpty()
+      val viewerIds = supabaseRepo.fetchStoryViewerIdsOnSupabase(storyId, token)
+      if (viewerIds.isEmpty()) return@launch
+      val usersById = _allUsers.value.associateBy { it.id.lowercase() }
+      _stories.value = _stories.value.map { story ->
+        if (story.id != storyId) {
+          story
+        } else {
+          val filteredIds = viewerIds.filterNot { it.equals(story.author.id, ignoreCase = true) }
+          val resolvedUsers = filteredIds.mapNotNull { vid -> usersById[vid.lowercase()] }
+          val mergedViewers = (story.viewers + resolvedUsers)
+            .filterNot { it.id.equals(story.author.id, ignoreCase = true) }
+            .distinctBy { it.id.lowercase() }
+          story.copy(
+            viewers = mergedViewers,
+            viewsCount = maxOf(story.viewsCount, filteredIds.size, mergedViewers.size)
+          )
+        }
+      }
+      VybeLocalStore.get()?.saveStories(_stories.value)
+    }
+  }
+
+  fun addStoryComment(storyId: String, commentText: String) {
+    val clean = commentText.trim()
+    if (clean.isBlank()) return
+    _stories.value = _stories.value.map { story ->
+      if (story.id == storyId) {
+        story.copy(comments = story.comments + clean)
+      } else {
+        story
+      }
+    }
+    VybeLocalStore.get()?.saveStories(_stories.value)
   }
 
   fun toggleStoryLike(storyId: String) {
@@ -5299,6 +5365,13 @@ class VybeRepository private constructor() {
     _conversations.value = _conversations.value.map { conv ->
       if (conv.id == conversationId) conv.copy(groupMembers = conv.groupMembers.filterNot { it.id == memberUserId }) else conv
     }
+  }
+
+  fun updateGroupAvatar(conversationId: String, avatarUrl: String) {
+    _conversations.value = _conversations.value.map { conv ->
+      if (conv.id == conversationId) conv.copy(groupAvatarUrl = avatarUrl) else conv
+    }
+    VybeLocalStore.get()?.saveConversations(_conversations.value)
   }
 
   fun sendVoiceMessage(conversationId: String, durationText: String = "0:08") {

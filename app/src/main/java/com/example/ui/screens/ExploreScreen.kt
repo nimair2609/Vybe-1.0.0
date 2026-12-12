@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,8 @@ import com.example.ui.components.VybeSearchBar
 import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 import com.example.util.ProfileInputValidator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +72,18 @@ fun ExploreScreen(
   val requestedFollowUserIds by viewModel.requestedFollowUserIds.collectAsState()
   val notifications by viewModel.notifications.collectAsState()
   val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
+  val coroutineScope = rememberCoroutineScope()
+  var isPullRefreshing by remember { mutableStateOf(false) }
+
+  fun triggerRefresh() {
+    if (isPullRefreshing) return
+    isPullRefreshing = true
+    viewModel.refreshAllData()
+    coroutineScope.launch {
+      delay(650L)
+      isPullRefreshing = false
+    }
+  }
 
   val filterPills = listOf("For You", "Trending", "People", "Nearby", "Circles", "Interests")
   var selectedPill by remember { mutableStateOf("For You") }
@@ -218,179 +233,178 @@ fun ExploreScreen(
     containerColor = palette.canvas,
     contentWindowInsets = WindowInsets(0.dp),
     topBar = {
-      Surface(
-        color = palette.canvas,
-        modifier = Modifier
-          .fillMaxWidth()
-          .let { if (showTopBrandRow) it.statusBarsPadding() else it }
-      ) {
-        Column(
+      if (showTopBrandRow) {
+        Surface(
+          color = palette.canvas,
           modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .statusBarsPadding()
         ) {
           Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Column {
-              if (showTopBrandRow) {
-                VybeBrandHeaderLogo()
-                Spacer(modifier = Modifier.height(2.dp))
-              }
-              Text(
-                text = "Explore Zone",
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
-              )
-              Text(
-                text = "Discover creators, moments & spaces",
-                fontSize = 11.sp,
-                color = palette.textSecondary
-              )
-            }
-
-            if (showTopBrandRow) {
-              VybeNotificationBellButton(
-                unreadCount = unreadNotificationsCount,
-                onClick = { viewModel.navigateTo(Screen.NOTIFICATIONS) },
-                testTag = "explore_notification_bell"
-              )
-            }
+            VybeBrandHeaderLogo()
+            VybeNotificationBellButton(
+              unreadCount = unreadNotificationsCount,
+              onClick = { viewModel.navigateTo(Screen.NOTIFICATIONS) },
+              testTag = "explore_notification_bell"
+            )
           }
-
-          Spacer(modifier = Modifier.height(10.dp))
-
-          // 6 Signature Experiences Quick Access Grid
-          Column(
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("explore_six_features_header_grid"),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-              ExploreSignatureChip(
-                icon = Icons.Outlined.GraphicEq,
-                label = "UNLOAD",
-                palette = palette,
-                testTag = "explore_header_feature_unload",
-                onClick = { viewModel.navigateTo(Screen.UNLOAD_VIEW) },
-                modifier = Modifier.weight(1f)
-              )
-              ExploreSignatureChip(
-                icon = Icons.Outlined.AutoAwesome,
-                label = "UNFILTERED",
-                palette = palette,
-                testTag = "explore_header_feature_unfiltered",
-                onClick = { viewModel.navigateTo(Screen.UNFILTERED_VIEW) },
-                modifier = Modifier.weight(1f)
-              )
-              ExploreSignatureChip(
-                icon = Icons.Outlined.Psychology,
-                label = "WHAT NEXT",
-                palette = palette,
-                testTag = "explore_header_feature_what_next",
-                onClick = { viewModel.navigateTo(Screen.WHAT_NEXT_VIEW) },
-                modifier = Modifier.weight(1f)
-              )
-            }
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-              ExploreSignatureChip(
-                icon = Icons.Outlined.HourglassEmpty,
-                label = "TIME CAPSULE",
-                palette = palette,
-                testTag = "explore_header_feature_time_capsule",
-                onClick = { viewModel.navigateTo(Screen.TIME_CAPSULES_VIEW) },
-                modifier = Modifier.weight(1f)
-              )
-              ExploreSignatureChip(
-                icon = Icons.Outlined.CameraAlt,
-                label = "DOUBLE TAKE",
-                palette = palette,
-                testTag = "explore_header_feature_double_take",
-                onClick = { viewModel.navigateTo(Screen.DOUBLE_TAKE_VIEW) },
-                modifier = Modifier.weight(1f)
-              )
-              ExploreSignatureChip(
-                icon = Icons.Outlined.Explore,
-                label = "CROSSED PATHS",
-                palette = palette,
-                testTag = "explore_header_feature_crossed_paths",
-                onClick = { viewModel.selectTab(MainTab.CROSSED_PATHS) },
-                modifier = Modifier.weight(1f)
-              )
-            }
-          }
-
-          Spacer(modifier = Modifier.height(10.dp))
-
-          // Filter Pills Row
-          LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-          ) {
-            items(filterPills) { pill ->
-              val isSelected = selectedPill == pill
-              Surface(
-                color = if (isSelected) palette.accent else palette.elevated,
-                shape = RoundedCornerShape(VybeTokens.Radius.pill),
-                border = if (isSelected) null else BorderStroke(1.dp, palette.border),
-                modifier = Modifier
-                  .defaultMinSize(minHeight = 40.dp)
-                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-                  .clickable {
-                    selectedPill = pill
-                    if (isSearching) viewModel.setSearchQuery("")
-                  }
-                  .testTag("explore_pill_$pill")
-              ) {
-                Box(contentAlignment = Alignment.Center) {
-                  Text(
-                    text = pill,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) contrastingContentColor(palette.accent) else palette.textSecondary,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                  )
-                }
-              }
-            }
-          }
-
-          Spacer(modifier = Modifier.height(10.dp))
-
-          // Smart Search Bar
-          VybeSearchBar(
-            query = searchQuery,
-            onQueryChange = { viewModel.setSearchQuery(it) },
-            onSearch = { submitted ->
-              if (submitted.trim().length >= 2) viewModel.addSearchQueryToHistory(submitted)
-            },
-            placeholder = "Search people, #tags, posts, or circles...",
-            testTag = "explore_smart_search_input"
-          )
         }
       }
     }
   ) { paddingValues ->
-    LazyColumn(
+    PullToRefreshBox(
+      isRefreshing = isPullRefreshing || isSyncingFeed,
+      onRefresh = { triggerRefresh() },
       modifier = Modifier
         .fillMaxSize()
-        .padding(paddingValues),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp)
+        .padding(paddingValues)
     ) {
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+      ) {
+        item(key = "explore_scrollable_header") {
+          Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+              text = "Explore Zone",
+              fontFamily = PlusJakartaSansFontFamily,
+              fontSize = 18.sp,
+              fontWeight = FontWeight.Bold,
+              color = palette.textPrimary
+            )
+            Text(
+              text = "Discover creators, moments & spaces",
+              fontSize = 11.sp,
+              color = palette.textSecondary
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 6 Signature Experiences Quick Access Grid
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("explore_six_features_header_grid"),
+              verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+              ) {
+                ExploreSignatureChip(
+                  icon = Icons.Outlined.GraphicEq,
+                  label = "UNLOAD",
+                  palette = palette,
+                  testTag = "explore_header_feature_unload",
+                  onClick = { viewModel.navigateTo(Screen.UNLOAD_VIEW) },
+                  modifier = Modifier.weight(1f)
+                )
+                ExploreSignatureChip(
+                  icon = Icons.Outlined.AutoAwesome,
+                  label = "UNFILTERED",
+                  palette = palette,
+                  testTag = "explore_header_feature_unfiltered",
+                  onClick = { viewModel.navigateTo(Screen.UNFILTERED_VIEW) },
+                  modifier = Modifier.weight(1f)
+                )
+                ExploreSignatureChip(
+                  icon = Icons.Outlined.Psychology,
+                  label = "WHAT NEXT",
+                  palette = palette,
+                  testTag = "explore_header_feature_what_next",
+                  onClick = { viewModel.navigateTo(Screen.WHAT_NEXT_VIEW) },
+                  modifier = Modifier.weight(1f)
+                )
+              }
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+              ) {
+                ExploreSignatureChip(
+                  icon = Icons.Outlined.HourglassEmpty,
+                  label = "TIME CAPSULE",
+                  palette = palette,
+                  testTag = "explore_header_feature_time_capsule",
+                  onClick = { viewModel.navigateTo(Screen.TIME_CAPSULES_VIEW) },
+                  modifier = Modifier.weight(1f)
+                )
+                ExploreSignatureChip(
+                  icon = Icons.Outlined.CameraAlt,
+                  label = "DOUBLE TAKE",
+                  palette = palette,
+                  testTag = "explore_header_feature_double_take",
+                  onClick = { viewModel.navigateTo(Screen.DOUBLE_TAKE_VIEW) },
+                  modifier = Modifier.weight(1f)
+                )
+                ExploreSignatureChip(
+                  icon = Icons.Outlined.Explore,
+                  label = "CROSSED PATHS",
+                  palette = palette,
+                  testTag = "explore_header_feature_crossed_paths",
+                  onClick = { viewModel.selectTab(MainTab.CROSSED_PATHS) },
+                  modifier = Modifier.weight(1f)
+                )
+              }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Filter Pills Row
+            LazyRow(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              items(filterPills) { pill ->
+                val isSelected = selectedPill == pill
+                Surface(
+                  color = if (isSelected) palette.accent else palette.elevated,
+                  shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                  border = if (isSelected) null else BorderStroke(1.dp, palette.border),
+                  modifier = Modifier
+                    .defaultMinSize(minHeight = 40.dp)
+                    .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                    .clickable {
+                      selectedPill = pill
+                      if (isSearching) viewModel.setSearchQuery("")
+                    }
+                    .testTag("explore_pill_$pill")
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Text(
+                      text = pill,
+                      fontFamily = PlusJakartaSansFontFamily,
+                      fontSize = 12.sp,
+                      fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                      color = if (isSelected) contrastingContentColor(palette.accent) else palette.textSecondary,
+                      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                  }
+                }
+              }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Smart Search Bar
+            VybeSearchBar(
+              query = searchQuery,
+              onQueryChange = { viewModel.setSearchQuery(it) },
+              onSearch = { submitted ->
+                if (submitted.trim().length >= 2) viewModel.addSearchQueryToHistory(submitted)
+              },
+              placeholder = "Search people, #tags, posts, or circles...",
+              testTag = "explore_smart_search_input"
+            )
+          }
+        }
 
       if (searchHistory.isNotEmpty()) {
         item(key = "search_history_bar") {
@@ -1571,6 +1585,7 @@ fun ExploreScreen(
 
       item {
         Spacer(modifier = Modifier.height(92.dp))
+      }
       }
     }
   }

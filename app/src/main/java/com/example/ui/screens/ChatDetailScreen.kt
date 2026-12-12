@@ -61,6 +61,7 @@ import com.example.data.model.CallAvailabilityResult
 import com.example.data.model.DirectMessage
 import com.example.data.model.MessageStatus
 import com.example.ui.VybeViewModel
+import com.example.ui.components.GroupAvatar
 import com.example.ui.components.LocationPickerDialog
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VideoFitMode
@@ -275,6 +276,15 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
     }
   }
 
+  val groupDpPickerLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.PickVisualMedia()
+  ) { uri: Uri? ->
+    if (uri != null && conversation != null) {
+      val localPath = MediaUtils.copyUriToLocalCache(context, uri, "group_dp")
+      viewModel.updateGroupAvatar(conversation!!.id, localPath)
+    }
+  }
+
   val videoPickerLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.PickVisualMedia()
   ) { uri: Uri? ->
@@ -306,7 +316,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
     "CYBER_LUXE" -> VybeGrowBlueBright
     "SUNSET" -> Color(0xFFFF6B6B)
     "NEON_VIOLET" -> VybeSocialVioletBright
-    else -> palette.accent
+    else -> Color(0xFF6366F1)
   }
 
   Scaffold(
@@ -329,9 +339,19 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
         title = {
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable(enabled = !conv.isGroup) { viewModel.openUserProfile(conv.peerUser) }
+            modifier = Modifier.clickable {
+              if (conv.isGroup) {
+                showGroupMembersDialog = true
+              } else {
+                viewModel.openUserProfile(conv.peerUser)
+              }
+            }
           ) {
-            VybeAvatar(user = conv.peerUser, size = 36.dp)
+            if (conv.isGroup) {
+              GroupAvatar(conversation = conv, size = 36.dp)
+            } else {
+              VybeAvatar(user = conv.peerUser, size = 36.dp)
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Column {
               Row(
@@ -1550,6 +1570,56 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
           verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
           item {
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+              horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+              GroupAvatar(conversation = conv, size = 64.dp)
+              Spacer(modifier = Modifier.height(8.dp))
+              Text(
+                text = conv.groupName ?: "VYBE Group",
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlusJakartaSansFontFamily,
+                fontSize = 15.sp,
+                color = palette.textPrimary
+              )
+              Text(
+                text = "${conv.groupMembers.size} participants",
+                fontSize = 12.sp,
+                color = palette.textSecondary
+              )
+              if (isGroupAdmin) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                  onClick = {
+                    groupDpPickerLauncher.launch(
+                      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                  },
+                  shape = RoundedCornerShape(999.dp),
+                  border = BorderStroke(1.dp, themeAccent),
+                  modifier = Modifier.testTag("change_group_dp_button")
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.PhotoCamera,
+                    contentDescription = null,
+                    tint = themeAccent,
+                    modifier = Modifier.size(16.dp)
+                  )
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text(
+                    text = "Change Group DP",
+                    color = themeAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                  )
+                }
+              }
+            }
+            HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 4.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
               text = "Participants (${conv.groupMembers.size})",
               fontWeight = FontWeight.Bold,
@@ -1785,12 +1855,12 @@ private fun InstagramMessageBubbleItem(
     }
   }
 
-  val bubbleGradient = remember(isMe, themeAccent) {
+  val bubbleGradient = remember(isMe) {
     if (isMe) {
       Brush.linearGradient(
         colors = listOf(
-          themeAccent,
-          themeAccent.copy(alpha = 0.88f)
+          Color(0xFF2563EB),
+          Color(0xFF9333EA)
         )
       )
     } else {
@@ -1921,9 +1991,9 @@ private fun InstagramMessageBubbleItem(
               } else {
                 Modifier.background(
                   if (msg.isDeletedForEveryone) {
-                    LocalVybePalette.current.elevated.copy(alpha = 0.65f)
+                    Color(0xFF1E1E1E).copy(alpha = 0.65f)
                   } else {
-                    LocalVybePalette.current.elevated
+                    Color(0xFF262626)
                   }
                 )
               }
@@ -1987,13 +2057,13 @@ private fun InstagramMessageBubbleItem(
                     text = msg.fileName ?: "Shared Location",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = if (isMe) Color.White else MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                   )
                   if (!msg.locationCoordinates.isNullOrBlank()) {
                     Text(
                       text = msg.locationCoordinates,
                       fontSize = 10.sp,
-                      color = if (isMe) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                      color = Color.White.copy(alpha = 0.8f)
                     )
                   }
                 }
@@ -2003,8 +2073,7 @@ private fun InstagramMessageBubbleItem(
             if (msg.text.isNotEmpty()) {
               Text(
                 text = msg.text,
-                color = if (msg.isDeletedForEveryone) MaterialTheme.colorScheme.onSurfaceVariant
-                  else if (isMe) Color.White else MaterialTheme.colorScheme.onSurface,
+                color = if (msg.isDeletedForEveryone) Color.White.copy(alpha = 0.5f) else Color.White,
                 fontSize = 14.sp,
                 fontStyle = if (msg.isDeletedForEveryone) FontStyle.Italic else FontStyle.Normal
               )
@@ -2069,14 +2138,14 @@ private fun InstagramMessageBubbleItem(
               if (msg.isEdited) {
                 Text(
                   text = "edited • ",
-                  color = if (isMe) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = if (isMe) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.55f),
                   fontSize = 9.sp
                 )
               }
               val dynamicMsgTimestamp = rememberMessageTimestamp(msg.createdAtIso, msg.timestamp)
               Text(
                 text = dynamicMsgTimestamp,
-                color = if (isMe) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isMe) Color.White.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.65f),
                 fontSize = 9.sp
               )
             }

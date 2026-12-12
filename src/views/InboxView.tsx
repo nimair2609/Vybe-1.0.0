@@ -445,7 +445,7 @@ export const InboxView: React.FC = () => {
                     isFailed
                       ? 'bg-red-600/90 text-white keep-white rounded-br-sm border border-red-400'
                       : msg.isMe
-                        ? 'bg-[var(--vybe-accent)] text-white keep-white rounded-br-sm'
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white keep-white font-medium rounded-br-sm shadow-md'
                         : 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] rounded-bl-sm'
                   }`}
                 >

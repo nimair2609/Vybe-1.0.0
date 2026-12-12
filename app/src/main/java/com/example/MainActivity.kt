@@ -10,6 +10,11 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import com.example.notifications.VybeFirebaseMessagingService
 import com.example.notifications.VybeNotificationHelper
 import com.example.data.session.SessionManager
@@ -96,6 +101,11 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      splashScreen.setOnExitAnimationListener { splashScreenView ->
+        splashScreenView.remove()
+      }
+    }
     try {
       coil.Coil.setImageLoader(com.example.util.VybeCacheManager.getImageLoader(applicationContext))
     } catch (e: Throwable) {
@@ -255,39 +265,51 @@ class MainActivity : ComponentActivity() {
             OfflineStatusBanner(isOnline = isOnline)
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-              when (currentScreen) {
-                Screen.SPLASH -> SplashScreen()
-                Screen.AUTH -> AuthScreen(viewModel)
-                Screen.PASSWORD_RECOVERY -> PasswordRecoveryScreen(viewModel)
-                Screen.MAIN -> MainScreen(viewModel)
-                Screen.CHAT_DETAIL -> ChatDetailScreen(viewModel)
-                Screen.CALL_SCREEN -> CallScreen(viewModel)
-                Screen.CREATE_POST -> CreatePostScreen(viewModel)
-                Screen.CREATE_CAPSULE -> TimeCapsulesScreen(viewModel)
-                Screen.CREATE_CROSSED_PATH -> CrossedPathsScreen(viewModel)
-                Screen.SHOP_DETAIL -> ShopDetailScreen(viewModel)
-                Screen.USER_PROFILE -> UserProfileScreen(viewModel)
-                Screen.CREATOR_STUDIO -> CreatorStudioScreen(viewModel)
-                Screen.ADMIN_CONSOLE -> AdminConsoleScreen(viewModel)
-                Screen.SETTINGS -> SettingsScreen(viewModel)
-                Screen.TIME_CAPSULES_VIEW -> TimeCapsulesScreen(viewModel)
-                Screen.DOUBLE_TAKE_VIEW -> DoubleTakeScreen(viewModel)
-                Screen.UNLOAD_VIEW -> UnloadScreen(viewModel)
-                Screen.UNFILTERED_VIEW -> UnfilteredScreen(viewModel)
-                Screen.WHAT_NEXT_VIEW -> WhatNextScreen(viewModel)
-                Screen.SPIRITUAL_MODE -> SpiritualModeScreen(viewModel)
-                Screen.STORY_VIEWER -> StoryViewerScreen(viewModel)
-                Screen.NOTIFICATIONS -> NotificationCenterScreen(viewModel)
-                Screen.LIVE_STUDIO -> LiveStudioScreen(viewModel)
-                Screen.COMMUNITY_ZONE -> CommunityZoneScreen(viewModel)
-                Screen.MUSIC_TRACK_DETAIL -> MusicTrackScreen(viewModel)
-                Screen.VERIFICATION_CENTER -> VerificationCenterScreen(viewModel)
-                Screen.VYBE_CIRCLE -> {
-                  LaunchedEffect(Unit) { viewModel.openCircleWorkspace() }
-                  MainScreen(viewModel)
+              AnimatedContent(
+                targetState = currentScreen,
+                transitionSpec = {
+                  if (initialState == Screen.SPLASH || targetState == Screen.SPLASH) {
+                    fadeIn(animationSpec = tween(380)) togetherWith fadeOut(animationSpec = tween(320))
+                  } else {
+                    fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+                  }
+                },
+                label = "vybe_root_screen_transition"
+              ) { targetScreen ->
+                when (targetScreen) {
+                  Screen.SPLASH -> SplashScreen()
+                  Screen.AUTH -> AuthScreen(viewModel)
+                  Screen.PASSWORD_RECOVERY -> PasswordRecoveryScreen(viewModel)
+                  Screen.MAIN -> MainScreen(viewModel)
+                  Screen.CHAT_DETAIL -> ChatDetailScreen(viewModel)
+                  Screen.CALL_SCREEN -> CallScreen(viewModel)
+                  Screen.CREATE_POST -> CreatePostScreen(viewModel)
+                  Screen.CREATE_CAPSULE -> TimeCapsulesScreen(viewModel)
+                  Screen.CREATE_CROSSED_PATH -> CrossedPathsScreen(viewModel)
+                  Screen.SHOP_DETAIL -> ShopDetailScreen(viewModel)
+                  Screen.USER_PROFILE -> UserProfileScreen(viewModel)
+                  Screen.CREATOR_STUDIO -> CreatorStudioScreen(viewModel)
+                  Screen.ADMIN_CONSOLE -> AdminConsoleScreen(viewModel)
+                  Screen.SETTINGS -> SettingsScreen(viewModel)
+                  Screen.TIME_CAPSULES_VIEW -> TimeCapsulesScreen(viewModel)
+                  Screen.DOUBLE_TAKE_VIEW -> DoubleTakeScreen(viewModel)
+                  Screen.UNLOAD_VIEW -> UnloadScreen(viewModel)
+                  Screen.UNFILTERED_VIEW -> UnfilteredScreen(viewModel)
+                  Screen.WHAT_NEXT_VIEW -> WhatNextScreen(viewModel)
+                  Screen.SPIRITUAL_MODE -> SpiritualModeScreen(viewModel)
+                  Screen.STORY_VIEWER -> StoryViewerScreen(viewModel)
+                  Screen.NOTIFICATIONS -> NotificationCenterScreen(viewModel)
+                  Screen.LIVE_STUDIO -> LiveStudioScreen(viewModel)
+                  Screen.COMMUNITY_ZONE -> CommunityZoneScreen(viewModel)
+                  Screen.MUSIC_TRACK_DETAIL -> MusicTrackScreen(viewModel)
+                  Screen.VERIFICATION_CENTER -> VerificationCenterScreen(viewModel)
+                  Screen.VYBE_CIRCLE -> {
+                    LaunchedEffect(Unit) { viewModel.openCircleWorkspace() }
+                    MainScreen(viewModel)
+                  }
+                  Screen.VYBE_GROW -> GrowScreen(viewModel)
+                  Screen.NOTIFICATION_DIAGNOSTICS -> NotificationDiagnosticScreen(viewModel)
                 }
-                Screen.VYBE_GROW -> GrowScreen(viewModel)
-                Screen.NOTIFICATION_DIAGNOSTICS -> NotificationDiagnosticScreen(viewModel)
               }
 
               // Floating Upload Status Banner positioned cleanly below the top header

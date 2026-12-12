@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import com.example.data.model.CallAvailabilityResult
 import com.example.data.model.Conversation
 import com.example.data.model.User
 import com.example.ui.VybeViewModel
+import com.example.ui.components.GroupAvatar
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeEmptyState
@@ -39,6 +41,8 @@ import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 import com.example.util.rememberMessageTimestamp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +59,18 @@ fun InboxScreen(
   var currentTab by remember { mutableStateOf("Chats") }
   var searchQuery by remember { mutableStateOf("") }
   val inboxListState = rememberLazyListState()
+  val coroutineScope = rememberCoroutineScope()
+  var isPullRefreshing by remember { mutableStateOf(false) }
+
+  fun triggerRefresh() {
+    if (isPullRefreshing) return
+    isPullRefreshing = true
+    viewModel.refreshAllData()
+    coroutineScope.launch {
+      delay(650L)
+      isPullRefreshing = false
+    }
+  }
 
   // New Chat / Group modal state
   var showNewChatModal by remember { mutableStateOf(false) }
@@ -111,84 +127,163 @@ fun InboxScreen(
     containerColor = palette.canvas,
     contentWindowInsets = WindowInsets(0.dp),
     topBar = {
-      Surface(color = palette.canvas) {
-        Column(modifier = if (embeddedInMainScreen) Modifier else Modifier.statusBarsPadding()) {
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .heightIn(min = VybeTokens.Size.topBarHeight)
-              .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-          ) {
-            Column {
-              Text(
-                text = "Messages",
-                fontFamily = PlusJakartaSansFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
-                color = palette.textPrimary
-              )
-              val activeCount = conversations.count { !it.isHidden }
-              Text(
-                text = "$activeCount conversations",
-                fontSize = 11.sp,
-                color = palette.textMuted
-              )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              IconButton(
-                onClick = { viewModel.refreshAllData() },
-                modifier = Modifier
-                  .size(48.dp)
-                  .testTag("inbox_refresh_button")
-              ) {
-                Icon(
-                  Icons.Default.Refresh,
-                  contentDescription = "Sync Messages",
-                  tint = palette.textSecondary
+      if (!embeddedInMainScreen) {
+        Surface(color = palette.canvas) {
+          Column(modifier = Modifier.statusBarsPadding()) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = VybeTokens.Size.topBarHeight)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Column {
+                Text(
+                  text = "Messages",
+                  fontFamily = PlusJakartaSansFontFamily,
+                  fontWeight = FontWeight.ExtraBold,
+                  fontSize = 22.sp,
+                  color = palette.textPrimary
+                )
+                val activeCount = conversations.count { !it.isHidden }
+                Text(
+                  text = "$activeCount conversations",
+                  fontSize = 11.sp,
+                  color = palette.textMuted
                 )
               }
-              Spacer(modifier = Modifier.width(4.dp))
-              Surface(
-                color = palette.accent,
-                shape = CircleShape,
-                modifier = Modifier
-                  .size(40.dp)
-                  .clip(CircleShape)
-                  .clickable {
-                    searchUserInput = ""
-                    groupNameInput = ""
-                    newGroupMode = false
-                    newChatError = null
-                    selectedGroupMembers.clear()
-                    showNewChatModal = true
-                  }
-                  .testTag("new_chat_button")
-              ) {
-                Box(contentAlignment = Alignment.Center) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                  onClick = { viewModel.refreshAllData() },
+                  modifier = Modifier
+                    .size(48.dp)
+                    .testTag("inbox_refresh_button")
+                ) {
                   Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "New Message",
-                    tint = contrastingContentColor(palette.accent),
-                    modifier = Modifier.size(18.dp)
+                    Icons.Default.Refresh,
+                    contentDescription = "Sync Messages",
+                    tint = palette.textSecondary
                   )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Surface(
+                  color = palette.accent,
+                  shape = CircleShape,
+                  modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable {
+                      searchUserInput = ""
+                      groupNameInput = ""
+                      newGroupMode = false
+                      newChatError = null
+                      selectedGroupMembers.clear()
+                      showNewChatModal = true
+                    }
+                    .testTag("new_chat_button")
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                      Icons.Default.Edit,
+                      contentDescription = "New Message",
+                      tint = contrastingContentColor(palette.accent),
+                      modifier = Modifier.size(18.dp)
+                    )
+                  }
                 }
               }
             }
+            HorizontalDivider(thickness = 0.8.dp, color = palette.border)
           }
-          HorizontalDivider(thickness = 0.8.dp, color = palette.border)
         }
       }
     }
   ) { paddingValues ->
-    LazyColumn(
-      state = inboxListState,
+    PullToRefreshBox(
+      isRefreshing = isPullRefreshing || isSyncingFeed,
+      onRefresh = { triggerRefresh() },
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
-        .testTag("inbox_conversations_list")
     ) {
+      LazyColumn(
+        state = inboxListState,
+        modifier = Modifier
+          .fillMaxSize()
+          .testTag("inbox_conversations_list")
+      ) {
+        if (embeddedInMainScreen) {
+          item(key = "inbox_scrollable_header") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .heightIn(min = VybeTokens.Size.topBarHeight)
+                  .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+              ) {
+                Column {
+                  Text(
+                    text = "Messages",
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 22.sp,
+                    color = palette.textPrimary
+                  )
+                  val activeCount = conversations.count { !it.isHidden }
+                  Text(
+                    text = "$activeCount conversations",
+                    fontSize = 11.sp,
+                    color = palette.textMuted
+                  )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  IconButton(
+                    onClick = { triggerRefresh() },
+                    modifier = Modifier
+                      .size(48.dp)
+                      .testTag("inbox_refresh_button")
+                  ) {
+                    Icon(
+                      Icons.Default.Refresh,
+                      contentDescription = "Sync Messages",
+                      tint = palette.textSecondary
+                    )
+                  }
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Surface(
+                    color = palette.accent,
+                    shape = CircleShape,
+                    modifier = Modifier
+                      .size(40.dp)
+                      .clip(CircleShape)
+                      .clickable {
+                        searchUserInput = ""
+                        groupNameInput = ""
+                        newGroupMode = false
+                        newChatError = null
+                        selectedGroupMembers.clear()
+                        showNewChatModal = true
+                      }
+                      .testTag("new_chat_button")
+                  ) {
+                    Box(contentAlignment = Alignment.Center) {
+                      Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "New Message",
+                        tint = contrastingContentColor(palette.accent),
+                        modifier = Modifier.size(18.dp)
+                      )
+                    }
+                  }
+                }
+              }
+              HorizontalDivider(thickness = 0.8.dp, color = palette.border)
+            }
+          }
+        }
       // Search Bar
       item(key = "inbox_search_bar") {
         Box(
@@ -403,11 +498,18 @@ fun InboxScreen(
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Box {
-                  VybeAvatar(
-                    user = conv.peerUser,
-                    size = 48.dp,
-                    showPulseDot = !conv.isGroup && !conv.isBlocked
-                  )
+                  if (conv.isGroup) {
+                    GroupAvatar(
+                      conversation = conv,
+                      size = 48.dp
+                    )
+                  } else {
+                    VybeAvatar(
+                      user = conv.peerUser,
+                      size = 48.dp,
+                      showPulseDot = !conv.isBlocked
+                    )
+                  }
                   if (conv.unreadCount > 0) {
                     Surface(
                       shape = CircleShape,
@@ -580,6 +682,7 @@ fun InboxScreen(
 
       item(key = "inbox_bottom_spacer") {
         Spacer(modifier = Modifier.height(88.dp))
+      }
       }
     }
   }

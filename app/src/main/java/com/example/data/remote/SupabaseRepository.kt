@@ -2857,6 +2857,28 @@ class SupabaseRepository {
     }
   }
 
+  suspend fun fetchStoryViewerIdsOnSupabase(
+    storyId: String,
+    accessToken: String = ""
+  ): List<String> = withContext(Dispatchers.IO) {
+    if (!isConfigured || storyId.isBlank()) return@withContext emptyList()
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext emptyList()
+    try {
+      val resp = SupabaseNetworkClient.restApi.getStoryViewsForStory(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        storyIdFilter = "eq.$storyId"
+      )
+      if (resp.isSuccessful) {
+        resp.body().orEmpty().map { it.viewerId }.distinct()
+      } else {
+        emptyList()
+      }
+    } catch (_: Exception) {
+      emptyList()
+    }
+  }
+
   suspend fun deleteStoryOnSupabase(
     storyId: String,
     storagePathOrUrl: String? = null,

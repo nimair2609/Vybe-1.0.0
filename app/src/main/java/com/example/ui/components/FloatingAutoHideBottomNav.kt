@@ -26,15 +26,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +57,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.User
 import com.example.ui.MainTab
 import kotlinx.coroutines.delay
@@ -64,7 +69,7 @@ import kotlinx.coroutines.delay
  *
  * 1. Expanded Navigation:
  *    - Floating black pill capsule centered near the bottom
- *    - 4 items: Home, Explore, Create Post, Vybes (Reels)
+ *    - 5 items: Home, Explore, Create Post, Vybes (Reels), Inbox
  *    - Active item has a subtle dark-grey circular highlight; all items meet >= 48dp touch target size
  * 2. Automatic Collapse:
  *    - After [inactivityTimeoutSeconds] (default 20s, clamped to 15..30s), collapses into a small circular floating dot
@@ -124,7 +129,7 @@ fun FloatingAutoHideBottomNav(
   )
 
   val pillWidth by animateDpAsState(
-    targetValue = if (isCollapsed) 56.dp else 296.dp,
+    targetValue = if (isCollapsed) 56.dp else 352.dp,
     animationSpec = dpSpringSpec,
     label = "nav_pill_width"
   )
@@ -135,7 +140,7 @@ fun FloatingAutoHideBottomNav(
     modifier = modifier
       .fillMaxWidth()
       .windowInsetsPadding(WindowInsets.navigationBars)
-      .padding(bottom = 16.dp, start = 14.dp, end = 14.dp)
+      .padding(bottom = 16.dp, start = 12.dp, end = 12.dp)
       .testTag("main_bottom_nav"),
     contentAlignment = BiasAlignment(horizontalBias = horizontalBias, verticalBias = 1f)
   ) {
@@ -194,11 +199,29 @@ fun FloatingAutoHideBottomNav(
               tint = Color.White,
               modifier = Modifier.size(24.dp)
             )
+            MainTab.INBOX -> Icon(
+              imageVector = Icons.Filled.ChatBubble,
+              contentDescription = "Expand Inbox",
+              tint = Color.White,
+              modifier = Modifier.size(24.dp)
+            )
             else -> Icon(
               imageVector = Icons.Filled.Home,
               contentDescription = "Expand Navigation",
               tint = Color.White,
               modifier = Modifier.size(24.dp)
+            )
+          }
+
+          // Unread indicator dot on collapsed pill
+          if (unreadMessagesCount > 0) {
+            Box(
+              modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-8).dp, y = 8.dp)
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFEF4444))
             )
           }
 
@@ -213,11 +236,11 @@ fun FloatingAutoHideBottomNav(
           )
         }
       } else {
-        // Expanded state: floating pill with 4 navigation items: Home, Explore, Create, Vybes
+        // Expanded state: floating pill with 5 navigation items: Home, Explore, Create, Vybes, Inbox
         Row(
           modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 6.dp),
           horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically
         ) {
@@ -276,6 +299,21 @@ fun FloatingAutoHideBottomNav(
               onSelectTab(MainTab.VYBES)
             }
           )
+
+          // 5. Inbox
+          FloatingNavItem(
+            index = 4,
+            selected = selectedTab == MainTab.INBOX,
+            selectedIcon = Icons.Filled.ChatBubble,
+            unselectedIcon = Icons.Outlined.ChatBubbleOutline,
+            contentDescription = "Inbox",
+            testTag = "nav_tab_inbox",
+            badgeCount = unreadMessagesCount,
+            onClick = {
+              registerInteraction()
+              onSelectTab(MainTab.INBOX)
+            }
+          )
         }
       }
     }
@@ -290,6 +328,7 @@ private fun FloatingNavItem(
   unselectedIcon: ImageVector,
   contentDescription: String,
   testTag: String,
+  badgeCount: Int = 0,
   onClick: () -> Unit
 ) {
   val itemAlpha by animateFloatAsState(
@@ -331,5 +370,25 @@ private fun FloatingNavItem(
       tint = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
       modifier = Modifier.size(23.dp)
     )
+
+    if (badgeCount > 0) {
+      Box(
+        modifier = Modifier
+          .align(Alignment.TopEnd)
+          .offset(x = 2.dp, y = (-2).dp)
+          .size(if (badgeCount > 9) 18.dp else 16.dp)
+          .clip(CircleShape)
+          .background(Color(0xFFEF4444)),
+        contentAlignment = Alignment.Center
+      ) {
+        Text(
+          text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+          color = Color.White,
+          fontSize = 9.sp,
+          fontWeight = FontWeight.Bold,
+          lineHeight = 9.sp
+        )
+      }
+    }
   }
 }

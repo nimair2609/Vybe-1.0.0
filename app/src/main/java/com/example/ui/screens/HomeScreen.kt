@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +86,17 @@ fun HomeScreen(
   var showMatchesDialog by remember { mutableStateOf(false) }
   var showStoryCreateSheet by remember { mutableStateOf(false) }
   var showLivePulseDialog by remember { mutableStateOf(false) }
+  var isPullRefreshing by remember { mutableStateOf(false) }
+
+  fun triggerRefresh() {
+    if (isPullRefreshing) return
+    isPullRefreshing = true
+    viewModel.refreshAllData()
+    coroutineScope.launch {
+      kotlinx.coroutines.delay(650L)
+      isPullRefreshing = false
+    }
+  }
 
   val unreadNotificationsCount = remember(notifications) {
     notifications.count { !it.isRead }
@@ -124,15 +136,15 @@ fun HomeScreen(
     containerColor = palette.canvas,
     contentWindowInsets = WindowInsets(0.dp),
     topBar = {
-      Surface(
-        color = palette.canvas,
-        modifier = Modifier
-          .fillMaxWidth()
-          .let { if (showTopHeader) it.statusBarsPadding() else it }
-          .testTag("home_top_bar")
-      ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-          if (showTopHeader) {
+      if (showTopHeader) {
+        Surface(
+          color = palette.canvas,
+          modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .testTag("home_top_bar")
+        ) {
+          Column(modifier = Modifier.fillMaxWidth()) {
             Row(
               modifier = Modifier
                 .fillMaxWidth()
@@ -170,211 +182,225 @@ fun HomeScreen(
                 }
               }
             }
-          } else {
-            Spacer(modifier = Modifier.height(6.dp))
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
           }
-
-          // Compact status strip: Live Pulse + Quick Actions (Messages & Create)
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 16.dp)
-              .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            val pulse = currentUser?.livePulse ?: LivePulseStatus.OPEN_TO_CHAT
-            Surface(
-              color = palette.elevated,
-              border = BorderStroke(1.dp, palette.border),
-              shape = RoundedCornerShape(VybeTokens.Radius.pill),
-              modifier = Modifier
-                .weight(1f, fill = false)
-                .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-                .clickable { showLivePulseDialog = true }
-                .testTag("home_live_pulse_badge")
-            ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                Box(
-                  modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(
-                      if (pulse != LivePulseStatus.NONE && pulse != LivePulseStatus.QUIET_TIME) palette.success else palette.textMuted
-                    )
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                  imageVector = livePulseOutlineIcon(pulse),
-                  contentDescription = null,
-                  tint = palette.textSecondary,
-                  modifier = Modifier.size(13.dp)
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                  text = pulse.label,
-                  fontFamily = InterFontFamily,
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = palette.textSecondary,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              Surface(
-                color = palette.elevated,
-                shape = RoundedCornerShape(VybeTokens.Radius.pill),
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier
-                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-                  .clickable { viewModel.selectTab(MainTab.INBOX) }
-                  .testTag("home_messages_action")
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.Forum,
-                    contentDescription = "Messages",
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(14.dp)
-                  )
-                  Text(
-                    text = "Messages",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary,
-                    maxLines = 1
-                  )
-                  if (unreadMessagesCount > 0) {
-                    Box(
-                      contentAlignment = Alignment.Center,
-                      modifier = Modifier
-                        .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
-                        .clip(CircleShape)
-                        .background(palette.danger)
-                        .padding(horizontal = 4.dp)
-                    ) {
-                      Text(
-                        text = if (unreadMessagesCount > 99) "99+" else unreadMessagesCount.toString(),
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
-                      )
-                    }
-                  }
-                }
-              }
-
-              Surface(
-                color = palette.accent.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(VybeTokens.Radius.pill),
-                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
-                modifier = Modifier
-                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-                  .clickable { viewModel.navigateTo(Screen.CREATE_POST) }
-                  .testTag("home_create_action")
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.AddCircleOutline,
-                    contentDescription = "Create",
-                    tint = palette.accent,
-                    modifier = Modifier.size(15.dp)
-                  )
-                  Text(
-                    text = "New Post",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.accent,
-                    maxLines = 1
-                  )
-                }
-              }
-            }
-          }
-
-          // VYBE Home Feed 2.0 Mode Switcher (FOR_YOU, FOLLOWING, TRENDING) - Centered full-width tabs
-          val feedModes = listOf(
-            "FOR_YOU" to "For You",
-            "FOLLOWING" to "Following",
-            "TRENDING" to "Trending"
-          )
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .background(palette.canvas)
-              .testTag("home_feed_mode_selector"),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            feedModes.forEach { (modeKey, label) ->
-              val isSelected = (feedMode == modeKey) || (feedMode.isBlank() && modeKey == "FOR_YOU")
-              Column(
-                modifier = Modifier
-                  .weight(1f)
-                  .defaultMinSize(minHeight = 44.dp)
-                  .clickable { viewModel.setFeedMode(modeKey) }
-                  .testTag("feed_mode_$modeKey"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-              ) {
-                Box(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 11.dp),
-                  contentAlignment = Alignment.Center
-                ) {
-                  Text(
-                    text = label,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) palette.textPrimary else palette.textSecondary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                  )
-                }
-                Box(
-                  modifier = Modifier
-                    .fillMaxWidth(0.55f)
-                    .height(2.dp)
-                    .background(if (isSelected) palette.textPrimary else Color.Transparent)
-                )
-              }
-            }
-          }
-          HorizontalDivider(thickness = 0.6.dp, color = palette.border)
         }
       }
     }
   ) { paddingValues ->
-    LazyColumn(
+    PullToRefreshBox(
+      isRefreshing = isPullRefreshing || isSyncingFeed,
+      onRefresh = { triggerRefresh() },
       modifier = Modifier
         .fillMaxSize()
         .background(palette.canvas)
-        .padding(paddingValues),
-      contentPadding = PaddingValues(vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp)
+        .padding(paddingValues)
     ) {
+      LazyColumn(
+        modifier = Modifier
+          .fillMaxSize()
+          .background(palette.canvas),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+
+        // --- SCROLLABLE QUICK STRIP + FEED MODE SWITCHER (Scrolls smoothly with whole screen) ---
+        item(key = "home_status_and_mode_tabs") {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .background(palette.canvas)
+          ) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              val pulse = currentUser?.livePulse ?: LivePulseStatus.OPEN_TO_CHAT
+              Surface(
+                color = palette.elevated,
+                border = BorderStroke(1.dp, palette.border),
+                shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                modifier = Modifier
+                  .weight(1f, fill = false)
+                  .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                  .clickable { showLivePulseDialog = true }
+                  .testTag("home_live_pulse_badge")
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .size(7.dp)
+                      .clip(CircleShape)
+                      .background(
+                        if (pulse != LivePulseStatus.NONE && pulse != LivePulseStatus.QUIET_TIME) palette.success else palette.textMuted
+                      )
+                  )
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Icon(
+                    imageVector = livePulseOutlineIcon(pulse),
+                    contentDescription = null,
+                    tint = palette.textSecondary,
+                    modifier = Modifier.size(13.dp)
+                  )
+                  Spacer(modifier = Modifier.width(5.dp))
+                  Text(
+                    text = pulse.label,
+                    fontFamily = InterFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                  )
+                }
+              }
+
+              Spacer(modifier = Modifier.width(8.dp))
+
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                Surface(
+                  color = palette.elevated,
+                  shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                  border = BorderStroke(1.dp, palette.border),
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                    .clickable { viewModel.selectTab(MainTab.INBOX) }
+                    .testTag("home_messages_action")
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.Forum,
+                      contentDescription = "Messages",
+                      tint = palette.textPrimary,
+                      modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                      text = "Messages",
+                      fontFamily = PlusJakartaSansFontFamily,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.SemiBold,
+                      color = palette.textPrimary,
+                      maxLines = 1
+                    )
+                    if (unreadMessagesCount > 0) {
+                      Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                          .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
+                          .clip(CircleShape)
+                          .background(palette.danger)
+                          .padding(horizontal = 4.dp)
+                      ) {
+                        Text(
+                          text = if (unreadMessagesCount > 99) "99+" else unreadMessagesCount.toString(),
+                          color = Color.White,
+                          fontSize = 9.sp,
+                          fontWeight = FontWeight.Bold
+                        )
+                      }
+                    }
+                  }
+                }
+
+                Surface(
+                  color = palette.accent.copy(alpha = 0.14f),
+                  shape = RoundedCornerShape(VybeTokens.Radius.pill),
+                  border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+                    .clickable { viewModel.navigateTo(Screen.CREATE_POST) }
+                    .testTag("home_create_action")
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.AddCircleOutline,
+                      contentDescription = "Create",
+                      tint = palette.accent,
+                      modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                      text = "New Post",
+                      fontFamily = PlusJakartaSansFontFamily,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = palette.accent,
+                      maxLines = 1
+                    )
+                  }
+                }
+              }
+            }
+
+            // VYBE Home Feed 2.0 Mode Switcher (FOR_YOU, FOLLOWING, TRENDING) - Centered full-width tabs
+            val feedModes = listOf(
+              "FOR_YOU" to "For You",
+              "FOLLOWING" to "Following",
+              "TRENDING" to "Trending"
+            )
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .background(palette.canvas)
+                .testTag("home_feed_mode_selector"),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              feedModes.forEach { (modeKey, label) ->
+                val isSelected = (feedMode == modeKey) || (feedMode.isBlank() && modeKey == "FOR_YOU")
+                Column(
+                  modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 44.dp)
+                    .clickable { viewModel.setFeedMode(modeKey) }
+                    .testTag("feed_mode_$modeKey"),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.Center
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = label,
+                      fontFamily = PlusJakartaSansFontFamily,
+                      fontSize = 13.sp,
+                      fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                      color = if (isSelected) palette.textPrimary else palette.textSecondary,
+                      textAlign = TextAlign.Center,
+                      maxLines = 1
+                    )
+                  }
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth(0.55f)
+                      .height(2.dp)
+                      .background(if (isSelected) palette.textPrimary else Color.Transparent)
+                  )
+                }
+              }
+            }
+            HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+          }
+        }
 
       // --- SCROLLABLE STORY CAROUSEL ---
       item(key = "home_story_carousel") {
@@ -1113,6 +1139,7 @@ fun HomeScreen(
 
       item {
         Spacer(modifier = Modifier.height(92.dp))
+      }
       }
     }
   }

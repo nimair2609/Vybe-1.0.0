@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ import com.example.util.ProfileInputValidator
 import com.example.util.QrCodeGenerator
 import com.example.util.TimestampUtils
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -341,16 +343,34 @@ fun UserProfileScreen(
     }
   }
 
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  var isPullRefreshing by remember { mutableStateOf(false) }
+
+  fun triggerRefresh() {
+    if (isPullRefreshing) return
+    isPullRefreshing = true
+    viewModel.refreshAllData()
+    coroutineScope.launch {
+      delay(650L)
+      isPullRefreshing = false
+    }
+  }
+
   Scaffold(
     snackbarHost = { SnackbarHost(snackbarHostState) },
     containerColor = palette.canvas,
     contentWindowInsets = WindowInsets(0.dp)
   ) { paddingValues ->
-    LazyColumn(
+    PullToRefreshBox(
+      isRefreshing = isPullRefreshing || isSyncingFeed,
+      onRefresh = { triggerRefresh() },
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
     ) {
+      LazyColumn(
+        modifier = Modifier.fillMaxSize()
+      ) {
 
       // ==========================================
       // SECTION 1: COVER BANNER & TOP NAV OVERLAY
@@ -1275,6 +1295,7 @@ fun UserProfileScreen(
 
       item {
         Spacer(modifier = Modifier.height(92.dp))
+      }
       }
     }
   }

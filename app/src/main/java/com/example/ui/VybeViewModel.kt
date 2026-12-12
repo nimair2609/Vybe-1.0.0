@@ -1332,6 +1332,8 @@ class VybeViewModel : ViewModel() {
   )
 
   fun markStoryViewed(storyId: String) = repository.markStoryViewed(storyId)
+  fun loadStoryViewers(storyId: String) = repository.loadStoryViewers(storyId)
+  fun addStoryComment(storyId: String, commentText: String) = repository.addStoryComment(storyId, commentText)
   fun toggleStoryLike(storyId: String) = repository.toggleStoryLike(storyId)
   fun reactToStory(storyId: String, reaction: VybeReaction) = repository.reactToStory(storyId, reaction)
   fun deleteStory(storyId: String) = repository.deleteStory(storyId)
@@ -1366,6 +1368,7 @@ class VybeViewModel : ViewModel() {
   fun removeGroupMember(convId: String, userId: String) = repository.removeGroupMember(convId, userId)
   fun sendVoiceMessage(convId: String, duration: String = "0:08") = repository.sendVoiceMessage(convId, duration)
   fun createGroupConversation(name: String, members: List<User>) = repository.createGroupConversation(name, members)
+  fun updateGroupAvatar(convId: String, avatarUrl: String) = repository.updateGroupAvatar(convId, avatarUrl)
   fun updateChatNickname(convId: String, nickname: String) = repository.updateChatNickname(convId, nickname)
   fun updateChatTheme(convId: String, theme: String) = repository.updateChatTheme(convId, theme)
   fun retrySendMessage(convId: String, messageIdOrClientId: String) = repository.retrySendMessage(convId, messageIdOrClientId)

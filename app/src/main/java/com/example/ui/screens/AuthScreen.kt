@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.example.ui.VybeViewModel
 import com.example.ui.components.VybeGradientButton
+import com.example.ui.components.VybeStylizedWordmark
 import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 
@@ -206,12 +207,12 @@ fun AuthScreen(viewModel: VybeViewModel) {
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center
     ) {
-      Spacer(modifier = Modifier.height(36.dp))
+      Spacer(modifier = Modifier.height(20.dp))
 
       // Official Logo & Header
       Box(
         modifier = Modifier
-          .size(72.dp)
+          .size(64.dp)
           .clip(RoundedCornerShape(VybeTokens.Radius.lg))
       ) {
         androidx.compose.foundation.Image(
@@ -221,23 +222,23 @@ fun AuthScreen(viewModel: VybeViewModel) {
         )
       }
 
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(12.dp))
 
-      Text(
-        text = "VYBE",
-        fontFamily = PlusJakartaSansFontFamily,
-        style = MaterialTheme.typography.displayMedium,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 1.sp,
-        color = palette.textPrimary
+      VybeStylizedWordmark(
+        height = 22.dp,
+        color = palette.textPrimary,
+        letterSpacingRatio = 0.54f,
+        modifier = Modifier.testTag("auth_brand_wordmark")
       )
 
+      Spacer(modifier = Modifier.height(6.dp))
+
       Text(
-        text = "CONNECT • SHARE • GROW",
+        text = "BY NR NEXT",
         fontFamily = PlusJakartaSansFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 2.sp,
         color = palette.accentSecondary
       )
 

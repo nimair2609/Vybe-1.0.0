@@ -478,7 +478,7 @@ export const StoryViewerModal: React.FC = () => {
                 transform: 'translate(-50%, -50%)',
                 color: ov.color || '#FFFFFF'
               }}
-              className="absolute z-20 px-3 py-1 rounded-xl bg-black/55 backdrop-blur-sm text-sm font-extrabold pointer-events-none shadow-lg"
+              className="absolute z-20 px-3 py-1 rounded-xl bg-black/55 backdrop-blur-sm text-sm font-extrabold pointer-events-none shadow-lg whitespace-nowrap"
             >
               {ov.text}
             </div>

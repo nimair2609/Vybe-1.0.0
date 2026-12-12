@@ -271,4 +271,91 @@ class VybePriorityReleaseFixesTest {
     assertArrayEquals("preserveRawBytes=true must upload exact original camera bytes", rawBytes, prepared!!.bytes)
     rawFile.delete()
   }
+
+  @Test
+  fun `AuthScreen renders visible high contrast Login button and upgraded VYBE wordmark`() {
+    val vm = VybeViewModel()
+    composeTestRule.setContent {
+      VybeTheme(darkTheme = true) {
+        com.example.ui.screens.AuthScreen(viewModel = vm)
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("auth_brand_wordmark").assertIsDisplayed()
+    composeTestRule.onNodeWithText("VYBE").assertIsDisplayed()
+    composeTestRule.onNodeWithText("BY NR NEXT").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("auth_submit_button")
+      .performScrollTo()
+      .assertIsDisplayed()
+      .assertHasClickAction()
+    composeTestRule.onNodeWithText("Log In to VYBE").assertIsDisplayed()
+  }
+
+  @Test
+  fun `SplashScreen displays BY NR NEXT attribution and VYBE wordmark semantics`() {
+    composeTestRule.setContent {
+      VybeTheme(darkTheme = true) {
+        SplashScreen()
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("splash_wordmark").assertIsDisplayed()
+    composeTestRule.onNodeWithText("VYBE").assertIsDisplayed()
+    composeTestRule.onNodeWithText("BY NR NEXT").assertIsDisplayed()
+    composeTestRule.onNodeWithText("PROUDLY MADE IN INDIA").assertIsDisplayed()
+  }
+
+  @Test
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  fun `DiscontinuityTolerantAudioSink suppresses UnexpectedDiscontinuityException while forwarding real errors`() {
+    val delegate = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).build()
+    val resilientSink = com.example.util.DiscontinuityTolerantAudioSink(delegate)
+    var capturedListener: androidx.media3.exoplayer.audio.AudioSink.Listener? = null
+    val recordedErrors = mutableListOf<Exception>()
+
+    val spyListener = object : androidx.media3.exoplayer.audio.AudioSink.Listener {
+      override fun onPositionDiscontinuity() {}
+      override fun onUnderrun(bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {}
+      override fun onSkipSilenceEnabledChanged(skipSilenceEnabled: Boolean) {}
+      override fun onOffloadBufferEmptying() {}
+      override fun onOffloadBufferFull() {}
+      override fun onAudioSinkError(audioSinkError: Exception) {
+        recordedErrors.add(audioSinkError)
+      }
+    }
+
+    // Verify helper detects wrapped discontinuity exceptions and write failures
+    val discontinuity = androidx.media3.exoplayer.audio.AudioSink.UnexpectedDiscontinuityException(
+      1000000371519L,
+      1000000163900L
+    )
+    assertTrue(com.example.util.DiscontinuityTolerantAudioSink.isAudioDiscontinuity(discontinuity))
+    assertTrue(com.example.util.DiscontinuityTolerantAudioSink.isAudioDiscontinuity(RuntimeException("wrapped", discontinuity)))
+    assertFalse(com.example.util.DiscontinuityTolerantAudioSink.isAudioDiscontinuity(IllegalStateException("real error")))
+
+    val playbackError = androidx.media3.common.PlaybackException(
+      "Audio sink error",
+      discontinuity,
+      androidx.media3.common.PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+    )
+    assertTrue(com.example.util.DiscontinuityTolerantAudioSink.isRecoverableAudioPlaybackError(playbackError))
+
+    // Verify wrapped listener suppresses UnexpectedDiscontinuityException and forwards genuine errors
+    resilientSink.setListener(spyListener)
+    val field = androidx.media3.exoplayer.audio.DefaultAudioSink::class.java.getDeclaredField("listener").apply {
+      isAccessible = true
+    }
+    capturedListener = field.get(delegate) as? androidx.media3.exoplayer.audio.AudioSink.Listener
+    assertNotNull(capturedListener)
+
+    capturedListener!!.onAudioSinkError(discontinuity)
+    assertTrue("UnexpectedDiscontinuityException must be absorbed by resilient sink", recordedErrors.isEmpty())
+
+    val fatalError = IllegalStateException("AudioTrack dead")
+    capturedListener.onAudioSinkError(fatalError)
+    assertEquals(1, recordedErrors.size)
+    assertSame(fatalError, recordedErrors.first())
+  }
 }

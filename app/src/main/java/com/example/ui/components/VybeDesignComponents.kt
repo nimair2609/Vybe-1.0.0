@@ -27,13 +27,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -43,6 +54,130 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
+
+/**
+ * Custom architectural VYBE wordmark matching the official emblem typography:
+ * Wide-tracked geometric V, Y, B followed by the signature 3-bar horizontal E.
+ */
+@Composable
+fun VybeStylizedWordmark(
+  modifier: Modifier = Modifier,
+  height: Dp = 20.dp,
+  color: Color = LocalVybePalette.current.textPrimary,
+  letterSpacingRatio: Float = 0.54f
+) {
+  val gap = 100f * letterSpacingRatio
+  val wV = 98f
+  val wY = 98f
+  val wB = 92f
+  val wE = 88f
+  val totalUnitsWidth = wV + gap + wY + gap + wB + gap + wE
+  val aspectRatio = totalUnitsWidth / 100f
+  val targetWidth = height * aspectRatio
+
+  Canvas(
+    modifier = modifier
+      .size(width = targetWidth, height = height)
+      .semantics(mergeDescendants = true) {
+        contentDescription = "VYBE"
+        text = AnnotatedString("VYBE")
+      }
+  ) {
+    val unitScale = size.height / 100f
+    scale(scaleX = unitScale, scaleY = unitScale, pivot = Offset.Zero) {
+      // 1. Letter V
+      val pathV = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(15.5f, 0f)
+        lineTo(49f, 77f)
+        lineTo(82.5f, 0f)
+        lineTo(98f, 0f)
+        lineTo(56f, 100f)
+        lineTo(42f, 100f)
+        close()
+      }
+      drawPath(path = pathV, color = color)
+
+      // 2. Letter Y
+      val offsetY = wV + gap
+      translate(left = offsetY) {
+        val pathY = Path().apply {
+          moveTo(0f, 0f)
+          lineTo(17f, 0f)
+          lineTo(49f, 41.5f)
+          lineTo(81f, 0f)
+          lineTo(98f, 0f)
+          lineTo(56f, 54f)
+          lineTo(56f, 100f)
+          lineTo(42f, 100f)
+          lineTo(42f, 54f)
+          close()
+        }
+        drawPath(path = pathY, color = color)
+      }
+
+      // 3. Letter B (EvenOdd outer contour + 2 crisp inner cutouts)
+      val offsetB = offsetY + wY + gap
+      translate(left = offsetB) {
+        val pathB = Path().apply {
+          fillType = PathFillType.EvenOdd
+          // Outer silhouette
+          moveTo(0f, 0f)
+          lineTo(60f, 0f)
+          cubicTo(81f, 0f, 89f, 10.5f, 89f, 24.5f)
+          cubicTo(89f, 37.5f, 81f, 46.5f, 67f, 48.5f)
+          lineTo(69f, 49.5f)
+          cubicTo(84f, 52f, 92f, 61.5f, 92f, 75f)
+          cubicTo(92f, 90f, 82f, 100f, 60f, 100f)
+          lineTo(0f, 100f)
+          close()
+
+          // Upper inner cutout
+          moveTo(14f, 13.5f)
+          lineTo(58f, 13.5f)
+          cubicTo(70f, 13.5f, 74.5f, 18.5f, 74.5f, 28f)
+          cubicTo(74.5f, 37.5f, 70f, 43f, 58f, 43f)
+          lineTo(14f, 43f)
+          close()
+
+          // Lower inner cutout
+          moveTo(14f, 56.5f)
+          lineTo(60f, 56.5f)
+          cubicTo(73.5f, 56.5f, 77.5f, 62.5f, 77.5f, 71.5f)
+          cubicTo(77.5f, 80.5f, 73.5f, 86.5f, 60f, 86.5f)
+          lineTo(14f, 86.5f)
+          close()
+        }
+        drawPath(path = pathB, color = color)
+      }
+
+      // 4. Signature Stylized E (3 parallel horizontal bars, no vertical stem)
+      val offsetE = offsetB + wB + gap
+      translate(left = offsetE) {
+        val barCorner = CornerRadius(2f, 2f)
+        val barHeight = 13.5f
+        drawRoundRect(
+          color = color,
+          topLeft = Offset(0f, 0f),
+          size = Size(wE, barHeight),
+          cornerRadius = barCorner
+        )
+        drawRoundRect(
+          color = color,
+          topLeft = Offset(0f, 43.25f),
+          size = Size(wE, barHeight),
+          cornerRadius = barCorner
+        )
+        drawRoundRect(
+          color = color,
+          topLeft = Offset(0f, 100f - barHeight),
+          size = Size(wE, barHeight),
+          cornerRadius = barCorner
+        )
+      }
+    }
+  }
+}
 
 @Composable
 fun VybeBrandWordmark(
@@ -54,13 +189,10 @@ fun VybeBrandWordmark(
   val palette = LocalVybePalette.current
   Column(modifier = modifier) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        text = "VYBE",
-        fontFamily = PlusJakartaSansFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = if (compact) 19.sp else 21.sp,
+      VybeStylizedWordmark(
+        height = if (compact) 11.5.dp else 15.dp,
         color = palette.textPrimary,
-        letterSpacing = 0.8.sp
+        letterSpacingRatio = if (compact) 0.36f else 0.48f
       )
       if (isGrowMode) {
         Spacer(modifier = Modifier.width(6.dp))
@@ -76,7 +208,7 @@ fun VybeBrandWordmark(
     }
     if (showSubLabel) {
       Text(
-        text = "NR NEXT",
+        text = "BY NR NEXT",
         fontFamily = InterFontFamily,
         fontSize = 9.sp,
         fontWeight = FontWeight.SemiBold,

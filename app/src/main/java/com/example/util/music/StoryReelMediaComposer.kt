@@ -87,11 +87,16 @@ object StoryReelMediaComposer {
       val bufferInfo = MediaCodec.BufferInfo()
 
       videoExtractor.selectTrack(videoTrackIndex)
+      val baseVideoPts = videoExtractor.sampleTime.coerceAtLeast(0L)
+      var lastVideoPts = -1L
       while (true) {
         bufferInfo.offset = 0
         bufferInfo.size = videoExtractor.readSampleData(buffer, 0)
         if (bufferInfo.size < 0) break
-        bufferInfo.presentationTimeUs = videoExtractor.sampleTime
+        val rawPts = (videoExtractor.sampleTime - baseVideoPts).coerceAtLeast(0L)
+        val safeVideoPts = if (lastVideoPts >= 0L && rawPts <= lastVideoPts) lastVideoPts + 1L else rawPts
+        lastVideoPts = safeVideoPts
+        bufferInfo.presentationTimeUs = safeVideoPts
         bufferInfo.flags = if ((videoExtractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
           MediaCodec.BUFFER_FLAG_KEY_FRAME
         } else {
@@ -107,13 +112,16 @@ object StoryReelMediaComposer {
         audioExtractor.seekTo(audioStartOffsetUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
       }
       val baseAudioPts = audioExtractor.sampleTime.coerceAtLeast(0L)
+      var lastAudioPts = -1L
       while (true) {
         bufferInfo.offset = 0
         bufferInfo.size = audioExtractor.readSampleData(buffer, 0)
         if (bufferInfo.size < 0) break
         val normalizedPts = (audioExtractor.sampleTime - baseAudioPts).coerceAtLeast(0L)
         if (normalizedPts > videoDurationUs) break
-        bufferInfo.presentationTimeUs = normalizedPts
+        val safeAudioPts = if (lastAudioPts >= 0L && normalizedPts <= lastAudioPts) lastAudioPts + 1L else normalizedPts
+        lastAudioPts = safeAudioPts
+        bufferInfo.presentationTimeUs = safeAudioPts
         bufferInfo.flags = if ((audioExtractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
           MediaCodec.BUFFER_FLAG_KEY_FRAME
         } else {

@@ -249,10 +249,6 @@ export const CreateStoryModal: React.FC = () => {
       <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col bg-[#101322] border border-[#262E4A] rounded-3xl shadow-2xl overflow-hidden text-white">
         {/* Top Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#262E4A] shrink-0">
-          <h3 className="font-bold text-sm text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#D946EF]" />
-            Create 24h Story
-          </h3>
           <button
             type="button"
             onClick={closeModal}
@@ -261,6 +257,11 @@ export const CreateStoryModal: React.FC = () => {
           >
             <X className="w-5 h-5" />
           </button>
+          <h3 className="font-bold text-sm text-white flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#D946EF]" />
+            Create Story
+          </h3>
+          <div className="w-8" />
         </div>
 
         {/* Scrollable Body */}
@@ -660,26 +661,26 @@ export const CreateStoryModal: React.FC = () => {
 
         {/* Bottom Action Bar */}
         <div
-          className="shrink-0 px-5 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] bg-[#0B0E1D] border-t border-[#262E4A] grid grid-cols-2 gap-2.5"
+          className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-[#0B0E1D] border-t border-[#262E4A] grid grid-cols-2 gap-2.5"
         >
           <button
             type="button"
             disabled={!canSubmit}
             onClick={() => publishWithAudience('VYBE Matches')}
-            className="min-h-[48px] px-3 rounded-xl bg-[#1A1F36] hover:bg-[#262E4A] border border-[#8B5CF6]/50 disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[48px] px-3.5 rounded-2xl bg-[#171717] hover:bg-[#202020] border border-[#292929] disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-2 transition-all shadow-sm"
           >
-            <Users className="w-4 h-4 text-[#D946EF] shrink-0" />
-            <span className="truncate">Matches</span>
+            <Users className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">Matches (1)</span>
           </button>
 
           <button
             type="button"
             disabled={!canSubmit}
             onClick={() => publishWithAudience(audience)}
-            className="min-h-[48px] px-3 rounded-xl bg-gradient-to-r from-[#00C6FF] via-[#8B5CF6] to-[#D946EF] disabled:opacity-40 text-white keep-white font-bold text-xs shadow-lg flex items-center justify-center gap-1.5 transition-opacity"
+            className="min-h-[48px] px-3.5 rounded-2xl bg-gradient-to-r from-[#00C6FF] via-[#2563EB] to-[#9333EA] disabled:opacity-40 text-white keep-white font-extrabold text-xs shadow-xl flex items-center justify-center gap-2 transition-all hover:opacity-95"
           >
             <Send className="w-4 h-4 shrink-0" />
-            <span className="truncate">{isPublishing ? 'Sharing...' : 'Share Story'}</span>
+            <span className="truncate">{isPublishing ? 'Sharing...' : 'Share Story →'}</span>
           </button>
         </div>
       </div>
