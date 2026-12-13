@@ -347,6 +347,9 @@ class VybeViewModel : ViewModel() {
   val adminIntegrations = repository.adminIntegrations
   val adminAuditLogs = repository.adminAuditLogs
   val adminStats = repository.adminStats
+  val platformConfig = repository.platformConfig
+  val adminIdentity = repository.adminIdentity
+  val moderationAppeals = repository.moderationAppeals
 
   // --- GitHub In-App Auto-Update Flow ---
   private val _availableAppUpdate = MutableStateFlow<com.example.util.GitHubReleaseInfo?>(null)
@@ -1465,7 +1468,8 @@ class VybeViewModel : ViewModel() {
     val result = repository.verifyOtp(email, token, type)
     if (result.first && !result.second.startsWith("EMAIL_VERIFIED_NEEDS_PHONE")) {
       val verifiedRole = repository.currentUser.value?.role ?: UserRole.USER
-      _currentScreen.value = if (verifiedRole == UserRole.ADMIN) Screen.ADMIN_CONSOLE else Screen.MAIN
+      val isAdminPortal = repository.adminIdentity.value.isAdmin || verifiedRole.isAdminAccess
+      _currentScreen.value = if (isAdminPortal) Screen.ADMIN_CONSOLE else Screen.MAIN
     }
     return result
   }
@@ -1480,7 +1484,8 @@ class VybeViewModel : ViewModel() {
     val result = repository.verifyPhoneOtpCode(phone, code)
     if (result.first && !result.second.startsWith("PHONE_VERIFIED_NEEDS_EMAIL") && repository.isLoggedIn.value) {
       val verifiedRole = repository.currentUser.value?.role ?: UserRole.USER
-      _currentScreen.value = if (verifiedRole == UserRole.ADMIN) Screen.ADMIN_CONSOLE else Screen.MAIN
+      val isAdminPortal = repository.adminIdentity.value.isAdmin || verifiedRole.isAdminAccess
+      _currentScreen.value = if (isAdminPortal) Screen.ADMIN_CONSOLE else Screen.MAIN
     }
     return result
   }
@@ -1493,7 +1498,8 @@ class VybeViewModel : ViewModel() {
     val result = repository.loginWithSupabase(identifier, pass)
     if (result.first) {
       val verifiedRole = repository.currentUser.value?.role ?: UserRole.USER
-      _currentScreen.value = if (verifiedRole == UserRole.ADMIN) Screen.ADMIN_CONSOLE else Screen.MAIN
+      val isAdminPortal = repository.adminIdentity.value.isAdmin || verifiedRole.isAdminAccess
+      _currentScreen.value = if (isAdminPortal) Screen.ADMIN_CONSOLE else Screen.MAIN
     }
     return result
   }
@@ -1511,7 +1517,8 @@ class VybeViewModel : ViewModel() {
     val result = repository.registerWithSupabase(username, email, password, firstName, lastName, phone, dob, termsAccepted)
     if (result.first && !result.second.startsWith("NEEDS_OTP")) {
       val verifiedRole = repository.currentUser.value?.role ?: UserRole.USER
-      _currentScreen.value = if (verifiedRole == UserRole.ADMIN) Screen.ADMIN_CONSOLE else Screen.MAIN
+      val isAdminPortal = repository.adminIdentity.value.isAdmin || verifiedRole.isAdminAccess
+      _currentScreen.value = if (isAdminPortal) Screen.ADMIN_CONSOLE else Screen.MAIN
     }
     return result
   }
@@ -1614,10 +1621,19 @@ class VybeViewModel : ViewModel() {
   fun addShopReview(shopId: String, rating: Int, text: String) = repository.addShopReview(shopId, rating, text)
   fun submitBusinessApplication(name: String, cat: String, gst: String, email: String, phone: String, addr: String) =
     repository.submitBusinessApplication(name, cat, gst, email, phone, addr)
-  fun reviewBusinessApplication(appId: String, status: BusinessVerificationStatus, notes: String) =
-    repository.reviewBusinessApplication(appId, status, notes)
+  fun reviewBusinessApplication(
+    appId: String,
+    status: BusinessVerificationStatus,
+    notes: String,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.reviewBusinessApplication(appId, status, notes, onComplete)
   fun activateBusinessShop(shopId: String) = repository.activateBusinessShop(shopId)
-  fun submitAdminAction(reportId: String, action: ReportStatus) = repository.submitAdminReportAction(reportId, action)
+  fun submitAdminAction(
+    reportId: String,
+    action: ReportStatus,
+    notes: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.submitAdminReportAction(reportId, action, notes, onComplete)
   fun sendCrossedPathRequest(encounterId: String) = repository.sendCrossedPathRequest(encounterId)
   fun createCrossedPathEncounter(
     type: CrossedPathType,
@@ -1626,7 +1642,43 @@ class VybeViewModel : ViewModel() {
     description: String,
     photoUrl: String? = null
   ) = repository.createCrossedPathEncounter(type, venueOrEventName, broadLocation, description, photoUrl)
-  fun submitSupportTicket(category: String, subject: String, message: String) = repository.submitSupportTicket(category, subject, message)
+  fun submitSupportTicket(
+    category: String,
+    subject: String,
+    message: String,
+    priority: String = "NORMAL",
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.submitSupportTicket(category, subject, message, priority, onComplete)
+  fun replySupportTicket(
+    ticketId: String,
+    message: String,
+    isStaffReply: Boolean,
+    nextStatus: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.replySupportTicket(ticketId, message, isStaffReply, nextStatus, onComplete)
+  fun updateSupportTicketStatus(
+    ticketId: String,
+    status: String,
+    resolutionNotes: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.updateSupportTicketStatus(ticketId, status, resolutionNotes, onComplete)
+  fun submitModerationAppeal(
+    targetType: String,
+    targetId: String,
+    reason: String,
+    evidenceUrl: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.submitModerationAppeal(targetType, targetId, reason, evidenceUrl, onComplete)
+  fun reviewModerationAppeal(
+    appealId: String,
+    decision: String,
+    notes: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) = repository.reviewModerationAppeal(appealId, decision, notes, onComplete)
+  fun refreshPlatformConfig() = repository.refreshPlatformConfig()
+  fun refreshAdminConsole() = repository.triggerAdminConsoleRefresh()
+  fun savePlatformConfig(config: PlatformConfig, onComplete: ((Boolean, String?) -> Unit)? = null) =
+    repository.savePlatformConfig(config, onComplete)
   fun updateTimeManagement(breakMinutes: Int, isEnabled: Boolean) = repository.updateTimeManagement(breakMinutes, isEnabled)
   fun logoutDevice(sessionId: String) = repository.logoutDevice(sessionId)
   fun updateNotificationPreferences(prefs: NotificationPreferences) = repository.updateNotificationPreferences(prefs)

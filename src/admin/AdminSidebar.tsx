@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import {
   Activity, Users, Award, FileText, AlertTriangle, Radio,
   Zap, ScrollText, Settings, ChevronDown, ChevronRight,
-  LogOut, ExternalLink, X, ShieldCheck, Sparkles, Music, Globe
+  LogOut, ExternalLink, X, ShieldCheck, Sparkles, Music, Globe,
+  Store, LifeBuoy, Scale, Compass
 } from 'lucide-react';
+import { AdminCapabilities } from '../types';
 import { AdminSectionId } from './types';
 
 interface NavGroup {
@@ -15,6 +17,7 @@ interface NavGroup {
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
     badgeTone?: 'accent' | 'warning';
+    visible?: boolean;
   }[];
 }
 
@@ -27,9 +30,13 @@ interface AdminSidebarProps {
   counts: {
     users: number;
     verifications: number;
+    businesses: number;
     posts: number;
     reports: number;
+    support: number;
+    appeals: number;
   };
+  permissions: AdminCapabilities;
   adminEmail: string;
   adminRole?: string;
   isOwnerAdmin?: boolean;
@@ -43,6 +50,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   mobileOpen,
   onCloseMobile,
   counts,
+  permissions,
   adminEmail,
   adminRole = 'ADMIN',
   isOwnerAdmin = false,
@@ -59,22 +67,31 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'overview',
       label: 'Overview',
       items: [
-        { id: 'overview', label: 'Dashboard', icon: Activity },
-        { id: 'diagnostics', label: 'Egress & Health', icon: Zap },
+        { id: 'overview', label: 'Command Overview', icon: Activity, visible: true },
+        { id: 'diagnostics', label: 'Egress & Health', icon: Zap, visible: true },
       ],
     },
     {
       id: 'users',
       label: 'User Management',
       items: [
-        { id: 'users', label: 'Users Directory', icon: Users, badge: counts.users },
-        { id: 'staff', label: 'Staff Roles', icon: ShieldCheck },
+        { id: 'users', label: 'Users Directory', icon: Users, badge: counts.users, visible: true },
+        { id: 'staff', label: 'Staff Roles', icon: ShieldCheck, visible: true },
         {
           id: 'verifications',
           label: 'Verification Queue',
           icon: Award,
           badge: counts.verifications,
           badgeTone: counts.verifications > 0 ? 'warning' : 'accent',
+          visible: permissions.manageVerifications,
+        },
+        {
+          id: 'businesses',
+          label: 'Business Apps',
+          icon: Store,
+          badge: counts.businesses,
+          badgeTone: counts.businesses > 0 ? 'warning' : 'accent',
+          visible: permissions.manageBusinesses,
         },
       ],
     },
@@ -82,13 +99,30 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'safety',
       label: 'Content & Safety',
       items: [
-        { id: 'content', label: 'Posts', icon: FileText, badge: counts.posts },
+        { id: 'content', label: 'Posts & Media', icon: FileText, badge: counts.posts, visible: permissions.moderateContent },
         {
           id: 'reports',
           label: 'Safety Reports',
           icon: AlertTriangle,
           badge: counts.reports,
           badgeTone: counts.reports > 0 ? 'warning' : 'accent',
+          visible: permissions.resolveReports,
+        },
+        {
+          id: 'support',
+          label: 'Support Desk',
+          icon: LifeBuoy,
+          badge: counts.support,
+          badgeTone: counts.support > 0 ? 'warning' : 'accent',
+          visible: permissions.manageSupportTickets,
+        },
+        {
+          id: 'appeals',
+          label: 'Moderation Appeals',
+          icon: Scale,
+          badge: counts.appeals,
+          badgeTone: counts.appeals > 0 ? 'warning' : 'accent',
+          visible: permissions.reviewAppeals,
         },
       ],
     },
@@ -96,22 +130,23 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'ecosystem',
       label: 'Ecosystem & Audio',
       items: [
-        { id: 'circles', label: 'Circles Moderation', icon: Globe },
-        { id: 'grow', label: 'GROW 2.0 Moderation', icon: Sparkles },
-        { id: 'audio', label: 'Audio Catalog', icon: Music },
+        { id: 'experiences', label: 'Experiences Hub', icon: Compass, visible: permissions.moderateExperiences },
+        { id: 'circles', label: 'Circles Moderation', icon: Globe, visible: permissions.moderateCircles },
+        { id: 'grow', label: 'GROW 2.0 Moderation', icon: Sparkles, visible: permissions.moderateGrow },
+        { id: 'audio', label: 'Audio Catalog', icon: Music, visible: permissions.manageAudio },
       ],
     },
     {
       id: 'communication',
       label: 'Communication',
-      items: [{ id: 'broadcast', label: 'Push Broadcasts', icon: Radio }],
+      items: [{ id: 'broadcast', label: 'Push Broadcasts', icon: Radio, visible: permissions.sendBroadcastPush }],
     },
     {
       id: 'system',
       label: 'System',
       items: [
-        { id: 'audit', label: 'Audit Logs', icon: ScrollText },
-        { id: 'settings', label: 'Platform Controls', icon: Settings },
+        { id: 'audit', label: 'Audit Logs', icon: ScrollText, visible: permissions.viewAuditLogs },
+        { id: 'settings', label: 'Platform Controls', icon: Settings, visible: permissions.managePlatformConfig || permissions.viewDashboard },
       ],
     },
   ];
@@ -140,7 +175,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             {!isNarrow && (
               <div className="min-w-0">
                 <span className="block text-sm font-extrabold brand-font tracking-tight text-[var(--vybe-text)] truncate">
-                  VYBE Admin
+                  VYBE Command
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-500">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -174,6 +209,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {/* Grouped Navigation */}
         <nav aria-label="Admin sections" className="flex-1 overflow-y-auto p-3 space-y-4 no-scrollbar">
           {navGroups.map(group => {
+            const visibleItems = group.items.filter(item => item.visible !== false);
+            if (visibleItems.length === 0) return null;
             const isGroupCollapsed = Boolean(collapsedGroups[group.id]) && !isNarrow;
             return (
               <div key={group.id} className="space-y-1">
@@ -194,7 +231,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
                 {!isGroupCollapsed && (
                   <div className="space-y-0.5">
-                    {group.items.map(item => {
+                    {visibleItems.map(item => {
                       const Icon = item.icon;
                       const isActive = activeSection === item.id;
                       return (

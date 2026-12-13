@@ -61,7 +61,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
 
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--vybe-text-muted)]">
-            <span>VYBE Admin</span>
+            <span>VYBE Command Center</span>
             <span>/</span>
             <span className="truncate">{meta.group}</span>
           </div>

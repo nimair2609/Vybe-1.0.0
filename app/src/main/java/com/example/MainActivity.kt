@@ -53,6 +53,30 @@ import com.example.ui.components.RealtimeNotificationBanner
 import com.example.ui.components.SharedPostDetailDialog
 import com.example.ui.components.UploadStatusBanner
 import com.example.ui.screens.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Engineering
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.VybeTheme
 import com.example.util.FeedAudioController
 import kotlinx.coroutines.delay
@@ -211,6 +235,10 @@ class MainActivity : ComponentActivity() {
       val bannerMsg by viewModel.uiBannerMessage.collectAsState()
       val availableUpdate by viewModel.availableAppUpdate.collectAsState()
       val sharingPost by viewModel.sharingPost.collectAsState()
+      val platformConfig by viewModel.platformConfig.collectAsState()
+      val currentUser by viewModel.currentUser.collectAsState()
+      val adminIdentity by viewModel.adminIdentity.collectAsState()
+      val uriHandler = LocalUriHandler.current
       var activeRealtimeBanner by remember { mutableStateOf<RealtimeInAppBannerEvent?>(null) }
 
       LaunchedEffect(Unit) {
@@ -263,6 +291,48 @@ class MainActivity : ComponentActivity() {
         ) {
           Column(modifier = Modifier.fillMaxSize()) {
             OfflineStatusBanner(isOnline = isOnline)
+
+            if (
+              platformConfig.announcementActive &&
+              platformConfig.announcementBanner.isNotBlank() &&
+              currentScreen != Screen.SPLASH
+            ) {
+              val palette = com.example.ui.theme.LocalVybePalette.current
+              Surface(
+                color = palette.accent.copy(alpha = 0.16f),
+                contentColor = palette.textPrimary,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable(enabled = platformConfig.announcementLink.isNotBlank()) {
+                    runCatching { uriHandler.openUri(platformConfig.announcementLink) }
+                  }
+                  .testTag("platform_announcement_banner")
+              ) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.Campaign,
+                    contentDescription = "Announcement",
+                    tint = palette.accent,
+                    modifier = Modifier.size(16.dp)
+                  )
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text(
+                    text = platformConfig.announcementBanner,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                  )
+                }
+              }
+            }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
               AnimatedContent(
@@ -411,6 +481,133 @@ class MainActivity : ComponentActivity() {
                   viewModel = viewModel,
                   onDismiss = { viewModel.dismissPostShareSheet() }
                 )
+              }
+
+              // Force Update Gate enforced by Owner Admin via platform_config.min_android_version_code
+              val requiresForceUpdate = platformConfig.minAndroidVersionCode > BuildConfig.VERSION_CODE &&
+                currentScreen != Screen.SPLASH
+              val isPrivilegedStaff = adminIdentity.isAdmin || currentUser?.isAdmin == true
+              val showMaintenanceOverlay = platformConfig.maintenanceMode &&
+                !isPrivilegedStaff &&
+                currentScreen != Screen.SPLASH &&
+                currentScreen != Screen.AUTH &&
+                currentScreen != Screen.ADMIN_CONSOLE
+
+              if (requiresForceUpdate) {
+                val palette = com.example.ui.theme.LocalVybePalette.current
+                Box(
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.canvas)
+                    .padding(28.dp)
+                    .testTag("force_update_gate"),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                      imageVector = Icons.Default.SystemUpdate,
+                      contentDescription = "Update required",
+                      tint = palette.accent,
+                      modifier = Modifier.size(56.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                      text = androidx.compose.ui.res.stringResource(R.string.force_update_title),
+                      style = MaterialTheme.typography.headlineSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = palette.textPrimary,
+                      textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                      text = androidx.compose.ui.res.stringResource(R.string.force_update_body),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = palette.textSecondary,
+                      textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    val targetUrl = platformConfig.forceUpdateUrl.ifBlank { "https://vybeonline.netlify.app" }
+                    Button(
+                      onClick = { runCatching { uriHandler.openUri(targetUrl) } },
+                      colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = contrastingContentColor(palette.accent)
+                      ),
+                      modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("force_update_cta")
+                    ) {
+                      Text(
+                        text = androidx.compose.ui.res.stringResource(R.string.force_update_cta),
+                        fontWeight = FontWeight.Bold
+                      )
+                    }
+                  }
+                }
+              } else if (showMaintenanceOverlay) {
+                val palette = com.example.ui.theme.LocalVybePalette.current
+                Box(
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.canvas)
+                    .padding(28.dp)
+                    .testTag("maintenance_mode_gate"),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                      imageVector = Icons.Default.Engineering,
+                      contentDescription = "Scheduled maintenance",
+                      tint = com.example.ui.theme.VybeVerifiedGold,
+                      modifier = Modifier.size(56.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                      text = androidx.compose.ui.res.stringResource(R.string.maintenance_title),
+                      style = MaterialTheme.typography.headlineSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = palette.textPrimary,
+                      textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                      text = platformConfig.maintenanceMessage,
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = palette.textSecondary,
+                      textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Button(
+                      onClick = { viewModel.refreshPlatformConfig() },
+                      colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = contrastingContentColor(palette.accent)
+                      ),
+                      modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("maintenance_refresh_button")
+                    ) {
+                      Text(
+                        text = androidx.compose.ui.res.stringResource(R.string.maintenance_refresh_cta),
+                        fontWeight = FontWeight.Bold
+                      )
+                    }
+                    if (currentUser != null) {
+                      Spacer(modifier = Modifier.height(10.dp))
+                      OutlinedButton(
+                        onClick = { viewModel.logout() },
+                        modifier = Modifier
+                          .defaultMinSize(minHeight = 48.dp)
+                          .testTag("maintenance_logout_button")
+                      ) {
+                        Text(
+                          text = androidx.compose.ui.res.stringResource(R.string.maintenance_sign_out_cta),
+                          color = palette.textPrimary
+                        )
+                      }
+                    }
+                  }
+                }
               }
             }
           }

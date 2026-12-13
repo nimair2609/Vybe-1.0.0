@@ -68,6 +68,7 @@ fun ExploreScreen(
   val isSearchingExplore by viewModel.isSearchingExplore.collectAsState()
   val exploreSearchError by viewModel.exploreSearchError.collectAsState()
   val currentUser by viewModel.currentUser.collectAsState()
+  val platformConfig by viewModel.platformConfig.collectAsState()
   val followingUserIds by viewModel.followingUserIds.collectAsState()
   val requestedFollowUserIds by viewModel.requestedFollowUserIds.collectAsState()
   val notifications by viewModel.notifications.collectAsState()
@@ -85,8 +86,20 @@ fun ExploreScreen(
     }
   }
 
-  val filterPills = listOf("For You", "Trending", "People", "Nearby", "Circles", "Interests")
+  val filterPills = remember(platformConfig.circlesEnabled) {
+    buildList {
+      add("For You")
+      add("Trending")
+      add("People")
+      add("Nearby")
+      if (platformConfig.circlesEnabled) add("Circles")
+      add("Interests")
+    }
+  }
   var selectedPill by remember { mutableStateOf("For You") }
+  LaunchedEffect(filterPills) {
+    if (selectedPill !in filterPills) selectedPill = "For You"
+  }
 
   val searchTabs = listOf("All", "People", "Hashtags", "Posts", "Circles")
   var selectedSearchTab by remember { mutableStateOf("All") }
@@ -287,71 +300,55 @@ fun ExploreScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 6 Signature Experiences Quick Access Grid
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .testTag("explore_six_features_header_grid"),
-              verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-              ) {
-                ExploreSignatureChip(
-                  icon = Icons.Outlined.GraphicEq,
-                  label = "UNLOAD",
-                  palette = palette,
-                  testTag = "explore_header_feature_unload",
-                  onClick = { viewModel.navigateTo(Screen.UNLOAD_VIEW) },
-                  modifier = Modifier.weight(1f)
-                )
-                ExploreSignatureChip(
-                  icon = Icons.Outlined.AutoAwesome,
-                  label = "UNFILTERED",
-                  palette = palette,
-                  testTag = "explore_header_feature_unfiltered",
-                  onClick = { viewModel.navigateTo(Screen.UNFILTERED_VIEW) },
-                  modifier = Modifier.weight(1f)
-                )
-                ExploreSignatureChip(
-                  icon = Icons.Outlined.Psychology,
-                  label = "WHAT NEXT",
-                  palette = palette,
-                  testTag = "explore_header_feature_what_next",
-                  onClick = { viewModel.navigateTo(Screen.WHAT_NEXT_VIEW) },
-                  modifier = Modifier.weight(1f)
-                )
+            // Signature Experiences Quick Access Grid (live-controlled by PlatformConfig)
+            val enabledExperiences = buildList<Triple<ImageVector, String, () -> Unit>> {
+              if (platformConfig.voiceRoomsEnabled) {
+                add(Triple(Icons.Outlined.GraphicEq, "UNLOAD") { viewModel.navigateTo(Screen.UNLOAD_VIEW) })
               }
+              if (platformConfig.unfilteredEnabled) {
+                add(Triple(Icons.Outlined.AutoAwesome, "UNFILTERED") { viewModel.navigateTo(Screen.UNFILTERED_VIEW) })
+              }
+              if (platformConfig.whatNextEnabled) {
+                add(Triple(Icons.Outlined.Psychology, "WHAT NEXT") { viewModel.navigateTo(Screen.WHAT_NEXT_VIEW) })
+              }
+              if (platformConfig.timeCapsulesEnabled) {
+                add(Triple(Icons.Outlined.HourglassEmpty, "TIME CAPSULE") { viewModel.navigateTo(Screen.TIME_CAPSULES_VIEW) })
+              }
+              if (platformConfig.doubleTakeEnabled) {
+                add(Triple(Icons.Outlined.CameraAlt, "DOUBLE TAKE") { viewModel.navigateTo(Screen.DOUBLE_TAKE_VIEW) })
+              }
+              if (platformConfig.crossedPathsEnabled) {
+                add(Triple(Icons.Outlined.Explore, "CROSSED PATHS") { viewModel.selectTab(MainTab.CROSSED_PATHS) })
+              }
+            }
 
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            if (enabledExperiences.isNotEmpty()) {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("explore_six_features_header_grid"),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
               ) {
-                ExploreSignatureChip(
-                  icon = Icons.Outlined.HourglassEmpty,
-                  label = "TIME CAPSULE",
-                  palette = palette,
-                  testTag = "explore_header_feature_time_capsule",
-                  onClick = { viewModel.navigateTo(Screen.TIME_CAPSULES_VIEW) },
-                  modifier = Modifier.weight(1f)
-                )
-                ExploreSignatureChip(
-                  icon = Icons.Outlined.CameraAlt,
-                  label = "DOUBLE TAKE",
-                  palette = palette,
-                  testTag = "explore_header_feature_double_take",
-                  onClick = { viewModel.navigateTo(Screen.DOUBLE_TAKE_VIEW) },
-                  modifier = Modifier.weight(1f)
-                )
-                ExploreSignatureChip(
-                  icon = Icons.Outlined.Explore,
-                  label = "CROSSED PATHS",
-                  palette = palette,
-                  testTag = "explore_header_feature_crossed_paths",
-                  onClick = { viewModel.selectTab(MainTab.CROSSED_PATHS) },
-                  modifier = Modifier.weight(1f)
-                )
+                enabledExperiences.chunked(3).forEach { rowItems ->
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                  ) {
+                    rowItems.forEach { (icon, label, action) ->
+                      ExploreSignatureChip(
+                        icon = icon,
+                        label = label,
+                        palette = palette,
+                        testTag = "explore_header_feature_${label.lowercase().replace(' ', '_')}",
+                        onClick = action,
+                        modifier = Modifier.weight(1f)
+                      )
+                    }
+                    repeat(3 - rowItems.size) {
+                      Spacer(modifier = Modifier.weight(1f))
+                    }
+                  }
+                }
               }
             }
 
@@ -1144,39 +1141,41 @@ fun ExploreScreen(
             }
             }
 
-            item(key = "landing_spiritual_gateway") {
-              Column(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clickable { viewModel.navigateTo(Screen.SPIRITUAL_MODE) }
-              ) {
-                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
-                Row(
+            if (platformConfig.spiritualModeEnabled) {
+              item(key = "landing_spiritual_gateway") {
+                Column(
                   modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 14.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.SpaceBetween
+                    .clickable { viewModel.navigateTo(Screen.SPIRITUAL_MODE) }
                 ) {
-                  Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                      modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(palette.success.copy(alpha = 0.14f)),
-                      contentAlignment = Alignment.Center
-                    ) {
-                      Icon(Icons.Default.SelfImprovement, contentDescription = null, tint = palette.success, modifier = Modifier.size(20.dp))
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                  ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                      Box(
+                        modifier = Modifier
+                          .size(38.dp)
+                          .clip(CircleShape)
+                          .background(palette.success.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                      ) {
+                        Icon(Icons.Default.SelfImprovement, contentDescription = null, tint = palette.success, modifier = Modifier.size(20.dp))
+                      }
+                      Spacer(modifier = Modifier.width(12.dp))
+                      Column {
+                        Text("Spiritual Mode", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+                        Text("Enter a peaceful mindful zone without metrics", fontSize = 11.sp, color = palette.textSecondary)
+                      }
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                      Text("Spiritual Mode", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
-                      Text("Enter a peaceful mindful zone without metrics", fontSize = 11.sp, color = palette.textSecondary)
-                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = palette.success, modifier = Modifier.size(18.dp))
                   }
-                  Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = palette.success, modifier = Modifier.size(18.dp))
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 }
-                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
               }
             }
           }

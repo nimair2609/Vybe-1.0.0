@@ -22,7 +22,8 @@ export const AuthModal: React.FC = () => {
     closeAuthModal,
     signIn,
     signUp,
-    requestPasswordReset
+    requestPasswordReset,
+    platformConfig
   } = useVybe();
 
   const [mode, setMode] = useState<'LOGIN' | 'SIGNUP' | 'RESET'>(authModalInitialMode || 'LOGIN');
@@ -60,6 +61,10 @@ export const AuthModal: React.FC = () => {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (platformConfig.registrationMode === 'CLOSED') {
+      setErrorMsg('New account registration is currently paused by platform administrators.');
+      return;
+    }
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsSubmitting(true);
@@ -253,6 +258,16 @@ export const AuthModal: React.FC = () => {
 
         {mode === 'SIGNUP' && (
           <form onSubmit={handleSignup} className="space-y-3">
+            {platformConfig.registrationMode === 'CLOSED' && (
+              <div className="p-3 rounded-2xl bg-amber-500/12 border border-amber-500/35 text-amber-500 text-xs">
+                New signups are temporarily paused. Existing members can continue signing in.
+              </div>
+            )}
+            {platformConfig.registrationMode === 'INVITE_ONLY' && (
+              <div className="p-3 rounded-2xl bg-[var(--vybe-accent-soft)] border border-[var(--vybe-accent)]/30 text-[var(--vybe-text)] text-xs">
+                VYBE is currently in Invite-Only onboarding mode.
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-[var(--vybe-text-secondary)] block mb-1">
@@ -335,7 +350,7 @@ export const AuthModal: React.FC = () => {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || platformConfig.registrationMode === 'CLOSED'}
               className="w-full py-3 rounded-xl bg-[var(--vybe-accent)] disabled:opacity-45 text-[var(--vybe-on-accent)] text-xs font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}

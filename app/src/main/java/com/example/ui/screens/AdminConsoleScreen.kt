@@ -34,8 +34,11 @@ import com.example.ui.theme.*
 import com.example.util.TimestampUtils
 
 enum class AdminTab(val title: String) {
+  OVERVIEW("Overview"),
   MODERATION("Moderation"),
   VERIFICATIONS("Badges & Shops"),
+  SUPPORT("Support & Appeals"),
+  CONTROLS("Controls"),
   COMPLIANCE("Security & Audit")
 }
 
@@ -51,9 +54,16 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
   val businessApplications by viewModel.businessApplications.collectAsState()
   val allUsers by viewModel.allUsers.collectAsState()
   val currentUser by viewModel.currentUser.collectAsState()
+  val adminIdentity by viewModel.adminIdentity.collectAsState()
+  val adminStats by viewModel.adminStats.collectAsState()
+  val adminAuditLogs by viewModel.adminAuditLogs.collectAsState()
+  val supportTickets by viewModel.supportTickets.collectAsState()
+  val moderationAppeals by viewModel.moderationAppeals.collectAsState()
+  val platformConfig by viewModel.platformConfig.collectAsState()
 
-  var isVerifyingRole by remember { mutableStateOf(currentUser == null) }
-  var selectedTab by remember { mutableStateOf(AdminTab.MODERATION) }
+  val hasAdminAccess = adminIdentity.isAdmin || currentUser?.isAdmin == true
+  var isVerifyingRole by remember { mutableStateOf(currentUser == null || !hasAdminAccess) }
+  var selectedTab by remember { mutableStateOf(AdminTab.OVERVIEW) }
   var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
   // Direct Official Badge Assignment & Revocation State
@@ -66,20 +76,20 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
   var isAssigningBadge by remember { mutableStateOf(false) }
 
   LaunchedEffect(currentUser?.id) {
-    if (currentUser == null || currentUser?.role != UserRole.ADMIN) {
-      isVerifyingRole = true
-      viewModel.refreshCurrentUserRole {
-        isVerifyingRole = false
-      }
-    } else {
+    isVerifyingRole = true
+    viewModel.refreshCurrentUserRole {
       isVerifyingRole = false
-      viewModel.refreshVerificationRequests()
+      viewModel.refreshAdminConsole()
     }
   }
 
-  LaunchedEffect(selectedTab) {
-    if (selectedTab == AdminTab.VERIFICATIONS && currentUser?.role == UserRole.ADMIN) {
-      viewModel.refreshVerificationRequests()
+  LaunchedEffect(selectedTab, hasAdminAccess) {
+    if (hasAdminAccess) {
+      if (selectedTab == AdminTab.VERIFICATIONS) {
+        viewModel.refreshVerificationRequests()
+      } else if (selectedTab == AdminTab.OVERVIEW || selectedTab == AdminTab.SUPPORT || selectedTab == AdminTab.CONTROLS || selectedTab == AdminTab.MODERATION) {
+        viewModel.refreshAdminConsole()
+      }
     }
   }
 
@@ -105,7 +115,7 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
     return
   }
 
-  if (currentUser?.role != UserRole.ADMIN) {
+  if (!hasAdminAccess) {
     Surface(color = palette.canvas, modifier = Modifier.fillMaxSize()) {
       Box(
         modifier = Modifier.fillMaxSize(),
@@ -182,8 +192,8 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
     topBar = {
       Column {
         VybeSubScreenTopBar(
-          title = "Admin & Trust Safety",
-          subtitle = "Authorized Admin Console",
+          title = "VYBE Command Center",
+          subtitle = "Enterprise Admin & Trust Safety",
           onBackClick = { viewModel.navigateBack() },
           backTestTag = "admin_back_button",
           actions = {
@@ -191,31 +201,37 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
               onClick = {
                 viewModel.refreshAllData()
                 viewModel.refreshVerificationRequests()
+                viewModel.refreshAdminConsole()
               },
               modifier = Modifier.testTag("admin_refresh_button")
             ) {
               Icon(Icons.Default.Refresh, contentDescription = "Refresh Admin Queues", tint = palette.textPrimary)
             }
+            val roleLabel = adminIdentity.role
+              .ifBlank { currentUser?.role?.name ?: "ADMIN" }
+              .replace('_', ' ')
+            val isOwnerBadge = adminIdentity.isOwner || currentUser?.role == UserRole.SUPER_ADMIN
             Surface(
               shape = RoundedCornerShape(VybeTokens.Radius.sm),
-              color = VybeVerifiedGold.copy(alpha = 0.16f),
+              color = if (isOwnerBadge) VybeVerifiedGold.copy(alpha = 0.16f) else palette.accent.copy(alpha = 0.16f),
               modifier = Modifier.padding(end = 8.dp)
             ) {
               Text(
-                text = "OWNER ADMIN",
+                text = roleLabel,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = VybeVerifiedGold,
+                color = if (isOwnerBadge) VybeVerifiedGold else palette.accent,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
               )
             }
           }
         )
 
-        TabRow(
+        ScrollableTabRow(
           selectedTabIndex = selectedTab.ordinal,
           containerColor = palette.card,
-          contentColor = palette.accent
+          contentColor = palette.accent,
+          edgePadding = 12.dp
         ) {
           AdminTab.values().forEach { tab ->
             Tab(
@@ -227,7 +243,8 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
                   fontFamily = PlusJakartaSansFontFamily,
                   fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
                   color = if (selectedTab == tab) palette.accent else palette.textSecondary,
-                  fontSize = 12.sp
+                  fontSize = 12.sp,
+                  maxLines = 1
                 )
               },
               modifier = Modifier.testTag("admin_tab_${tab.name.lowercase()}")
@@ -261,6 +278,16 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
       verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
       when (selectedTab) {
+        AdminTab.OVERVIEW -> {
+          adminOverviewItems(
+            stats = adminStats,
+            identity = adminIdentity,
+            auditLogs = adminAuditLogs,
+            onRefresh = { viewModel.refreshAdminConsole() },
+            onNavigateTab = { selectedTab = it }
+          )
+        }
+
         AdminTab.MODERATION -> {
           item {
             VybeSurfaceCard(containerColor = palette.elevated) {
@@ -352,27 +379,43 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
                   )
                   Spacer(modifier = Modifier.height(12.dp))
 
-                  if (report.status == ReportStatus.PENDING) {
-                    Row(
-                      modifier = Modifier.fillMaxWidth(),
-                      horizontalArrangement = Arrangement.End,
-                      verticalAlignment = Alignment.CenterVertically
-                    ) {
-                      TextButton(
-                        onClick = { viewModel.submitAdminAction(report.id, ReportStatus.DISMISSED) },
-                        modifier = Modifier.testTag("dismiss_report_${report.id}")
+                  if (report.status == ReportStatus.PENDING || report.status == ReportStatus.INVESTIGATING) {
+                    val canModerate = adminIdentity.isOwner || adminIdentity.permissions.resolveReports || adminIdentity.permissions.moderateContent
+                    if (canModerate) {
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                       ) {
-                        Text("Dismiss", color = palette.textSecondary)
+                        TextButton(
+                          onClick = {
+                            viewModel.submitAdminAction(report.id, ReportStatus.DISMISSED, "Dismissed in Command Center") { _, msg ->
+                              feedbackBanner = msg
+                            }
+                          },
+                          modifier = Modifier.testTag("dismiss_report_${report.id}")
+                        ) {
+                          Text("Dismiss", color = palette.textSecondary)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                          onClick = {
+                            viewModel.takeDownReportedContent(report.id, report.targetId, report.targetType)
+                            feedbackBanner = "Moderation takedown executed and logged."
+                          },
+                          colors = ButtonDefaults.buttonColors(containerColor = palette.danger, contentColor = Color.White),
+                          shape = RoundedCornerShape(VybeTokens.Radius.sm),
+                          modifier = Modifier.testTag("action_report_${report.id}")
+                        ) {
+                          Text("Take Down / Suspend", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                       }
-                      Spacer(modifier = Modifier.width(8.dp))
-                      Button(
-                        onClick = { viewModel.submitAdminAction(report.id, ReportStatus.ACTION_TAKEN) },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.danger, contentColor = Color.White),
-                        shape = RoundedCornerShape(VybeTokens.Radius.sm),
-                        modifier = Modifier.testTag("action_report_${report.id}")
-                      ) {
-                        Text("Take Down / Suspend", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                      }
+                    } else {
+                      Text(
+                        "View-only permissions (${adminIdentity.role})",
+                        fontSize = 11.sp,
+                        color = palette.textMuted
+                      )
                     }
                   } else {
                     Surface(
@@ -896,7 +939,7 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
                               app.id,
                               BusinessVerificationStatus.REJECTED,
                               "Missing trade license documentation."
-                            )
+                            ) { _, msg -> feedbackBanner = msg }
                           },
                           modifier = Modifier.testTag("reject_biz_app_${app.id}")
                         ) {
@@ -909,7 +952,7 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
                               app.id,
                               BusinessVerificationStatus.APPROVED,
                               "Verified against commercial registry."
-                            )
+                            ) { _, msg -> feedbackBanner = msg }
                           },
                           colors = ButtonDefaults.buttonColors(containerColor = palette.success),
                           shape = RoundedCornerShape(VybeTokens.Radius.sm),
@@ -926,6 +969,25 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
               }
             }
           }
+        }
+
+        AdminTab.SUPPORT -> {
+          adminSupportAndAppealsItems(
+            tickets = supportTickets,
+            appeals = moderationAppeals,
+            identity = adminIdentity,
+            viewModel = viewModel,
+            onFeedback = { feedbackBanner = it }
+          )
+        }
+
+        AdminTab.CONTROLS -> {
+          adminPlatformControlsItems(
+            config = platformConfig,
+            identity = adminIdentity,
+            viewModel = viewModel,
+            onFeedback = { feedbackBanner = it }
+          )
         }
 
         AdminTab.COMPLIANCE -> {

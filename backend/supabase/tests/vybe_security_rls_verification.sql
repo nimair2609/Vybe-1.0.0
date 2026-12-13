@@ -25,7 +25,8 @@ WHERE n.nspname = 'public'
       'messages', 'message_reactions', 'message_receipts', 'business_products',
       'live_streams', 'audience_pool_options', 'double_takes', 'double_take_answers',
       'time_capsules', 'time_capsule_members', 'crossed_path_requests',
-      'communities', 'community_members', 'community_post_likes', 'community_post_comments'
+      'communities', 'community_members', 'community_post_likes', 'community_post_comments',
+      'platform_config', 'support_tickets', 'support_ticket_messages', 'moderation_appeals', 'notification_campaigns'
   )
 ORDER BY c.relname;
 
@@ -41,9 +42,12 @@ FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'public'
   AND p.proname IN (
-      'is_admin', 'is_owner_admin', 'get_my_admin_role',
+      'is_admin', 'is_owner_admin', 'get_admin_role', 'has_admin_permission', 'get_my_admin_role',
       'provision_owner_admin', 'admin_assign_badge',
       'admin_review_verification_request', 'user_respond_badge_offer',
+      'admin_set_user_status', 'admin_moderate_content', 'admin_resolve_report',
+      'admin_review_appeal', 'admin_review_business_application', 'admin_set_staff_role',
+      'write_admin_audit_log', 'get_admin_dashboard_metrics', 'get_admin_analytics_timeseries',
       'enforce_profile_badge_and_role_security', 'get_or_create_direct_conversation',
       'can_add_conversation_member', 'get_my_private_profile',
       'guard_live_streams_update', 'increment_live_stream_viewer_count',
@@ -51,14 +55,19 @@ WHERE n.nspname = 'public'
   )
 ORDER BY p.proname;
 
--- Verify execute grants on provision_owner_admin & admin_assign_badge
+-- Verify execute grants on privileged RPCs
 SELECT
     routine_name,
     grantee,
     privilege_type
 FROM information_schema.role_routine_grants
 WHERE specific_schema = 'public'
-  AND routine_name IN ('provision_owner_admin', 'admin_assign_badge', 'admin_review_verification_request', 'get_my_private_profile')
+  AND routine_name IN (
+      'provision_owner_admin', 'admin_assign_badge', 'admin_review_verification_request',
+      'admin_set_user_status', 'admin_moderate_content', 'admin_resolve_report',
+      'admin_review_appeal', 'admin_review_business_application', 'admin_set_staff_role',
+      'get_my_private_profile'
+  )
 ORDER BY routine_name, grantee;
 
 -- ----------------------------------------------------------------------------

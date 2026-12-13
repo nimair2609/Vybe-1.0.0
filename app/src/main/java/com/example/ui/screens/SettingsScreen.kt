@@ -73,8 +73,10 @@ fun SettingsScreen(viewModel: VybeViewModel) {
   }
 
   val currentUser by viewModel.currentUser.collectAsState()
+  val adminIdentity by viewModel.adminIdentity.collectAsState()
   val currentThemeMode by viewModel.themeMode.collectAsState()
   val supportTickets by viewModel.supportTickets.collectAsState()
+  val moderationAppeals by viewModel.moderationAppeals.collectAsState()
   val timeStats by viewModel.timeManagementStats.collectAsState()
   val deviceSessions by viewModel.activeDeviceSessions.collectAsState()
   val notifPrefs by viewModel.notificationPreferences.collectAsState()
@@ -88,9 +90,17 @@ fun SettingsScreen(viewModel: VybeViewModel) {
   var showDeactivateModal by remember { mutableStateOf(false) }
   var showVybeMatchesDialog by remember { mutableStateOf(false) }
   var showTicketDialog by remember { mutableStateOf(false) }
-  var ticketCategory by remember { mutableStateOf("Account & Verification") }
+  var showAppealDialog by remember { mutableStateOf(false) }
+  var supportSubTab by remember { mutableStateOf("TICKETS") }
+  var ticketCategory by remember { mutableStateOf("GENERAL") }
+  var ticketPriority by remember { mutableStateOf("NORMAL") }
   var ticketSubject by remember { mutableStateOf("") }
   var ticketMessage by remember { mutableStateOf("") }
+  var appealTargetType by remember { mutableStateOf("ACCOUNT") }
+  var appealTargetId by remember { mutableStateOf("") }
+  var appealReason by remember { mutableStateOf("") }
+  var appealEvidenceUrl by remember { mutableStateOf("") }
+  var supportStatusBanner by remember { mutableStateOf<String?>(null) }
 
   var editFirstName by remember { mutableStateOf(currentUser?.firstName.orEmpty()) }
   var editLastName by remember { mutableStateOf(currentUser?.lastName.orEmpty()) }
@@ -482,7 +492,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
             HorizontalDivider(thickness = 0.6.dp, color = palette.border.copy(alpha = 0.7f))
           }
 
-          if (currentUser?.role == UserRole.ADMIN) {
+          if (adminIdentity.isAdmin || currentUser?.isAdmin == true) {
             item {
               SettingsSectionHeader("Administration")
             }
@@ -490,9 +500,10 @@ fun SettingsScreen(viewModel: VybeViewModel) {
               SettingsListItem(
                 icon = Icons.Outlined.AdminPanelSettings,
                 iconTint = palette.textPrimary,
-                title = "Admin & trust safety console",
-                subtitle = "Review moderation reports, verified badges, and compliance",
-                onClick = { viewModel.navigateTo(Screen.ADMIN_CONSOLE) }
+                title = "VYBE Command Center",
+                subtitle = "Moderation queues, badges, support desk & platform controls",
+                onClick = { viewModel.navigateTo(Screen.ADMIN_CONSOLE) },
+                testTag = "settings_admin_console_item"
               )
               HorizontalDivider(thickness = 0.6.dp, color = palette.border.copy(alpha = 0.7f))
             }
@@ -1162,7 +1173,7 @@ fun SettingsScreen(viewModel: VybeViewModel) {
         }
       }
 
-      // SUBPAGE: SUPPORT TICKETS
+      // SUBPAGE: SUPPORT TICKETS & MODERATION APPEALS
       SettingsSubpage.SUPPORT_TICKETS -> {
         LazyColumn(
           modifier = Modifier
@@ -1175,75 +1186,232 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           item {
             Row(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically
             ) {
-              Text("Support Tickets", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+              FilterChip(
+                selected = supportSubTab == "TICKETS",
+                onClick = { supportSubTab = "TICKETS" },
+                label = { Text("Tickets (${supportTickets.size})") },
+                modifier = Modifier.testTag("support_subtab_tickets")
+              )
+              FilterChip(
+                selected = supportSubTab == "APPEALS",
+                onClick = { supportSubTab = "APPEALS" },
+                label = { Text("Appeals (${moderationAppeals.size})") },
+                modifier = Modifier.testTag("support_subtab_appeals")
+              )
+              Spacer(modifier = Modifier.weight(1f))
               VybePrimaryButton(
-                text = "+ New Ticket",
-                onClick = { showTicketDialog = true }
+                text = if (supportSubTab == "APPEALS") "+ Appeal" else "+ New Ticket",
+                onClick = {
+                  if (supportSubTab == "APPEALS") showAppealDialog = true else showTicketDialog = true
+                },
+                modifier = Modifier.testTag("support_new_action_btn")
               )
             }
           }
 
-          if (supportTickets.isEmpty()) {
+          if (!supportStatusBanner.isNullOrBlank()) {
             item {
-              VybeEmptyState(
-                icon = Icons.Outlined.SupportAgent,
-                title = "No support tickets",
-                subtitle = "Need assistance? Open a direct ticket with the NR Next support team.",
-                actionLabel = "Open Ticket",
-                onAction = { showTicketDialog = true }
-              )
-            }
-          } else {
-            items(supportTickets, key = { it.id }) { ticket ->
-              Column(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(vertical = 8.dp)
+              Surface(
+                color = palette.accent.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(VybeTokens.Radius.sm),
+                modifier = Modifier.fillMaxWidth()
               ) {
                 Row(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically
                 ) {
-                  Text(ticket.subject, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
-                  val statusTint = when (ticket.status) {
-                    "Resolved" -> palette.success
-                    "Investigating" -> palette.warning
-                    else -> palette.accent
-                  }
-                  Surface(
-                    color = statusTint.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(VybeTokens.Radius.xs)
-                  ) {
-                    Text(
-                      text = ticket.status,
-                      fontSize = 10.sp,
-                      fontWeight = FontWeight.Bold,
-                      color = statusTint,
-                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                  Text(supportStatusBanner!!, fontSize = 12.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                  TextButton(onClick = { supportStatusBanner = null }) {
+                    Text("OK", color = palette.accent, fontWeight = FontWeight.Bold)
                   }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(ticket.message, fontSize = 12.sp, color = palette.textSecondary)
-                if (ticket.agentResponse != null) {
-                  Spacer(modifier = Modifier.height(8.dp))
-                  Surface(
-                    color = palette.elevated,
-                    shape = RoundedCornerShape(VybeTokens.Radius.sm),
-                    modifier = Modifier.fillMaxWidth()
+              }
+            }
+          }
+
+          if (supportSubTab == "TICKETS") {
+            if (supportTickets.isEmpty()) {
+              item {
+                VybeEmptyState(
+                  icon = Icons.Outlined.SupportAgent,
+                  title = "No support tickets",
+                  subtitle = "Need assistance? Open a direct ticket with the NR Next support team.",
+                  actionLabel = "Open Ticket",
+                  onAction = { showTicketDialog = true }
+                )
+              }
+            } else {
+              items(supportTickets, key = { it.id }) { ticket ->
+                var replyDraft by remember(ticket.id) { mutableStateOf("") }
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                ) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                   ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                      Text("NR Next Safety Support:", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = palette.accentSecondary)
-                      Text(ticket.agentResponse, fontSize = 11.sp, color = palette.textPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(ticket.subject, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+                      Text("${ticket.category} • ${ticket.priority} • ${ticket.createdAt}", fontSize = 10.sp, color = palette.textMuted)
+                    }
+                    val statusTint = when (ticket.status.uppercase()) {
+                      "RESOLVED", "CLOSED" -> palette.success
+                      "IN_PROGRESS", "WAITING_USER" -> palette.warning
+                      else -> palette.accent
+                    }
+                    Surface(
+                      color = statusTint.copy(alpha = 0.16f),
+                      shape = RoundedCornerShape(VybeTokens.Radius.xs)
+                    ) {
+                      Text(
+                        text = ticket.status,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = statusTint,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                      )
                     }
                   }
+                  Spacer(modifier = Modifier.height(4.dp))
+                  Text(ticket.message, fontSize = 12.sp, color = palette.textSecondary)
+
+                  if (ticket.messages.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                      ticket.messages.forEach { msg ->
+                        Surface(
+                          color = if (msg.isStaffReply) palette.accent.copy(alpha = 0.12f) else palette.elevated,
+                          shape = RoundedCornerShape(VybeTokens.Radius.sm),
+                          modifier = Modifier.fillMaxWidth()
+                        ) {
+                          Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                              text = if (msg.isStaffReply) "NR Next Safety Support" else "You",
+                              fontWeight = FontWeight.Bold,
+                              fontSize = 11.sp,
+                              color = if (msg.isStaffReply) palette.accentSecondary else palette.textPrimary
+                            )
+                            Text(msg.message, fontSize = 11.sp, color = palette.textPrimary)
+                          }
+                        }
+                      }
+                    }
+                  } else if (!ticket.agentResponse.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                      color = palette.elevated,
+                      shape = RoundedCornerShape(VybeTokens.Radius.sm),
+                      modifier = Modifier.fillMaxWidth()
+                    ) {
+                      Column(modifier = Modifier.padding(10.dp)) {
+                        Text("NR Next Safety Support:", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = palette.accentSecondary)
+                        Text(ticket.agentResponse, fontSize = 11.sp, color = palette.textPrimary)
+                      }
+                    }
+                  }
+
+                  if (!ticket.status.equals("CLOSED", ignoreCase = true) && !ticket.status.equals("RESOLVED", ignoreCase = true)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      OutlinedTextField(
+                        value = replyDraft,
+                        onValueChange = { replyDraft = it },
+                        placeholder = { Text("Add a follow-up message...", fontSize = 12.sp) },
+                        singleLine = true,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(VybeTokens.Radius.sm),
+                        modifier = Modifier
+                          .weight(1f)
+                          .testTag("ticket_reply_input_${ticket.id}")
+                      )
+                      Button(
+                        onClick = {
+                          val text = replyDraft.trim()
+                          if (text.isNotBlank()) {
+                            viewModel.replySupportTicket(ticket.id, text, isStaffReply = false) { _, msg ->
+                              supportStatusBanner = msg
+                            }
+                            replyDraft = ""
+                          }
+                        },
+                        enabled = replyDraft.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                          containerColor = palette.accent,
+                          contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+                        ),
+                        modifier = Modifier
+                          .defaultMinSize(minHeight = 48.dp)
+                          .testTag("ticket_reply_send_${ticket.id}")
+                      ) {
+                        Text("Reply", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                  }
+
+                  Spacer(modifier = Modifier.height(10.dp))
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+              }
+            }
+          } else {
+            if (moderationAppeals.isEmpty()) {
+              item {
+                VybeEmptyState(
+                  icon = Icons.Outlined.Gavel,
+                  title = "No moderation appeals",
+                  subtitle = "Believe an action was taken in error? Submit an appeal for Trust & Safety review.",
+                  actionLabel = "Submit Appeal",
+                  onAction = { showAppealDialog = true }
+                )
+              }
+            } else {
+              items(moderationAppeals, key = { it.id }) { appeal ->
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                ) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Text("${appeal.targetType} Appeal", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+                    val tint = when (appeal.status.uppercase()) {
+                      "APPROVED" -> palette.success
+                      "REJECTED" -> palette.danger
+                      else -> palette.warning
+                    }
+                    Surface(color = tint.copy(alpha = 0.16f), shape = RoundedCornerShape(VybeTokens.Radius.xs)) {
+                      Text(
+                        text = appeal.status,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = tint,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                      )
+                    }
+                  }
+                  Spacer(modifier = Modifier.height(4.dp))
+                  Text(appeal.reason, fontSize = 12.sp, color = palette.textSecondary)
+                  if (!appeal.decisionNotes.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Reviewer decision: ${appeal.decisionNotes}", fontSize = 11.sp, color = palette.accentSecondary)
+                  }
+                  Spacer(modifier = Modifier.height(10.dp))
+                  HorizontalDivider(thickness = 0.6.dp, color = palette.border)
+                }
               }
             }
           }
@@ -1568,6 +1736,26 @@ fun SettingsScreen(viewModel: VybeViewModel) {
       title = { Text("Open Support Ticket", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text("Category", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("GENERAL", "ACCOUNT", "SAFETY", "BUG").forEach { cat ->
+              FilterChip(
+                selected = ticketCategory == cat,
+                onClick = { ticketCategory = cat },
+                label = { Text(cat, fontSize = 10.sp) }
+              )
+            }
+          }
+          Text("Priority", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("LOW", "NORMAL", "HIGH", "URGENT").forEach { prio ->
+              FilterChip(
+                selected = ticketPriority == prio,
+                onClick = { ticketPriority = prio },
+                label = { Text(prio, fontSize = 10.sp) }
+              )
+            }
+          }
           OutlinedTextField(
             value = ticketSubject,
             onValueChange = { ticketSubject = it },
@@ -1594,7 +1782,9 @@ fun SettingsScreen(viewModel: VybeViewModel) {
           enabled = ticketSubject.isNotBlank() && ticketMessage.isNotBlank(),
           onClick = {
             if (ticketSubject.isNotBlank() && ticketMessage.isNotBlank()) {
-              viewModel.submitSupportTicket(ticketCategory, ticketSubject, ticketMessage)
+              viewModel.submitSupportTicket(ticketCategory, ticketSubject, ticketMessage, ticketPriority) { _, msg ->
+                supportStatusBanner = msg
+              }
               ticketSubject = ""
               ticketMessage = ""
               showTicketDialog = false
@@ -1604,6 +1794,85 @@ fun SettingsScreen(viewModel: VybeViewModel) {
       },
       dismissButton = {
         TextButton(onClick = { showTicketDialog = false }) {
+          Text("Cancel", color = palette.textSecondary)
+        }
+      }
+    )
+  }
+
+  if (showAppealDialog) {
+    AlertDialog(
+      onDismissRequest = { showAppealDialog = false },
+      containerColor = palette.card,
+      titleContentColor = palette.textPrimary,
+      textContentColor = palette.textSecondary,
+      shape = RoundedCornerShape(VybeTokens.Radius.xl),
+      title = { Text("Submit Moderation Appeal", fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text("Target Type", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("ACCOUNT", "POST", "CIRCLE", "COMMENT").forEach { tType ->
+              FilterChip(
+                selected = appealTargetType == tType,
+                onClick = { appealTargetType = tType },
+                label = { Text(tType, fontSize = 10.sp) }
+              )
+            }
+          }
+          if (appealTargetType != "ACCOUNT") {
+            OutlinedTextField(
+              value = appealTargetId,
+              onValueChange = { appealTargetId = it },
+              label = { Text("Post / Circle / Comment ID (optional)") },
+              singleLine = true,
+              shape = RoundedCornerShape(VybeTokens.Radius.md),
+              colors = fieldColors,
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
+          OutlinedTextField(
+            value = appealReason,
+            onValueChange = { appealReason = it },
+            label = { Text("Why should this action be reviewed?") },
+            minLines = 3,
+            shape = RoundedCornerShape(VybeTokens.Radius.md),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+          )
+          OutlinedTextField(
+            value = appealEvidenceUrl,
+            onValueChange = { appealEvidenceUrl = it },
+            label = { Text("Evidence URL (optional)") },
+            singleLine = true,
+            shape = RoundedCornerShape(VybeTokens.Radius.md),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+          )
+        }
+      },
+      confirmButton = {
+        VybePrimaryButton(
+          text = "Submit Appeal",
+          enabled = appealReason.trim().length >= 8,
+          onClick = {
+            viewModel.submitModerationAppeal(
+              targetType = appealTargetType,
+              targetId = appealTargetId.ifBlank { currentUser?.id.orEmpty() },
+              reason = appealReason,
+              evidenceUrl = appealEvidenceUrl.ifBlank { null }
+            ) { _, msg ->
+              supportStatusBanner = msg
+            }
+            appealReason = ""
+            appealTargetId = ""
+            appealEvidenceUrl = ""
+            showAppealDialog = false
+          }
+        )
+      },
+      dismissButton = {
+        TextButton(onClick = { showAppealDialog = false }) {
           Text("Cancel", color = palette.textSecondary)
         }
       }

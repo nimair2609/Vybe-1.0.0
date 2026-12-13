@@ -6,14 +6,46 @@ enum class AppThemeMode(val title: String) {
   SYSTEM("System Default")
 }
 
+data class SupportTicketMessage(
+  val id: String,
+  val ticketId: String,
+  val senderId: String = "",
+  val isStaffReply: Boolean = false,
+  val message: String,
+  val createdAt: String = "Just now"
+)
+
 data class SupportTicket(
   val id: String,
-  val category: String, // e.g. "Account & Verification", "Privacy & Safety", "Bug Report", "Creator Tools"
+  val userId: String = "",
+  val category: String, // GENERAL, ACCOUNT, BUG, SAFETY, APPEAL, BILLING, CREATOR, BUSINESS
+  val priority: String = "NORMAL", // LOW, NORMAL, HIGH, URGENT
   val subject: String,
   val message: String,
-  val status: String = "Open", // "Open", "Investigating", "Resolved"
+  val status: String = "OPEN", // OPEN, IN_PROGRESS, WAITING_USER, RESOLVED, CLOSED
   val createdAt: String,
-  val agentResponse: String? = null
+  val createdAtIso: String? = null,
+  val resolutionNotes: String? = null,
+  val agentResponse: String? = null,
+  val username: String = "",
+  val displayName: String = "",
+  val messages: List<SupportTicketMessage> = emptyList()
+)
+
+data class ModerationAppeal(
+  val id: String,
+  val userId: String = "",
+  val targetType: String = "ACCOUNT", // ACCOUNT, POST, CIRCLE, COMMENT
+  val targetId: String = "",
+  val reason: String = "",
+  val evidenceUrl: String? = null,
+  val status: String = "PENDING", // PENDING, UNDER_REVIEW, APPROVED, REJECTED
+  val decisionNotes: String? = null,
+  val createdAt: String = "Recently",
+  val username: String = "",
+  val displayName: String = "",
+  val isBanned: Boolean = false,
+  val isSuspended: Boolean = false
 )
 
 data class TimeManagementStats(

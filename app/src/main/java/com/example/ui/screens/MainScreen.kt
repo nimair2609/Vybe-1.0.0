@@ -41,7 +41,14 @@ fun MainScreen(viewModel: VybeViewModel) {
   val conversations by viewModel.conversations.collectAsState()
   val notifications by viewModel.notifications.collectAsState()
   val currentUser by viewModel.currentUser.collectAsState()
+  val platformConfig by viewModel.platformConfig.collectAsState()
   val palette = LocalVybePalette.current
+
+  LaunchedEffect(platformConfig.growEnabled, experienceMode) {
+    if (!platformConfig.growEnabled && experienceMode == VybeExperienceMode.GROW) {
+      viewModel.setExperienceMode(VybeExperienceMode.SOCIAL)
+    }
+  }
 
   val unreadMessagesCount = remember(conversations) {
     conversations.sumOf { conv ->
@@ -103,7 +110,8 @@ fun MainScreen(viewModel: VybeViewModel) {
             } else {
               viewModel.selectTab(MainTab.PROFILE)
             }
-          }
+          },
+          growEnabled = platformConfig.growEnabled
         )
       }
     },

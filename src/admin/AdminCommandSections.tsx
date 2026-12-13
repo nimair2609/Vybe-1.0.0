@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck, UserCog, Users, Sparkles, Music, Trash2, Archive, RotateCcw,
-  Plus, Upload, ExternalLink, AlertTriangle, CheckCircle2, Lock
+  Plus, Upload, ExternalLink, AlertTriangle, CheckCircle2, Lock, BadgeCheck
 } from 'lucide-react';
-import { AdminStaffMember, AudioTrack, User } from '../types';
+import { AdminCapabilities, AdminStaffMember, AudioTrack, User } from '../types';
 import {
   deleteAdminAudioTrack,
   fetchAdminAudioTracks,
@@ -30,6 +30,7 @@ interface AdminCommandSectionsProps {
   section: Extract<AdminSectionId, 'staff' | 'circles' | 'grow' | 'audio'>;
   searchQuery: string;
   users: User[];
+  permissions: AdminCapabilities;
   isOwnerAdmin: boolean;
   adminRole: string;
   onShowToast: (msg: string, tone?: AdminToastState['tone']) => void;
@@ -37,12 +38,13 @@ interface AdminCommandSectionsProps {
   requestConfirm: (req: AdminConfirmRequest) => void;
 }
 
-type RoleOption = 'USER' | 'MODERATOR' | 'SUPPORT_ADMIN' | 'ANALYST' | 'ADMIN' | 'SUPER_ADMIN';
+type RoleOption = 'USER' | 'MODERATOR' | 'SUPPORT_ADMIN' | 'ANALYST' | 'ADMIN' | 'SUPER_ADMIN' | 'OWNER_ADMIN';
 
 export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
   section,
   searchQuery,
   users,
+  permissions,
   isOwnerAdmin,
   adminRole,
   onShowToast,
@@ -148,13 +150,15 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
     [tracks, q]
   );
 
+  const canManageStaff = permissions.manageStaff || isOwnerAdmin;
+
   // -----------------------
   // 1. STAFF ROLES SECTION
   // -----------------------
   if (section === 'staff') {
     const handleAssignRole = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!isOwnerAdmin) {
+      if (!canManageStaff) {
         onShowToast('Only OWNER_ADMIN / SUPER_ADMIN can modify staff roles.', 'error');
         return;
       }
@@ -184,7 +188,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
 
     return (
       <div className="space-y-5 animate-fade-in">
-        {!isOwnerAdmin && (
+        {!canManageStaff && (
           <div className="p-4 rounded-2xl bg-amber-500/12 border border-amber-500/35 text-amber-500 text-xs flex items-start gap-3">
             <Lock className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
@@ -217,7 +221,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                   aria-label="Target user for role assignment"
                   value={selectedUserId}
                   onChange={e => setSelectedUserId(e.target.value)}
-                  disabled={!isOwnerAdmin}
+                  disabled={!canManageStaff}
                   className="w-full"
                 >
                   <option value="">Select registered account...</option>
@@ -237,14 +241,15 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                   aria-label="Platform role tier"
                   value={selectedRole}
                   onChange={e => setSelectedRole(e.target.value as RoleOption)}
-                  disabled={!isOwnerAdmin}
+                  disabled={!canManageStaff}
                   className="w-full"
                 >
-                  <option value="MODERATOR">MODERATOR (Content & Reports)</option>
-                  <option value="SUPPORT_ADMIN">SUPPORT_ADMIN (Verifications & Appeals)</option>
-                  <option value="ANALYST">ANALYST (Metrics & Read-Only)</option>
-                  <option value="ADMIN">ADMIN (Full Operational Moderation)</option>
+                  <option value="MODERATOR">MODERATOR (Content, Circles, GROW & Appeals)</option>
+                  <option value="SUPPORT_ADMIN">SUPPORT_ADMIN (Support Desk, Verifications & Shops)</option>
+                  <option value="ANALYST">ANALYST (Analytics, Audit & CSV Exports)</option>
+                  <option value="ADMIN">ADMIN (Operational Moderation)</option>
                   <option value="SUPER_ADMIN">SUPER_ADMIN (Senior Co-Admin)</option>
+                  <option value="OWNER_ADMIN">OWNER_ADMIN (Full Platform Control)</option>
                   <option value="USER">USER (Revoke Staff Access)</option>
                 </VybeSelect>
               </div>
@@ -254,7 +259,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                 variant="primary"
                 size="md"
                 loading={submittingRole}
-                disabled={!isOwnerAdmin || !selectedUserId}
+                disabled={!canManageStaff || !selectedUserId}
                 icon={ShieldCheck}
                 className="w-full"
               >
@@ -299,7 +304,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                         <div className="min-w-0">
                           <div className="font-bold text-[var(--vybe-text)] truncate">{member.displayName}</div>
                           <div className="text-[11px] font-mono text-[var(--vybe-text-secondary)] truncate">
-                            @{member.username} · {member.userId.slice(0, 8)}...
+                            @{member.username || member.email || 'staff'} · {member.userId.slice(0, 8)}...
                           </div>
                         </div>
                       </div>
@@ -308,14 +313,14 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                         <VybeStatusChip tone={isOwnerRow ? 'accent' : member.isActive ? 'success' : 'neutral'}>
                           {member.role}
                         </VybeStatusChip>
-                        {isOwnerAdmin && !isOwnerRow && member.isActive && (
+                        {canManageStaff && !isOwnerRow && member.isActive && (
                           <VybeButton
                             variant="danger"
                             size="sm"
                             onClick={() =>
                               requestConfirm({
-                                title: `Revoke Staff Role for @${member.username}`,
-                                description: `Downgrade @${member.username} from ${member.role} to standard USER?`,
+                                title: `Revoke Staff Role for @${member.username || member.userId}`,
+                                description: `Downgrade @${member.username || member.userId} from ${member.role} to standard USER?`,
                                 confirmLabel: 'Revoke Role',
                                 tone: 'danger',
                                 onConfirm: async () => {
@@ -329,7 +334,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                                     return;
                                   }
                                   onRecordAudit('STAFF_ROLE_REVOKED', member.userId, `Revoked ${member.role}`);
-                                  onShowToast(`Revoked staff access for @${member.username}.`, 'success');
+                                  onShowToast(`Revoked staff access for @${member.username || member.userId}.`, 'success');
                                   await loadSectionData();
                                 },
                               })
@@ -354,14 +359,27 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
   // 2. CIRCLES MODERATION SECTION
   // -----------------------
   if (section === 'circles') {
-    const handleModerateCircle = async (circleId: string, name: string, action: 'ARCHIVE' | 'UNARCHIVE' | 'DELETE') => {
-      const res = await moderateCircleAdmin({ circleId, action });
+    if (!permissions.moderateCircles) {
+      return (
+        <VybeEmptyState
+          icon={Lock}
+          title="Circles Moderation Restricted"
+          subtitle="Your administrator role does not include Growth Circles moderation permissions."
+        />
+      );
+    }
+
+    const handleModerateCircle = async (
+      params: { circleId?: string; reportId?: string; action: 'VERIFY' | 'UNVERIFY' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE' | 'RESOLVE_REPORT' | 'DISMISS_REPORT' },
+      label: string
+    ) => {
+      const res = await moderateCircleAdmin(params);
       if (!res.ok) {
         onShowToast(res.error || 'Circle moderation failed.', 'error');
         return;
       }
-      onRecordAudit('CIRCLE_MODERATION', circleId, `${action} Circle "${name}"`);
-      onShowToast(`${action} executed on "${name}".`, 'success');
+      onRecordAudit('CIRCLE_MODERATION', params.circleId || params.reportId || 'circle', `${params.action} (${label})`);
+      onShowToast(`${params.action.replace(/_/g, ' ')} executed on ${label}.`, 'success');
       await loadSectionData();
     };
 
@@ -402,7 +420,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
             <VybeEmptyState
               icon={Users}
               title="No Growth Circles Found"
-              subtitle="Created Growth Circles will appear here for privacy, archive, and safety oversight."
+              subtitle="Created Growth Circles will appear here for verification, archive, and safety oversight."
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -410,7 +428,10 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                 <VybeCard key={c.id} padding="md" className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-[var(--vybe-text)] truncate">{c.name}</h3>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-sm font-bold text-[var(--vybe-text)] truncate">{c.name}</h3>
+                        {c.is_verified && <VybeStatusChip tone="accent">Verified Circle</VybeStatusChip>}
+                      </div>
                       <div className="text-[11px] text-[var(--vybe-text-secondary)]">
                         {c.category || 'General'} · {c.join_mode || 'PUBLIC'} · {c.members_count ?? 0} members
                       </div>
@@ -428,6 +449,19 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                     <VybeButton
                       variant="secondary"
                       size="sm"
+                      icon={BadgeCheck}
+                      onClick={() =>
+                        handleModerateCircle(
+                          { circleId: c.id, action: c.is_verified ? 'UNVERIFY' : 'VERIFY' },
+                          c.name
+                        )
+                      }
+                    >
+                      {c.is_verified ? 'Unverify' : 'Verify Circle'}
+                    </VybeButton>
+                    <VybeButton
+                      variant="secondary"
+                      size="sm"
                       icon={Archive}
                       onClick={() =>
                         requestConfirm({
@@ -435,7 +469,11 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                           description: `${c.is_archived ? 'Restore visibility for' : 'Hide from discovery for'} Circle "${c.name}"?`,
                           confirmLabel: c.is_archived ? 'Unarchive' : 'Archive',
                           tone: 'primary',
-                          onConfirm: () => handleModerateCircle(c.id, c.name, c.is_archived ? 'UNARCHIVE' : 'ARCHIVE'),
+                          onConfirm: () =>
+                            handleModerateCircle(
+                              { circleId: c.id, action: c.is_archived ? 'UNARCHIVE' : 'ARCHIVE' },
+                              c.name
+                            ),
                         })
                       }
                     >
@@ -451,7 +489,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                           description: `Permanently delete Growth Circle "${c.name}" and all memberships? This cannot be undone.`,
                           confirmLabel: 'Delete Circle',
                           tone: 'danger',
-                          onConfirm: () => handleModerateCircle(c.id, c.name, 'DELETE'),
+                          onConfirm: () => handleModerateCircle({ circleId: c.id, action: 'DELETE' }, c.name),
                         })
                       }
                     >
@@ -473,12 +511,30 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
             {circleReports.map(rep => (
               <VybeCard key={rep.id} padding="md" className="space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <VybeStatusChip tone="danger">CIRCLE REPORT · {rep.status || 'OPEN'}</VybeStatusChip>
+                  <VybeStatusChip tone={rep.status === 'OPEN' ? 'danger' : 'info'}>
+                    CIRCLE REPORT · {rep.status || 'OPEN'}
+                  </VybeStatusChip>
                   <span className="font-mono text-[10px] text-[var(--vybe-text-muted)]">
                     Circle: {rep.community_id}
                   </span>
                 </div>
                 <p className="text-[var(--vybe-text)]">{rep.reason}</p>
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--vybe-border)]">
+                  <VybeButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleModerateCircle({ reportId: rep.id, action: 'DISMISS_REPORT' }, rep.id)}
+                  >
+                    Dismiss Report
+                  </VybeButton>
+                  <VybeButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => handleModerateCircle({ reportId: rep.id, action: 'RESOLVE_REPORT' }, rep.id)}
+                  >
+                    Mark Resolved
+                  </VybeButton>
+                </div>
               </VybeCard>
             ))}
           </div>
@@ -491,6 +547,16 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
   // 3. VYBE GROW 2.0 MODERATION SECTION
   // -----------------------
   if (section === 'grow') {
+    if (!permissions.moderateGrow) {
+      return (
+        <VybeEmptyState
+          icon={Lock}
+          title="GROW Moderation Restricted"
+          subtitle="Your administrator role does not include VYBE GROW moderation permissions."
+        />
+      );
+    }
+
     const handleGrowMod = async (
       entityType: 'PROGRAM' | 'PROJECT' | 'OPPORTUNITY' | 'OPPORTUNITY_REPORT',
       entityId: string,
@@ -543,43 +609,51 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
             <VybeEmptyState icon={Sparkles} title="No Growth Programs" subtitle="Published Growth Programs will appear here." />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {programs.map(p => (
-                <VybeCard key={p.id} padding="md" className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-sm text-[var(--vybe-text)] truncate">{p.title}</span>
-                    <VybeStatusChip tone={p.status === 'PUBLISHED' ? 'success' : 'warning'}>
-                      {p.status || 'PUBLISHED'}
-                    </VybeStatusChip>
-                  </div>
-                  <p className="text-[var(--vybe-text-secondary)] line-clamp-2">{p.description}</p>
-                  <div className="flex gap-2 pt-2 border-t border-[var(--vybe-border)]">
-                    <VybeButton
-                      variant="secondary"
-                      size="sm"
-                      icon={Archive}
-                      onClick={() => handleGrowMod('PROGRAM', p.id, 'ARCHIVE', p.title)}
-                    >
-                      Archive
-                    </VybeButton>
-                    <VybeButton
-                      variant="danger"
-                      size="sm"
-                      icon={Trash2}
-                      onClick={() =>
-                        requestConfirm({
-                          title: `Delete Program "${p.title}"`,
-                          description: 'Remove this Growth Program permanently?',
-                          confirmLabel: 'Delete',
-                          tone: 'danger',
-                          onConfirm: () => handleGrowMod('PROGRAM', p.id, 'DELETE', p.title),
-                        })
-                      }
-                    >
-                      Delete
-                    </VybeButton>
-                  </div>
-                </VybeCard>
-              ))}
+              {programs.map(p => {
+                const isPublished = p.is_published !== false;
+                return (
+                  <VybeCard key={p.id} padding="md" className="space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-[var(--vybe-text)] truncate">{p.title}</span>
+                      <VybeStatusChip tone={isPublished ? 'success' : 'warning'}>
+                        {isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
+                      </VybeStatusChip>
+                    </div>
+                    <div className="text-[11px] text-[var(--vybe-text-muted)]">
+                      {p.category || 'Growth'} · {p.duration_days ?? 30}d · {p.members_count ?? 0} enrolled
+                    </div>
+                    <p className="text-[var(--vybe-text-secondary)] line-clamp-2">{p.description}</p>
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--vybe-border)]">
+                      <VybeButton
+                        variant="secondary"
+                        size="sm"
+                        icon={Archive}
+                        onClick={() =>
+                          handleGrowMod('PROGRAM', p.id, isPublished ? 'UNPUBLISH' : 'PUBLISH', p.title)
+                        }
+                      >
+                        {isPublished ? 'Unpublish' : 'Publish'}
+                      </VybeButton>
+                      <VybeButton
+                        variant="danger"
+                        size="sm"
+                        icon={Trash2}
+                        onClick={() =>
+                          requestConfirm({
+                            title: `Delete Program "${p.title}"`,
+                            description: 'Remove this Growth Program permanently?',
+                            confirmLabel: 'Delete',
+                            tone: 'danger',
+                            onConfirm: () => handleGrowMod('PROGRAM', p.id, 'DELETE', p.title),
+                          })
+                        }
+                      >
+                        Delete
+                      </VybeButton>
+                    </div>
+                  </VybeCard>
+                );
+              })}
             </div>
           )
         )}
@@ -593,7 +667,7 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
                 <VybeCard key={pr.id} padding="md" className="space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-sm text-[var(--vybe-text)] truncate">{pr.title}</span>
-                    <VybeStatusChip tone="info">{pr.stage || 'LAUNCHED'}</VybeStatusChip>
+                    <VybeStatusChip tone="info">{pr.stage || 'BUILDING'}</VybeStatusChip>
                   </div>
                   <p className="text-[var(--vybe-text-secondary)] line-clamp-2">{pr.summary}</p>
                   <div className="flex gap-2 pt-2 border-t border-[var(--vybe-border)]">
@@ -625,44 +699,62 @@ export const AdminCommandSections: React.FC<AdminCommandSectionsProps> = ({
             <VybeEmptyState icon={Sparkles} title="No Opportunities Listed" subtitle="Active VYBE GROW opportunities will appear here." />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {opportunities.map(o => (
-                <VybeCard key={o.id} padding="md" className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-sm text-[var(--vybe-text)] truncate">{o.title}</span>
-                    <VybeStatusChip tone={o.is_closed ? 'warning' : 'success'}>
-                      {o.is_closed ? 'Closed' : o.category || 'JOB'}
-                    </VybeStatusChip>
-                  </div>
-                  <p className="text-[var(--vybe-text-secondary)]">
-                    {o.organization} · {o.location || 'Remote'}
-                  </p>
-                  <div className="flex gap-2 pt-2 border-t border-[var(--vybe-border)]">
-                    <VybeButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleGrowMod('OPPORTUNITY', o.id, 'CLOSE', o.title)}
-                    >
-                      Close Listing
-                    </VybeButton>
-                    <VybeButton
-                      variant="danger"
-                      size="sm"
-                      icon={Trash2}
-                      onClick={() =>
-                        requestConfirm({
-                          title: `Delete Opportunity "${o.title}"`,
-                          description: 'Permanently remove this opportunity listing?',
-                          confirmLabel: 'Delete',
-                          tone: 'danger',
-                          onConfirm: () => handleGrowMod('OPPORTUNITY', o.id, 'DELETE', o.title),
-                        })
-                      }
-                    >
-                      Delete
-                    </VybeButton>
-                  </div>
-                </VybeCard>
-              ))}
+              {opportunities.map(o => {
+                const isClosed = String(o.status || 'OPEN').toUpperCase() === 'CLOSED';
+                return (
+                  <VybeCard key={o.id} padding="md" className="space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <span className="font-bold text-sm text-[var(--vybe-text)] truncate">{o.title}</span>
+                        {o.is_verified_org && <VybeStatusChip tone="accent">Verified Org</VybeStatusChip>}
+                      </div>
+                      <VybeStatusChip tone={isClosed ? 'warning' : 'success'}>
+                        {isClosed ? 'Closed' : o.category || 'OPEN'}
+                      </VybeStatusChip>
+                    </div>
+                    <p className="text-[var(--vybe-text-secondary)]">
+                      {o.organization_name || 'Organization'} · {o.work_mode || 'REMOTE'}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--vybe-border)]">
+                      {!o.is_verified_org && (
+                        <VybeButton
+                          variant="secondary"
+                          size="sm"
+                          icon={BadgeCheck}
+                          onClick={() => handleGrowMod('OPPORTUNITY', o.id, 'VERIFY', o.title)}
+                        >
+                          Verify Org
+                        </VybeButton>
+                      )}
+                      <VybeButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          handleGrowMod('OPPORTUNITY', o.id, isClosed ? 'OPEN' : 'CLOSE', o.title)
+                        }
+                      >
+                        {isClosed ? 'Reopen Listing' : 'Close Listing'}
+                      </VybeButton>
+                      <VybeButton
+                        variant="danger"
+                        size="sm"
+                        icon={Trash2}
+                        onClick={() =>
+                          requestConfirm({
+                            title: `Delete Opportunity "${o.title}"`,
+                            description: 'Permanently remove this opportunity listing?',
+                            confirmLabel: 'Delete',
+                            tone: 'danger',
+                            onConfirm: () => handleGrowMod('OPPORTUNITY', o.id, 'DELETE', o.title),
+                          })
+                        }
+                      >
+                        Delete
+                      </VybeButton>
+                    </div>
+                  </VybeCard>
+                );
+              })}
             </div>
           )
         )}

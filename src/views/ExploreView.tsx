@@ -47,7 +47,8 @@ export const ExploreView: React.FC = () => {
     setSelectedTab,
     openReels,
     openSharedPostModal,
-    toggleLikePost
+    toggleLikePost,
+    platformConfig
   } = useVybe();
 
   const [search, setSearch] = useState('');
@@ -108,6 +109,7 @@ export const ExploreView: React.FC = () => {
       title: 'REELS',
       subtitle: 'Full-Screen Stream',
       icon: Play,
+      enabled: true,
       action: () => openReels()
     },
     {
@@ -115,6 +117,7 @@ export const ExploreView: React.FC = () => {
       title: 'UNLOAD',
       subtitle: 'Zero-Record Rooms',
       icon: Mic,
+      enabled: platformConfig.voiceRoomsEnabled,
       action: () => {
         if (primaryUnloadRoom) {
           openModal('UNLOAD_ROOM', primaryUnloadRoom);
@@ -126,6 +129,7 @@ export const ExploreView: React.FC = () => {
       title: 'UNFILTERED',
       subtitle: 'Raw Camera Vibes',
       icon: Camera,
+      enabled: platformConfig.unfilteredEnabled,
       action: () => setUnfilteredOnly(prev => !prev)
     },
     {
@@ -133,6 +137,7 @@ export const ExploreView: React.FC = () => {
       title: 'WHAT NEXT',
       subtitle: 'Mood Discovery',
       icon: Sparkles,
+      enabled: platformConfig.whatNextEnabled,
       action: () => setSelectedTab('MOOD_ZONES')
     },
     {
@@ -140,6 +145,7 @@ export const ExploreView: React.FC = () => {
       title: 'TIME CAPSULE',
       subtitle: 'Future Memories',
       icon: Clock,
+      enabled: platformConfig.timeCapsulesEnabled,
       action: () => openModal('CREATE_CAPSULE')
     },
     {
@@ -147,9 +153,10 @@ export const ExploreView: React.FC = () => {
       title: 'CROSSED PATHS',
       subtitle: 'Real Encounters',
       icon: MapPin,
+      enabled: platformConfig.crossedPathsEnabled,
       action: () => setSelectedTab('CROSSED_PATHS')
     }
-  ];
+  ].filter(f => f.enabled);
 
   const calculatedTrending = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -532,7 +539,7 @@ export const ExploreView: React.FC = () => {
       </section>
 
       {/* Live UNLOAD Room Preview Banner */}
-      {primaryUnloadRoom && (
+      {platformConfig.voiceRoomsEnabled && primaryUnloadRoom && (
         <div className="p-4 sm:p-5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="relative flex items-center justify-center p-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)] shrink-0">
@@ -704,9 +711,9 @@ export const ExploreView: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* 6 Discovery Filter Pills */}
+          {/* Discovery Filter Pills */}
           <div className="flex flex-wrap gap-2">
-            {DISCOVERY_FILTERS.map(filter => {
+            {DISCOVERY_FILTERS.filter(f => f !== 'Circles' || platformConfig.circlesEnabled).map(filter => {
               const active = selectedFilter === filter;
               return (
                 <button

@@ -385,6 +385,15 @@ class VybeRepository private constructor() {
   private val _adminStats = MutableStateFlow(AdminDashboardStats())
   val adminStats: StateFlow<AdminDashboardStats> = _adminStats.asStateFlow()
 
+  private val _platformConfig = MutableStateFlow(PlatformConfig())
+  val platformConfig: StateFlow<PlatformConfig> = _platformConfig.asStateFlow()
+
+  private val _adminIdentity = MutableStateFlow(AdminIdentityInfo())
+  val adminIdentity: StateFlow<AdminIdentityInfo> = _adminIdentity.asStateFlow()
+
+  private val _moderationAppeals = MutableStateFlow<List<ModerationAppeal>>(emptyList())
+  val moderationAppeals: StateFlow<List<ModerationAppeal>> = _moderationAppeals.asStateFlow()
+
   private var hiddenChatPinHash: String = ""
 
   init {
@@ -566,6 +575,15 @@ class VybeRepository private constructor() {
       if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) return
       val me = _currentUser.value
 
+      // 0. Sync global Platform Config (works pre-auth too so AuthScreen registration/maintenance flags apply immediately)
+      supabaseRepo.fetchPlatformConfigRemote(validToken.takeIf { it.isNotBlank() })?.let { cfg ->
+        _platformConfig.value = cfg
+        _adminAppSettings.value = _adminAppSettings.value.copy(
+          isMaintenanceMode = cfg.maintenanceMode,
+          registrationMode = cfg.registrationMode
+        )
+      }
+
       // 1. Refresh my own profile first if logged in
       if (me != null && me.id.isNotBlank() && validToken.isNotBlank()) {
         val freshMe = supabaseRepo.fetchUserProfile(me.id, validToken, me.email)
@@ -642,7 +660,7 @@ class VybeRepository private constructor() {
       syncRoomsFromSupabase(validToken)
       syncExploreAndLiveFromSupabase(validToken)
 
-      // 8. Sync Conversations & Notifications for authenticated user
+      // 8. Sync Conversations, Notifications, Support, Appeals & Admin Command Center Queues
       if (myId.isNotBlank() && validToken.isNotBlank()) {
         val convRes = supabaseRepo.fetchConversationsForUser(
           myUserId = myId,
@@ -670,19 +688,27 @@ class VybeRepository private constructor() {
           conversations = _conversations.value
         )
 
-        val isAdminUser = _currentUser.value?.role == UserRole.ADMIN
-        val verRes = supabaseRepo.fetchVerificationRequests(
-          userId = if (isAdminUser) null else myId,
-          status = null,
-          accessToken = validToken
-        )
-        if (verRes.isSuccess) {
-          _verificationRequests.value = verRes.getOrThrow()
+        val remoteIdentity = supabaseRepo.fetchAdminIdentityRemote(validToken)
+        if (remoteIdentity != null) {
+          applyAdminIdentity(remoteIdentity)
         }
-        if (isAdminUser) {
-          val remoteLogs = supabaseRepo.fetchAdminAuditLogsRemote(validToken)
-          if (remoteLogs.isNotEmpty()) {
-            _adminAuditLogs.value = (remoteLogs + _adminAuditLogs.value).distinctBy { it.id }.take(120)
+
+        if (isAdminSessionActive()) {
+          refreshAdminConsoleQueues(validToken)
+        } else {
+          val verRes = supabaseRepo.fetchVerificationRequests(
+            userId = myId,
+            status = null,
+            accessToken = validToken
+          )
+          if (verRes.isSuccess) {
+            _verificationRequests.value = verRes.getOrThrow()
+          }
+          supabaseRepo.fetchSupportTicketsRemote(userIdOnly = myId, accessToken = validToken).onSuccess {
+            _supportTickets.value = it
+          }
+          supabaseRepo.fetchModerationAppealsRemote(userIdOnly = myId, accessToken = validToken).onSuccess {
+            _moderationAppeals.value = it
           }
         }
       }
@@ -690,6 +716,80 @@ class VybeRepository private constructor() {
       Log.w(TAG, "syncAllFromSupabase warning: ${e.message}")
     } finally {
       _isSyncingFeed.value = false
+    }
+  }
+
+  private fun isAdminSessionActive(): Boolean {
+    return _adminIdentity.value.isAdmin || _currentUser.value?.isAdmin == true
+  }
+
+  private fun applyAdminIdentity(identity: AdminIdentityInfo) {
+    _adminIdentity.value = identity
+    _adminSubRole.value = when (identity.role.trim().uppercase()) {
+      "OWNER_ADMIN", "SUPER_ADMIN" -> AdminSubRole.OWNER_ADMIN
+      "SUPPORT_ADMIN" -> AdminSubRole.COMPLIANCE_OFFICER
+      "ANALYST" -> AdminSubRole.GROWTH_ANALYST
+      else -> AdminSubRole.CONTENT_MODERATOR
+    }
+  }
+
+  fun refreshPlatformConfig() {
+    if (!supabaseRepo.isConfigured) return
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      supabaseRepo.fetchPlatformConfigRemote(token)?.let { cfg ->
+        _platformConfig.value = cfg
+        _adminAppSettings.value = _adminAppSettings.value.copy(
+          isMaintenanceMode = cfg.maintenanceMode,
+          registrationMode = cfg.registrationMode
+        )
+      }
+    }
+  }
+
+  suspend fun refreshAdminConsoleQueues(explicitToken: String? = null) {
+    if (!supabaseRepo.isConfigured) return
+    val token = explicitToken ?: supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
+    if (token.isBlank()) return
+    val myId = _currentUser.value?.id.orEmpty()
+    val identity = _adminIdentity.value
+    val isAdmin = identity.isAdmin || _currentUser.value?.isAdmin == true
+    if (!isAdmin) return
+
+    supabaseRepo.fetchAdminDashboardMetricsRemote(token)?.let { metrics ->
+      _adminStats.value = metrics
+    }
+    supabaseRepo.fetchVerificationRequests(
+      userId = null,
+      status = null,
+      accessToken = token
+    ).onSuccess { _verificationRequests.value = it }
+
+    supabaseRepo.fetchAdminReportsRemote(token).onSuccess { _adminReports.value = it }
+    supabaseRepo.fetchAdminBusinessApplicationsRemote(token).onSuccess { _businessApplications.value = it }
+    supabaseRepo.fetchSupportTicketsRemote(
+      userIdOnly = if (identity.permissions.manageSupportTickets || identity.isOwner) null else myId.takeIf { it.isNotBlank() },
+      accessToken = token
+    ).onSuccess { _supportTickets.value = it }
+    supabaseRepo.fetchModerationAppealsRemote(
+      userIdOnly = if (identity.permissions.reviewAppeals || identity.isOwner) null else myId.takeIf { it.isNotBlank() },
+      accessToken = token
+    ).onSuccess { _moderationAppeals.value = it }
+
+    val remoteLogs = supabaseRepo.fetchAdminAuditLogsRemote(token)
+    if (remoteLogs.isNotEmpty()) {
+      _adminAuditLogs.value = remoteLogs.distinctBy { it.id }.take(120)
+    }
+  }
+
+  fun triggerAdminConsoleRefresh() {
+    ioScope.launch {
+      refreshPlatformConfig()
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      if (!token.isNullOrBlank()) {
+        supabaseRepo.fetchAdminIdentityRemote(token)?.let { applyAdminIdentity(it) }
+        refreshAdminConsoleQueues(token)
+      }
     }
   }
 
@@ -1016,11 +1116,15 @@ class VybeRepository private constructor() {
     val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
     if (supabaseRepo.isConfigured && current.id.isNotBlank()) {
       val updated = supabaseRepo.fetchUserProfile(current.id, token, current.email)
+      supabaseRepo.fetchAdminIdentityRemote(token)?.let { applyAdminIdentity(it) }
       if (updated != null) {
         _currentUser.value = updated
         _allUsers.value = _allUsers.value.map { if (it.id == updated.id) decorateUserRelationshipFlags(updated) else it }
         SessionManager.get()?.updateCurrentUser(updated)
         VybeLocalStore.get()?.saveUser(updated)
+        if (isAdminSessionActive()) {
+          refreshAdminConsoleQueues(token)
+        }
         return updated.role
       }
     }
@@ -2173,8 +2277,8 @@ class VybeRepository private constructor() {
       ?: _unfilteredPosts.value.firstOrNull { it.id == postId }
       ?: return
 
-    // Enforce ownership: users can only delete their own posts
-    if (targetPost.author.id != me.id && me.role != UserRole.ADMIN) return
+    // Enforce ownership: users can only delete their own posts unless authorized admin/moderator
+    if (targetPost.author.id != me.id && !isAdminSessionActive()) return
 
     val updatedPosts = _posts.value.filterNot { it.id == postId }
     val updatedUnfiltered = _unfilteredPosts.value.filterNot { it.id == postId }
@@ -4205,6 +4309,9 @@ class VybeRepository private constructor() {
     birthDateStr: String,
     termsAccepted: Boolean
   ): Pair<Boolean, String> {
+    if (_platformConfig.value.registrationMode.equals("CLOSED", ignoreCase = true)) {
+      return Pair(false, "New account registrations are temporarily closed by VYBE Administration.")
+    }
     if (!termsAccepted) {
       return Pair(false, "You must agree to the Terms of Service and Privacy Policy to register.")
     }
@@ -4690,6 +4797,12 @@ class VybeRepository private constructor() {
     _blockedUserIds.value = emptySet()
     _restrictedUserIds.value = emptySet()
     _verificationRequests.value = emptyList()
+    _adminReports.value = emptyList()
+    _businessApplications.value = emptyList()
+    _supportTickets.value = emptyList()
+    _moderationAppeals.value = emptyList()
+    _adminAuditLogs.value = emptyList()
+    _adminIdentity.value = AdminIdentityInfo()
     _uploadStatus.value = UploadStatus.Idle
 
     if (supabaseRepo.isConfigured) {
@@ -6698,9 +6811,39 @@ class VybeRepository private constructor() {
     return app
   }
 
-  fun reviewBusinessApplication(applicationId: String, status: BusinessVerificationStatus, notes: String) {
-    _businessApplications.value = _businessApplications.value.map {
+  fun reviewBusinessApplication(
+    applicationId: String,
+    status: BusinessVerificationStatus,
+    notes: String,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    val previous = _businessApplications.value
+    _businessApplications.value = previous.map {
       if (it.id == applicationId) it.copy(status = status, reviewerNotes = notes) else it
+    }
+    if (!supabaseRepo.isConfigured) {
+      onComplete?.invoke(true, "Application updated.")
+      return
+    }
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.adminReviewBusinessApplicationRemote(
+        businessId = applicationId,
+        status = status.name,
+        notes = notes,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        refreshAdminConsoleQueues(token)
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Business application marked ${status.name}.")
+        }
+      } else {
+        _businessApplications.value = previous
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Failed to update business verification.")
+        }
+      }
     }
   }
 
@@ -6708,8 +6851,46 @@ class VybeRepository private constructor() {
     _shops.value = _shops.value.map { if (it.id == shopId) it.copy(isShopActive = true) else it }
   }
 
-  fun submitAdminReportAction(reportId: String, action: ReportStatus) {
-    _adminReports.value = _adminReports.value.map { if (it.id == reportId) it.copy(status = action) else it }
+  fun submitAdminReportAction(
+    reportId: String,
+    action: ReportStatus,
+    notes: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    val previous = _adminReports.value
+    _adminReports.value = previous.map {
+      if (it.id == reportId) it.copy(status = action, adminNotes = notes ?: it.adminNotes) else it
+    }
+    if (!supabaseRepo.isConfigured) {
+      onComplete?.invoke(true, "Report updated.")
+      return
+    }
+    val rpcStatus = when (action) {
+      ReportStatus.ACTION_TAKEN -> "RESOLVED"
+      ReportStatus.DISMISSED -> "DISMISSED"
+      ReportStatus.INVESTIGATING -> "INVESTIGATING"
+      ReportStatus.PENDING -> "OPEN"
+    }
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.adminResolveReportRemote(
+        reportId = reportId,
+        status = rpcStatus,
+        notes = notes,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        refreshAdminConsoleQueues(token)
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Report marked $rpcStatus.")
+        }
+      } else {
+        _adminReports.value = previous
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Failed to resolve report.")
+        }
+      }
+    }
   }
 
   fun sendCrossedPathRequest(encounterId: String) {
@@ -6800,18 +6981,241 @@ class VybeRepository private constructor() {
     )
   }
 
-  fun submitSupportTicket(category: String, subject: String, message: String): SupportTicket {
-    val ticket = SupportTicket(
-      id = "tk_${System.currentTimeMillis() % 10000}",
-      category = category,
-      subject = subject,
-      message = message,
-      status = "Open",
+  fun submitSupportTicket(
+    category: String,
+    subject: String,
+    message: String,
+    priority: String = "NORMAL",
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ): SupportTicket {
+    val me = _currentUser.value
+    val optimistic = SupportTicket(
+      id = "tk_${System.currentTimeMillis() % 100000}",
+      userId = me?.id.orEmpty(),
+      category = category.trim().uppercase().ifBlank { "GENERAL" },
+      priority = priority.trim().uppercase().ifBlank { "NORMAL" },
+      subject = subject.trim(),
+      message = message.trim(),
+      status = "OPEN",
       createdAt = "Just now",
-      agentResponse = "Thank you for contacting VYBE Support. Our team will review your request shortly."
+      agentResponse = null
     )
-    _supportTickets.value = listOf(ticket) + _supportTickets.value
-    return ticket
+    if (me == null || !supabaseRepo.isConfigured) {
+      if (me == null && supabaseRepo.isConfigured) {
+        onComplete?.invoke(false, "Please sign in to submit a support ticket.")
+      } else {
+        _supportTickets.value = listOf(optimistic) + _supportTickets.value
+        onComplete?.invoke(true, "Support ticket created.")
+      }
+      return optimistic
+    }
+    _supportTickets.value = listOf(optimistic) + _supportTickets.value
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.createSupportTicketRemote(
+        userId = me.id,
+        category = category,
+        priority = priority,
+        subject = subject,
+        description = message,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        val created = res.getOrThrow()
+        _supportTickets.value = listOf(created) + _supportTickets.value.filterNot { it.id == optimistic.id }
+        supabaseRepo.fetchSupportTicketsRemote(
+          userIdOnly = if (isAdminSessionActive() && _adminIdentity.value.permissions.manageSupportTickets) null else me.id,
+          accessToken = token
+        ).onSuccess { _supportTickets.value = it }
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Support ticket submitted to VYBE Support.")
+        }
+      } else {
+        _supportTickets.value = _supportTickets.value.filterNot { it.id == optimistic.id }
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Could not create support ticket.")
+        }
+      }
+    }
+    return optimistic
+  }
+
+  fun replySupportTicket(
+    ticketId: String,
+    message: String,
+    isStaffReply: Boolean,
+    nextStatus: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    val me = _currentUser.value
+    val clean = message.trim()
+    if (me == null || clean.isBlank()) {
+      onComplete?.invoke(false, "Enter a reply message.")
+      return
+    }
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.replySupportTicketRemote(
+        ticketId = ticketId,
+        senderId = me.id,
+        message = clean,
+        isStaffReply = isStaffReply,
+        nextStatus = nextStatus,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        supabaseRepo.fetchSupportTicketsRemote(
+          userIdOnly = if (isStaffReply || isAdminSessionActive()) null else me.id,
+          accessToken = token
+        ).onSuccess { _supportTickets.value = it }
+        if (isAdminSessionActive()) {
+          refreshAdminConsoleQueues(token)
+        }
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Reply sent.")
+        }
+      } else {
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Failed to send reply.")
+        }
+      }
+    }
+  }
+
+  fun updateSupportTicketStatus(
+    ticketId: String,
+    status: String,
+    resolutionNotes: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.updateSupportTicketStatusRemote(
+        ticketId = ticketId,
+        status = status,
+        resolutionNotes = resolutionNotes,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        refreshAdminConsoleQueues(token)
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Ticket updated to $status.")
+        }
+      } else {
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Failed to update ticket status.")
+        }
+      }
+    }
+  }
+
+  fun submitModerationAppeal(
+    targetType: String,
+    targetId: String,
+    reason: String,
+    evidenceUrl: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    val me = _currentUser.value
+    if (me == null) {
+      onComplete?.invoke(false, "Sign in to submit an appeal.")
+      return
+    }
+    if (reason.trim().length < 8) {
+      onComplete?.invoke(false, "Please provide a clear explanation (at least 8 characters).")
+      return
+    }
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.submitModerationAppealRemote(
+        userId = me.id,
+        targetType = targetType,
+        targetId = targetId.ifBlank { me.id },
+        reason = reason,
+        evidenceUrl = evidenceUrl,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        supabaseRepo.fetchModerationAppealsRemote(
+          userIdOnly = if (isAdminSessionActive() && _adminIdentity.value.permissions.reviewAppeals) null else me.id,
+          accessToken = token
+        ).onSuccess { _moderationAppeals.value = it }
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Appeal submitted for Trust & Safety review.")
+        }
+      } else {
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Unable to submit appeal.")
+        }
+      }
+    }
+  }
+
+  fun reviewModerationAppeal(
+    appealId: String,
+    decision: String,
+    notes: String? = null,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.adminReviewAppealRemote(
+        appealId = appealId,
+        decision = decision,
+        notes = notes,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        refreshAdminConsoleQueues(token)
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Appeal marked $decision.")
+        }
+      } else {
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Appeal review failed.")
+        }
+      }
+    }
+  }
+
+  fun savePlatformConfig(
+    config: PlatformConfig,
+    onComplete: ((Boolean, String?) -> Unit)? = null
+  ) {
+    val me = _currentUser.value
+    if (me == null || !_adminIdentity.value.permissions.managePlatformConfig) {
+      onComplete?.invoke(false, "Only OWNER_ADMIN can modify global platform controls.")
+      return
+    }
+    val previous = _platformConfig.value
+    _platformConfig.value = config
+    _adminAppSettings.value = _adminAppSettings.value.copy(
+      isMaintenanceMode = config.maintenanceMode,
+      registrationMode = config.registrationMode
+    )
+    if (!supabaseRepo.isConfigured) {
+      onComplete?.invoke(true, "Platform configuration updated locally.")
+      return
+    }
+    ioScope.launch {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+      val res = supabaseRepo.savePlatformConfigRemote(
+        adminId = me.id,
+        config = config,
+        accessToken = token
+      )
+      if (res.isSuccess) {
+        refreshAdminConsoleQueues(token)
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(true, "Platform configuration published across VYBE Android & Web.")
+        }
+      } else {
+        _platformConfig.value = previous
+        withContext(Dispatchers.Main) {
+          onComplete?.invoke(false, res.exceptionOrNull()?.message ?: "Failed to save platform configuration.")
+        }
+      }
+    }
   }
 
   fun logoutDevice(sessionId: String) {
@@ -7066,7 +7470,7 @@ class VybeRepository private constructor() {
     onResult: (Boolean, String) -> Unit = { _, _ -> }
   ) {
     val me = _currentUser.value
-    if (me == null || me.role != UserRole.ADMIN) {
+    if (me == null || (!isAdminSessionActive() && me.role != UserRole.ADMIN)) {
       onResult(false, "Admin authorization required to broadcast notifications.")
       return
     }
@@ -7725,6 +8129,19 @@ class VybeRepository private constructor() {
       details = "Suspended for $hours hours. Reason: $reason"
     )
     refreshAdminStats()
+    if (supabaseRepo.isConfigured) {
+      ioScope.launch {
+        val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+        supabaseRepo.adminSetUserStatusRemote(
+          targetUserId = userId,
+          action = "SUSPEND",
+          reason = reason,
+          durationHours = hours,
+          accessToken = token
+        )
+        refreshAdminConsoleQueues(token)
+      }
+    }
   }
 
   fun unsuspendUser(userId: String) {
@@ -7740,6 +8157,18 @@ class VybeRepository private constructor() {
       details = "Restored user access"
     )
     refreshAdminStats()
+    if (supabaseRepo.isConfigured) {
+      ioScope.launch {
+        val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+        supabaseRepo.adminSetUserStatusRemote(
+          targetUserId = userId,
+          action = "RESTORE",
+          reason = "Suspension lifted by administration",
+          accessToken = token
+        )
+        refreshAdminConsoleQueues(token)
+      }
+    }
   }
 
   fun banUser(userId: String, reason: String) {
@@ -7755,6 +8184,18 @@ class VybeRepository private constructor() {
       details = "Permanently banned user. Reason: $reason"
     )
     refreshAdminStats()
+    if (supabaseRepo.isConfigured) {
+      ioScope.launch {
+        val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+        supabaseRepo.adminSetUserStatusRemote(
+          targetUserId = userId,
+          action = "BAN",
+          reason = reason,
+          accessToken = token
+        )
+        refreshAdminConsoleQueues(token)
+      }
+    }
   }
 
   fun unbanUser(userId: String) {
@@ -7770,6 +8211,18 @@ class VybeRepository private constructor() {
       details = "Removed ban on user"
     )
     refreshAdminStats()
+    if (supabaseRepo.isConfigured) {
+      ioScope.launch {
+        val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+        supabaseRepo.adminSetUserStatusRemote(
+          targetUserId = userId,
+          action = "UNBAN",
+          reason = "Ban lifted by owner admin",
+          accessToken = token
+        )
+        refreshAdminConsoleQueues(token)
+      }
+    }
   }
 
   fun toggleFoundingCreatorBadge(userId: String) {
@@ -7842,7 +8295,7 @@ class VybeRepository private constructor() {
         _communityPosts.value = _communityPosts.value.filterNot { it.id == targetId }
       }
       ReportTargetType.USER_PROFILE -> {
-        banUser(targetId, "Violative profile content taken down by moderation")
+        suspendUser(targetId, 72, "Violative profile content taken down by moderation")
       }
       else -> {}
     }
@@ -7856,6 +8309,26 @@ class VybeRepository private constructor() {
       details = "Content removed and report $reportId marked ACTION_TAKEN"
     )
     refreshAdminStats()
+    if (supabaseRepo.isConfigured) {
+      ioScope.launch {
+        val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
+        if (targetType == ReportTargetType.POST || targetType == ReportTargetType.REEL) {
+          supabaseRepo.adminModerateContentRemote(
+            postId = targetId,
+            action = "DELETE",
+            reason = "Taken down via report $reportId",
+            accessToken = token
+          )
+        }
+        supabaseRepo.adminResolveReportRemote(
+          reportId = reportId,
+          status = "RESOLVED",
+          notes = "Action taken (${targetType.name} moderated)",
+          accessToken = token
+        )
+        refreshAdminConsoleQueues(token)
+      }
+    }
   }
 
   fun recordAuditLog(action: String, targetType: String, targetId: String, details: String) {
@@ -8042,7 +8515,7 @@ class VybeRepository private constructor() {
     if (!supabaseRepo.isConfigured) return
     ioScope.launch {
       val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken)
-      val isAdmin = me.role == UserRole.ADMIN
+      val isAdmin = isAdminSessionActive()
       val res = supabaseRepo.fetchVerificationRequests(
         userId = if (isAdmin) null else me.id,
         status = null,
@@ -8052,10 +8525,7 @@ class VybeRepository private constructor() {
         _verificationRequests.value = res.getOrThrow()
       }
       if (isAdmin) {
-        val remoteLogs = supabaseRepo.fetchAdminAuditLogsRemote(token)
-        if (remoteLogs.isNotEmpty()) {
-          _adminAuditLogs.value = (remoteLogs + _adminAuditLogs.value).distinctBy { it.id }.take(120)
-        }
+        refreshAdminConsoleQueues(token)
       }
     }
   }
@@ -8216,8 +8686,12 @@ class VybeRepository private constructor() {
     onComplete: ((Boolean, String?) -> Unit)? = null
   ) {
     val me = _currentUser.value
-    if (me == null || me.role != UserRole.ADMIN) {
+    if (me == null || !isAdminSessionActive()) {
       onComplete?.invoke(false, "Admin authorization required to assign or revoke badges.")
+      return
+    }
+    if (badgeCategory.trim().equals("WORKER", ignoreCase = true) && !_adminIdentity.value.permissions.grantWorkerBadge && !me.role.isOwnerAccess) {
+      onComplete?.invoke(false, "Only OWNER_ADMIN can grant or revoke the official VYBE Worker badge.")
       return
     }
     if (isGrant && me.id == userId) {
@@ -8328,7 +8802,7 @@ class VybeRepository private constructor() {
     onComplete: ((Boolean, String?) -> Unit)? = null
   ) {
     val me = _currentUser.value
-    if (me == null || me.role != UserRole.ADMIN) {
+    if (me == null || !isAdminSessionActive()) {
       onComplete?.invoke(false, "Admin authorization required.")
       return
     }

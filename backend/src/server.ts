@@ -44,6 +44,71 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'OWNER_ADMIN', 'MODERATOR', 'SUPPORT_ADMIN', 'ANALYST']);
 const SUPER_ADMIN_ROLES = new Set(['SUPER_ADMIN', 'OWNER_ADMIN']);
 
+function hasPermission(role: string | undefined, perm: string): boolean {
+  const r = String(role || '').toUpperCase().trim();
+  const p = String(perm || '').toUpperCase().trim();
+  if (!r || !ADMIN_ROLES.has(r)) return false;
+  if (SUPER_ADMIN_ROLES.has(r)) return true;
+
+  if (['MANAGE_STAFF', 'BAN_USERS', 'UNBAN_USERS', 'MANAGE_PLATFORM_CONFIG', 'GRANT_WORKER_BADGE', 'PUBLISH_GROW_PROGRAMS'].includes(p)) {
+    return false;
+  }
+  if (p === 'SEND_BROADCAST_PUSH') {
+    return r === 'ADMIN';
+  }
+  if (['VIEW_DASHBOARD', 'VIEW_ANALYTICS', 'VIEW_AUDIT_LOGS', 'EXPORT_DATA', 'VIEW_REPORTS'].includes(p)) {
+    return ['ADMIN', 'MODERATOR', 'SUPPORT_ADMIN', 'ANALYST'].includes(r);
+  }
+  if (['MODERATE_CONTENT', 'RESOLVE_REPORTS', 'MODERATE_CIRCLES', 'MODERATE_GROW', 'MODERATE_EXPERIENCES', 'MANAGE_AUDIO'].includes(p)) {
+    return ['ADMIN', 'MODERATOR'].includes(r);
+  }
+  if (['SUSPEND_USERS', 'REVIEW_APPEALS', 'MANAGE_VERIFICATIONS', 'MANAGE_BUSINESSES', 'GRANT_BADGES'].includes(p)) {
+    return ['ADMIN', 'MODERATOR', 'SUPPORT_ADMIN'].includes(r);
+  }
+  if (p === 'MANAGE_SUPPORT_TICKETS') {
+    return ['ADMIN', 'SUPPORT_ADMIN'].includes(r);
+  }
+  return false;
+}
+
+function getCapabilitiesForRole(role: string | undefined) {
+  return {
+    viewDashboard: hasPermission(role, 'VIEW_DASHBOARD'),
+    viewAnalytics: hasPermission(role, 'VIEW_ANALYTICS'),
+    viewAuditLogs: hasPermission(role, 'VIEW_AUDIT_LOGS'),
+    exportData: hasPermission(role, 'EXPORT_DATA'),
+    moderateContent: hasPermission(role, 'MODERATE_CONTENT'),
+    resolveReports: hasPermission(role, 'RESOLVE_REPORTS'),
+    moderateCircles: hasPermission(role, 'MODERATE_CIRCLES'),
+    moderateGrow: hasPermission(role, 'MODERATE_GROW'),
+    moderateExperiences: hasPermission(role, 'MODERATE_EXPERIENCES'),
+    manageAudio: hasPermission(role, 'MANAGE_AUDIO'),
+    suspendUsers: hasPermission(role, 'SUSPEND_USERS'),
+    banUsers: hasPermission(role, 'BAN_USERS'),
+    grantBadges: hasPermission(role, 'GRANT_BADGES'),
+    grantWorkerBadge: hasPermission(role, 'GRANT_WORKER_BADGE'),
+    manageVerifications: hasPermission(role, 'MANAGE_VERIFICATIONS'),
+    manageBusinesses: hasPermission(role, 'MANAGE_BUSINESSES'),
+    manageSupportTickets: hasPermission(role, 'MANAGE_SUPPORT_TICKETS'),
+    reviewAppeals: hasPermission(role, 'REVIEW_APPEALS'),
+    manageStaff: hasPermission(role, 'MANAGE_STAFF'),
+    managePlatformConfig: hasPermission(role, 'MANAGE_PLATFORM_CONFIG'),
+    sendBroadcastPush: hasPermission(role, 'SEND_BROADCAST_PUSH'),
+    publishGrowPrograms: hasPermission(role, 'PUBLISH_GROW_PROGRAMS')
+  };
+}
+
+function requirePermission(perm: string) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const adminRole = String((req as any).adminRole || '').toUpperCase();
+    if (!hasPermission(adminRole, perm)) {
+      res.status(403).json({ error: `Forbidden: Missing required Command Center permission (${perm}).` });
+      return;
+    }
+    next();
+  };
+}
+
 async function recordServerAuditLog(params: {
   adminId: string;
   adminEmail?: string;
@@ -57,9 +122,9 @@ async function recordServerAuditLog(params: {
     await supabaseAdmin.from('admin_audit_logs').insert({
       admin_id: UUID_RE.test(params.adminId) ? params.adminId : null,
       admin_email: params.adminEmail || 'admin',
-      action: params.action,
-      target_type: params.targetType,
-      target_id: params.targetId,
+      action: params.action.slice(0, 100),
+      target_type: params.targetType.slice(0, 50),
+      target_id: params.targetId.slice(0, 100),
       details: params.details || {}
     });
   } catch (err: any) {
@@ -162,6 +227,7 @@ const requireAdmin = async (req: Request, res: Response, next: NextFunction): Pr
     (req as any).user = verifiedUser;
     (req as any).adminRole = adminRole;
     (req as any).isSuperAdmin = SUPER_ADMIN_ROLES.has(adminRole);
+    (req as any).adminPermissions = getCapabilitiesForRole(adminRole);
     next();
   } catch {
     res.status(503).json({ error: 'Service Unavailable: Unable to verify administrator status from Supabase.' });
@@ -169,7 +235,7 @@ const requireAdmin = async (req: Request, res: Response, next: NextFunction): Pr
 };
 
 // 3. Privileged Admin Route: Business Verification Decision
-app.post('/api/v1/business/verify', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/business/verify', requireAdmin, requirePermission('MANAGE_BUSINESSES'), async (req: Request, res: Response): Promise<void> => {
   const adminUser = (req as any).user;
   const { businessId, status, notes } = req.body || {};
   if (!businessId || !UUID_RE.test(String(businessId)) || !['APPROVED', 'REJECTED', 'MORE_INFO_REQUIRED'].includes(status)) {
@@ -742,57 +808,100 @@ const handleAdminBroadcastPush = async (req: Request, res: Response): Promise<vo
     }
 
     const eventKey = `bcast_${Date.now()}`;
+    const audienceType = String(req.body?.audienceType || 'ALL_USERS').toUpperCase().trim();
+    const targetUserId = req.body?.targetUserId || req.body?.target_user_id;
+    const isTargeted = audienceType === 'TARGET_USER' && targetUserId && UUID_RE.test(String(targetUserId));
     const pushData: Record<string, string> = {
       type: 'ANNOUNCEMENT',
-      channel: 'broadcast',
+      channel: isTargeted ? 'targeted' : 'broadcast',
       destination: destination || 'NOTIFICATIONS',
       event_key: eventKey
     };
     if (targetId) pushData.target_id = targetId;
 
     // 1. Relay immediately over Supabase Realtime broadcast topic to all connected phones
-    await relayRealtimeBroadcast('vybe_global_broadcast', {
+    await relayRealtimeBroadcast(isTargeted ? `vybe_user_push:${targetUserId}` : 'vybe_global_broadcast', {
       ...pushData,
+      ...(isTargeted ? { recipient_id: targetUserId } : {}),
       title,
       body: resolvedBody
     });
 
-    // 2. Dispatch over FCM HTTP v1 (registered device tokens + vybe_all_users topic)
-    const tokens = Array.from(tokenSet);
+    // 2. Dispatch over FCM HTTP v1 (registered device tokens + topic)
+    let tokens = Array.from(tokenSet);
+    if (isTargeted && supabaseAdmin) {
+      const { data: targetRows } = await supabaseAdmin
+        .from('user_device_tokens')
+        .select('fcm_token')
+        .eq('user_id', targetUserId)
+        .eq('is_active', true);
+      tokens = (targetRows || []).map((r: any) => r.fcm_token).filter(Boolean);
+    }
     const result = await dispatchFcmPush({
       tokens,
-      topic: 'vybe_all_users',
+      topic: isTargeted ? `vybe_user_${String(targetUserId).replace(/[^a-zA-Z0-9-_.~%]/g, '_')}` : 'vybe_all_users',
       title,
       body: resolvedBody,
       data: pushData,
-      channelId: 'vybe_broadcast_high_v2'
+      channelId: isTargeted ? 'vybe_activity_high_v2' : 'vybe_broadcast_high_v2'
     });
+
+    let campaign: any = null;
+    if (supabaseAdmin) {
+      try {
+        const { data: campRow } = await supabaseAdmin.from('notification_campaigns').insert({
+          created_by: adminUser?.id || null,
+          creator_email: adminUser?.email || 'admin',
+          title: String(title).slice(0, 200),
+          message: resolvedBody,
+          audience_type: ['ALL_USERS', 'TARGET_USER', 'ROLE_SEGMENT', 'VERIFIED_CREATORS', 'VIP_MEMBERS', 'BUSINESS_SHOPS'].includes(audienceType) ? audienceType : 'ALL_USERS',
+          audience_filter: targetUserId ? { targetUserId } : {},
+          destination: String(destination || 'NOTIFICATIONS'),
+          target_id: targetId ? String(targetId) : null,
+          targeted_count: tokens.length,
+          delivered_count: result.successCount,
+          failed_count: result.failureCount,
+          status: 'SENT'
+        }).select().single();
+        campaign = campRow;
+      } catch {}
+    }
 
     await recordServerAuditLog({
       adminId: String(adminUser?.id || ''),
       adminEmail: String(adminUser?.email || 'admin'),
-      action: 'SYSTEM_BROADCAST',
+      action: isTargeted ? 'TARGETED_PUSH' : 'SYSTEM_BROADCAST',
       targetType: 'PLATFORM',
-      targetId: 'ALL_USERS',
-      details: { title, destination: destination || 'NOTIFICATIONS', eventKey }
+      targetId: isTargeted ? String(targetUserId) : 'ALL_USERS',
+      details: { title, destination: destination || 'NOTIFICATIONS', eventKey, audienceType }
     });
 
     res.status(200).json({
       success: true,
       totalDevices: tokens.length,
       delivered: result.successCount,
-      failed: result.failureCount
+      failed: result.failureCount,
+      campaign
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 };
 
-app.post('/api/v1/admin/broadcast-push', requireAdmin, handleAdminBroadcastPush);
-app.post('/api/v1/push/broadcast', requireAdmin, handleAdminBroadcastPush);
+app.post('/api/v1/admin/broadcast-push', requireAdmin, requirePermission('SEND_BROADCAST_PUSH'), handleAdminBroadcastPush);
+app.post('/api/v1/push/broadcast', requireAdmin, requirePermission('SEND_BROADCAST_PUSH'), handleAdminBroadcastPush);
+
+app.get('/api/v1/admin/broadcast-history', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, campaigns: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin.from('notification_campaigns').select('*').order('created_at', { ascending: false }).limit(50);
+  res.status(200).json({ success: true, campaigns: data || [] });
+});
 
 // Admin Push Stats & Device Health Route
-app.get('/api/v1/admin/push-stats', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/push-stats', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (req: Request, res: Response): Promise<void> => {
   try {
     let dbCount = 0;
     let dbDevices: any[] = [];
@@ -828,9 +937,9 @@ app.get('/api/v1/admin/push-stats', requireAdmin, async (req: Request, res: Resp
 });
 
 // Admin Official Badge Assignment & Revocation
-app.post('/api/v1/admin/badges/assign', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/badges/assign', requireAdmin, requirePermission('GRANT_BADGES'), async (req: Request, res: Response): Promise<void> => {
   const adminUser = (req as any).user;
-  const isSuper = Boolean((req as any).isSuperAdmin);
+  const adminRole = String((req as any).adminRole || '');
   const { userId, badgeCategory, isGrant, vipExpiresAt, reason, requireAcceptance } = req.body || {};
   if (!userId || !UUID_RE.test(String(userId)) || !badgeCategory) {
     res.status(400).json({ error: 'Valid UUID userId and badgeCategory are required.' });
@@ -843,7 +952,7 @@ app.post('/api/v1/admin/badges/assign', requireAdmin, async (req: Request, res: 
   }
 
   const categoryUpper = String(badgeCategory).toUpperCase();
-  if (categoryUpper === 'WORKER' && !isSuper) {
+  if (categoryUpper === 'WORKER' && !hasPermission(adminRole, 'GRANT_WORKER_BADGE')) {
     res.status(403).json({ error: 'Forbidden: Only Owner / Super Admin can assign or revoke WORKER badges.' });
     return;
   }
@@ -908,7 +1017,7 @@ app.post('/api/v1/admin/badges/assign', requireAdmin, async (req: Request, res: 
         action: grantBool ? 'ASSIGN_BADGE' : 'REVOKE_BADGE',
         target_type: 'profiles',
         target_id: userId,
-        details: { badgeCategory: categoryUpper, isGrant: grantBool, reason: reason || null }
+        details: { badgeCategory: categoryUpper, isGrant: grantBool, vipExpiresAt: vipExpiresAt || null, reason: reason || null }
       });
     }
 
@@ -925,7 +1034,7 @@ app.post('/api/v1/admin/badges/assign', requireAdmin, async (req: Request, res: 
 });
 
 // Admin Verification Applications Queue
-app.get('/api/v1/admin/verification-requests', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/verification-requests', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (req: Request, res: Response): Promise<void> => {
   try {
     if (!supabaseAdmin) {
       res.status(200).json({ requests: [] });
@@ -945,7 +1054,7 @@ app.get('/api/v1/admin/verification-requests', requireAdmin, async (req: Request
 });
 
 // Admin Review Verification Application
-app.post('/api/v1/admin/verification-requests/:id/review', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/verification-requests/:id/review', requireAdmin, requirePermission('MANAGE_VERIFICATIONS'), async (req: Request, res: Response): Promise<void> => {
   const adminUser = (req as any).user;
   const isSuper = Boolean((req as any).isSuperAdmin);
   const { id } = req.params;
@@ -1145,13 +1254,25 @@ const DEFAULT_FEATURE_FLAGS: Record<string, boolean> = {
   spiritualMode: true
 };
 
+const DEFAULT_SAFETY_LIMITS = {
+  maxPostLength: 2000,
+  maxMediaPerPost: 10,
+  maxReportsBeforeAutoHide: 5,
+  newAccountCooldownMinutes: 0
+};
+
 const DEFAULT_PLATFORM_CONFIG = {
   maintenanceMode: false,
   maintenanceMessage: "VYBE is undergoing scheduled performance upgrades. We'll be back shortly!",
   announcementBanner: 'Welcome to VYBE 2.0 — Meaningful connections, Circles & GROW.',
   announcementActive: false,
   announcementLink: '',
-  communityGuidelinesUrl: 'https://vybeonline.netlify.app/community-guidelines'
+  communityGuidelinesUrl: 'https://vybeonline.netlify.app/community-guidelines',
+  minAndroidVersionCode: 1,
+  latestAndroidVersionCode: 1,
+  forceUpdateUrl: '',
+  registrationMode: 'OPEN',
+  safetyLimits: { ...DEFAULT_SAFETY_LIMITS }
 };
 
 async function getPlatformConfigState() {
@@ -1167,13 +1288,21 @@ async function getPlatformConfigState() {
             announcementBanner: data.announcement_banner || DEFAULT_PLATFORM_CONFIG.announcementBanner,
             announcementActive: Boolean(data.announcement_active),
             announcementLink: data.announcement_link || '',
-            communityGuidelinesUrl: data.community_guidelines_url || DEFAULT_PLATFORM_CONFIG.communityGuidelinesUrl
+            communityGuidelinesUrl: data.community_guidelines_url || DEFAULT_PLATFORM_CONFIG.communityGuidelinesUrl,
+            minAndroidVersionCode: Number(data.min_android_version_code || 1),
+            latestAndroidVersionCode: Number(data.latest_android_version_code || 1),
+            forceUpdateUrl: data.force_update_url || '',
+            registrationMode: String(data.registration_mode || 'OPEN').toUpperCase(),
+            safetyLimits: { ...DEFAULT_SAFETY_LIMITS, ...(data.safety_limits || {}) }
           }
         };
       }
     } catch {}
   }
-  return { featureFlags: { ...DEFAULT_FEATURE_FLAGS }, config: { ...DEFAULT_PLATFORM_CONFIG } };
+  return {
+    featureFlags: { ...DEFAULT_FEATURE_FLAGS },
+    config: { ...DEFAULT_PLATFORM_CONFIG, safetyLimits: { ...DEFAULT_SAFETY_LIMITS } }
+  };
 }
 
 // Public Platform Config & Active Music Catalog (Live Supabase public.audio_tracks)
@@ -1233,13 +1362,15 @@ app.get('/api/v1/admin/me', requireAdmin, (req: Request, res: Response): void =>
     email: user?.email || 'admin',
     role: adminRole,
     isOwner: isSuperAdmin,
-    isSuperAdmin
+    isSuperAdmin,
+    permissions: (req as any).adminPermissions || getCapabilitiesForRole(adminRole)
   });
 });
 
-app.get('/api/v1/admin/overview-stats', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/overview-stats', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (req: Request, res: Response): Promise<void> => {
   const adminRole = String((req as any).adminRole || 'MODERATOR').toUpperCase();
   const isSuperAdmin = Boolean((req as any).isSuperAdmin);
+  const permissions = (req as any).adminPermissions || getCapabilitiesForRole(adminRole);
   if (supabaseAdmin) {
     try {
       const { data: metrics, error } = await supabaseAdmin.rpc('get_admin_dashboard_metrics');
@@ -1249,6 +1380,7 @@ app.get('/api/v1/admin/overview-stats', requireAdmin, async (req: Request, res: 
           adminRole,
           isOwner: isSuperAdmin,
           isSuperAdmin,
+          permissions,
           stats: {
             ...metrics,
             push: { activeDevices: (metrics as any).push?.activeDevices || 0, recentPushes: recentPushLogs.length },
@@ -1268,17 +1400,199 @@ app.get('/api/v1/admin/overview-stats', requireAdmin, async (req: Request, res: 
     adminRole,
     isOwner: isSuperAdmin,
     isSuperAdmin,
+    permissions,
     stats: {
       users: { total: 0, dau: 0, wau: 0, mau: 0, newToday: 0, newWeek: 0, banned: 0, suspended: 0, verified: 0, vip: 0, official: 0 },
       content: { totalPosts: 0, unfiltered: 0, standardPosts: 0, stories: 0, totalLikes: 0, totalComments: 0, totalSaves: 0, totalShares: 0 },
-      moderation: { totalReports: 0, pendingReports: 0, verificationPending: 0 },
+      moderation: { totalReports: 0, pendingReports: 0, verificationPending: 0, circleReportsOpen: 0, opportunityReportsOpen: 0, openTickets: 0, pendingAppeals: 0, businessPending: 0 },
       ecosystem: { circles: 0, circlePosts: 0, growthPrograms: 0, projects: 0, opportunities: 0, applications: 0, audioTracks: 0 },
       push: { activeDevices: 0, recentPushes: recentPushLogs.length }
     }
   });
 });
 
-app.get('/api/v1/admin/staff', requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/analytics/timeseries', requireAdmin, requirePermission('VIEW_ANALYTICS'), async (req: Request, res: Response): Promise<void> => {
+  const days = Math.max(3, Math.min(90, Number(req.query.days) || 14));
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, days, series: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin.rpc('get_admin_analytics_timeseries', { p_days: days });
+  res.status(200).json({ success: true, days: (data as any)?.days || days, series: Array.isArray((data as any)?.series) ? (data as any).series : [] });
+});
+
+app.get('/api/v1/admin/users', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, users: [], total: 0 });
+    return;
+  }
+  const { data, error } = await supabaseAdmin
+    .from('profiles')
+    .select('id,username,display_name,avatar_url,role,is_verified,is_vip,vip_expires_at,is_worker,is_verified_business,is_banned,is_suspended,suspended_until,followers_count,posts_count,last_seen_at,created_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  const users = (data || []).map((u: any) => ({
+    ...u,
+    badge_type: u.is_worker ? 'OFFICIAL' : u.is_vip ? 'VIP' : u.is_verified ? 'VERIFIED' : u.is_verified_business ? 'SHOP' : null
+  }));
+  res.status(200).json({ success: true, users, total: users.length });
+});
+
+app.get('/api/v1/admin/user-history', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (req: Request, res: Response): Promise<void> => {
+  const userId = String(req.query.userId || '').trim();
+  if (!UUID_RE.test(userId)) {
+    res.status(400).json({ error: 'Valid UUID userId query param required.' });
+    return;
+  }
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, userId, moderationActions: [], appeals: [], tickets: [], reportsAgainst: [] });
+    return;
+  }
+  const [mod, appRes, tkt, rep] = await Promise.all([
+    supabaseAdmin.from('user_moderation_actions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(30),
+    supabaseAdmin.from('moderation_appeals').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
+    supabaseAdmin.from('support_tickets').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
+    supabaseAdmin.from('reports').select('*').eq('target_id', userId).order('created_at', { ascending: false }).limit(20)
+  ]);
+  res.status(200).json({
+    success: true,
+    userId,
+    moderationActions: mod.data || [],
+    appeals: appRes.data || [],
+    tickets: tkt.data || [],
+    reportsAgainst: rep.data || []
+  });
+});
+
+app.post('/api/v1/admin/user-status', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+  const adminUser = (req as any).user;
+  const adminRole = String((req as any).adminRole || '');
+  const { userId, action, reason, durationHours = 24 } = req.body || {};
+  const act = String(action || '').toUpperCase().trim();
+  if (!userId || !UUID_RE.test(String(userId)) || !['SUSPEND', 'BAN', 'UNBAN', 'WARN', 'RESTRICT', 'RESTORE'].includes(act)) {
+    res.status(400).json({ error: 'Valid UUID userId and action required.' });
+    return;
+  }
+  if (String(adminUser?.id || '').toLowerCase() === String(userId).toLowerCase()) {
+    res.status(403).json({ error: 'Security Policy: Administrators cannot moderate their own account.' });
+    return;
+  }
+  const requiredPerm = (act === 'BAN' || act === 'UNBAN') ? 'BAN_USERS' : 'SUSPEND_USERS';
+  if (!hasPermission(adminRole, requiredPerm)) {
+    res.status(403).json({ error: `Forbidden: Missing ${requiredPerm} permission.` });
+    return;
+  }
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const safeHours = Math.max(1, Math.min(8760, Number(durationHours) || 24));
+  const safeReason = String(reason || '').trim();
+  const patch: Record<string, any> = {};
+  let expiresAtIso: string | null = null;
+  if (act === 'SUSPEND') {
+    expiresAtIso = new Date(Date.now() + safeHours * 3600 * 1000).toISOString();
+    patch.is_suspended = true;
+    patch.suspension_reason = safeReason || `${safeHours}h enforcement`;
+    patch.suspended_until = expiresAtIso;
+  } else if (act === 'BAN') {
+    patch.is_banned = true;
+    patch.ban_reason = safeReason || 'Admin account termination';
+  } else if (act === 'RESTORE' || act === 'UNBAN') {
+    patch.is_banned = false;
+    patch.is_suspended = false;
+    patch.ban_reason = null;
+    patch.suspension_reason = null;
+    patch.suspended_until = null;
+  }
+  if (Object.keys(patch).length > 0) {
+    const { error } = await supabaseAdmin.from('profiles').update(patch).eq('id', userId);
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+  }
+  await supabaseAdmin.from('user_moderation_actions').insert({
+    user_id: userId,
+    action_type: (act === 'RESTORE' || act === 'UNBAN') ? 'UNBAN' : act,
+    reason: safeReason || `Admin action: ${act}`,
+    duration_hours: (act === 'SUSPEND' || act === 'RESTRICT') ? safeHours : null,
+    expires_at: expiresAtIso,
+    is_active: act !== 'RESTORE' && act !== 'UNBAN',
+    created_by: adminUser.id
+  });
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: `USER_${act}`,
+    targetType: 'profiles',
+    targetId: String(userId),
+    details: { reason: safeReason || null, durationHours: safeHours }
+  });
+  res.status(200).json({ success: true, userId, action: act });
+});
+
+app.post('/api/v1/admin/assign-badge', requireAdmin, requirePermission('GRANT_BADGES'), async (req: Request, res: Response): Promise<void> => {
+  const adminUser = (req as any).user;
+  const adminRole = String((req as any).adminRole || '');
+  const { userId, badgeType, badge, value, enabled, vipExpiresAt, reason } = req.body || {};
+  const rawBadge = badgeType || badge;
+  const isGrant = value !== undefined ? Boolean(value) : Boolean(enabled);
+  if (!userId || !UUID_RE.test(String(userId)) || !rawBadge) {
+    res.status(400).json({ error: 'Valid UUID userId and badgeType required.' });
+    return;
+  }
+  if (String(adminUser?.id || '').toLowerCase() === String(userId).toLowerCase()) {
+    res.status(403).json({ error: 'Forbidden: Self-assignment or self-revocation of badges is prohibited.' });
+    return;
+  }
+  const map: Record<string, string> = {
+    VERIFIED_BLUE: 'VERIFIED',
+    VERIFIED: 'VERIFIED',
+    VIP_GOLD: 'VIP',
+    VIP: 'VIP',
+    WORKER_GREEN: 'WORKER',
+    WORKER: 'WORKER',
+    OFFICIAL: 'WORKER',
+    SHOP_GOLD: 'SHOP',
+    SHOP: 'SHOP',
+    BUSINESS: 'SHOP'
+  };
+  const cat = map[String(rawBadge).toUpperCase().trim()];
+  if (!cat) {
+    res.status(400).json({ error: 'Unsupported badge value.' });
+    return;
+  }
+  if (cat === 'WORKER' && !hasPermission(adminRole, 'GRANT_WORKER_BADGE')) {
+    res.status(403).json({ error: 'Forbidden: Missing GRANT_WORKER_BADGE permission.' });
+    return;
+  }
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const { error } = await supabaseAdmin.rpc('admin_assign_badge', {
+    p_target_user_id: userId,
+    p_badge_category: cat,
+    p_is_grant: isGrant,
+    p_admin_id: adminUser.id,
+    p_vip_expires_at: typeof vipExpiresAt === 'string' && vipExpiresAt ? vipExpiresAt : null,
+    p_reason: reason ? String(reason) : `Command Center ${isGrant ? 'grant' : 'revoke'}`,
+    p_require_acceptance: false,
+    p_worker_mandatory: cat === 'WORKER'
+  });
+  if (error) {
+    res.status(400).json({ error: error.message });
+    return;
+  }
+  res.status(200).json({ success: true, userId, badgeType: rawBadge, value: isGrant });
+});
+
+app.get('/api/v1/admin/staff', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(200).json({ success: true, staff: [], total: 0 });
     return;
@@ -1306,13 +1620,10 @@ app.get('/api/v1/admin/staff', requireAdmin, async (_req: Request, res: Response
   res.status(200).json({ success: true, staff, total: staff.length });
 });
 
-app.post('/api/v1/admin/set-role', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/set-role', requireAdmin, requirePermission('MANAGE_STAFF'), async (req: Request, res: Response): Promise<void> => {
   const adminUser = (req as any).user;
-  if (!(req as any).isSuperAdmin) {
-    res.status(403).json({ error: 'Forbidden: Only Owner / Super Admin may modify platform roles.' });
-    return;
-  }
-  const { userId, role, email } = req.body || {};
+  const userId = req.body?.userId || req.body?.targetUserId;
+  const { role, email, username } = req.body || {};
   if (!userId || !UUID_RE.test(String(userId)) || !role) {
     res.status(400).json({ error: 'Valid UUID userId and role are required.' });
     return;
@@ -1330,7 +1641,7 @@ app.post('/api/v1/admin/set-role', requireAdmin, async (req: Request, res: Respo
   const ROLE_MAP: Record<string, { profileRole: string; subRole: string | null }> = {
     OWNER_ADMIN: { profileRole: 'ADMIN', subRole: 'OWNER_ADMIN' },
     SUPER_ADMIN: { profileRole: 'ADMIN', subRole: 'OWNER_ADMIN' },
-    ADMIN: { profileRole: 'ADMIN', subRole: 'ADMIN' },
+    ADMIN: { profileRole: 'ADMIN', subRole: 'MODERATOR' },
     MODERATOR: { profileRole: 'MODERATOR', subRole: 'MODERATOR' },
     SUPPORT_ADMIN: { profileRole: 'MODERATOR', subRole: 'SUPPORT_ADMIN' },
     ANALYST: { profileRole: 'MODERATOR', subRole: 'ANALYST' },
@@ -1344,10 +1655,11 @@ app.post('/api/v1/admin/set-role', requireAdmin, async (req: Request, res: Respo
     return;
   }
 
+  const resolvedEmail = String(email || `${String(username || userId).replace(/[^a-zA-Z0-9._-]/g, '_')}@vybe.local`).toLowerCase();
   if (mapped.subRole) {
     await supabaseAdmin.from('admin_users').upsert({
       user_id: userId,
-      ...(email ? { email: String(email).toLowerCase() } : {}),
+      email: resolvedEmail,
       role: mapped.subRole,
       is_active: true,
       assigned_by: adminUser.id,
@@ -1369,7 +1681,316 @@ app.post('/api/v1/admin/set-role', requireAdmin, async (req: Request, res: Respo
   res.status(200).json({ success: true, userId, role: mapped.subRole || mapped.profileRole });
 });
 
-app.get('/api/v1/admin/circles', requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/content', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, posts: [], total: 0 });
+    return;
+  }
+  const { data, error } = await supabaseAdmin
+    .from('posts')
+    .select('id,author_id,caption,media_type,is_vybes_reel,is_unfiltered,is_archived,likes_count,comments_count,created_at,profiles:author_id(username,display_name,avatar_url),post_media(id,media_url,media_type,display_order)')
+    .order('created_at', { ascending: false })
+    .limit(80);
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  const posts = (data || []).map((p: any) => {
+    const authorObj = p.profiles || {};
+    const isHidden = Boolean(p.is_archived);
+    const mediaRows = Array.isArray(p.post_media)
+      ? [...p.post_media].sort((a: any, b: any) => Number(a?.display_order || 0) - Number(b?.display_order || 0))
+      : [];
+    return {
+      id: p.id,
+      author_id: p.author_id,
+      author_name: authorObj.display_name || authorObj.username || 'VYBE Member',
+      author_username: authorObj.username || 'unknown',
+      author_avatar: authorObj.avatar_url || null,
+      caption: p.caption || '',
+      media_urls: mediaRows.map((m: any) => m?.media_url).filter(Boolean),
+      media_type: p.media_type || (p.is_vybes_reel ? 'VIDEO' : 'PHOTO'),
+      is_vybes_reel: Boolean(p.is_vybes_reel),
+      is_unfiltered: Boolean(p.is_unfiltered),
+      likes_count: Number(p.likes_count || 0),
+      comments_count: Number(p.comments_count || 0),
+      shares_count: 0,
+      created_at: p.created_at,
+      is_hidden: isHidden,
+      moderation_status: isHidden ? 'HIDDEN' : 'APPROVED'
+    };
+  });
+  res.status(200).json({ success: true, posts, total: posts.length });
+});
+
+app.post('/api/v1/admin/content-action', requireAdmin, requirePermission('MODERATE_CONTENT'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const adminUser = (req as any).user;
+  const targetId = req.body?.postId || req.body?.contentId;
+  const action = String(req.body?.action || '').toUpperCase().trim();
+  if (!targetId || !UUID_RE.test(String(targetId))) {
+    res.status(400).json({ error: 'Valid UUID postId required.' });
+    return;
+  }
+  if (action === 'DELETE' || action === 'REMOVE') {
+    await supabaseAdmin.from('posts').delete().eq('id', targetId);
+  } else if (action === 'ARCHIVE' || action === 'HIDE') {
+    await supabaseAdmin.from('posts').update({ is_archived: true }).eq('id', targetId);
+  } else if (action === 'RESTORE' || action === 'SHOW') {
+    await supabaseAdmin.from('posts').update({ is_archived: false }).eq('id', targetId);
+  } else {
+    res.status(400).json({ error: 'Unsupported content moderation action.' });
+    return;
+  }
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: `POST_${action}`,
+    targetType: 'posts',
+    targetId: String(targetId)
+  });
+  res.status(200).json({ success: true, postId: targetId, action });
+});
+
+app.get('/api/v1/admin/reports', requireAdmin, requirePermission('VIEW_REPORTS'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, reports: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin
+    .from('reports')
+    .select('id,reporter_id,target_type,target_id,reason,status,admin_notes,created_at,reporter:reporter_id(id,username,display_name)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  res.status(200).json({ success: true, reports: data || [] });
+});
+
+app.post('/api/v1/admin/report-action', requireAdmin, requirePermission('RESOLVE_REPORTS'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const adminUser = (req as any).user;
+  const { reportId, action, notes } = req.body || {};
+  if (!reportId || !UUID_RE.test(String(reportId))) {
+    res.status(400).json({ error: 'Valid UUID reportId is required.' });
+    return;
+  }
+  const STATUS_MAP: Record<string, string> = {
+    OPEN: 'OPEN',
+    INVESTIGATE: 'INVESTIGATING',
+    INVESTIGATING: 'INVESTIGATING',
+    RESOLVE: 'RESOLVED',
+    RESOLVED: 'RESOLVED',
+    APPROVE: 'RESOLVED',
+    DISMISS: 'DISMISSED',
+    DISMISSED: 'DISMISSED',
+    REJECT: 'DISMISSED'
+  };
+  const mapped = STATUS_MAP[String(action || '').toUpperCase().trim()];
+  if (!mapped) {
+    res.status(400).json({ error: 'Unsupported report status/action.' });
+    return;
+  }
+  await supabaseAdmin.from('reports').update({ status: mapped, admin_notes: notes ? String(notes) : null }).eq('id', reportId);
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: `REPORT_${mapped}`,
+    targetType: 'reports',
+    targetId: String(reportId),
+    details: { notes: notes || null }
+  });
+  res.status(200).json({ success: true, reportId, status: mapped });
+});
+
+app.post('/api/v1/admin/verification-requests/review', requireAdmin, requirePermission('MANAGE_VERIFICATIONS'), async (req: Request, res: Response): Promise<void> => {
+  const adminUser = (req as any).user;
+  const requestId = req.body?.requestId || req.body?.id;
+  const decision = String(req.body?.decision || '').toUpperCase().trim();
+  if (!requestId || !UUID_RE.test(String(requestId)) || !['APPROVED', 'REJECTED', 'MORE_INFO_REQUIRED'].includes(decision)) {
+    res.status(400).json({ error: 'Valid UUID requestId and decision required.' });
+    return;
+  }
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const { data, error } = await supabaseAdmin.rpc('admin_review_verification_request', {
+    p_request_id: requestId,
+    p_decision: decision,
+    p_notes: req.body?.notes ? String(req.body.notes) : null,
+    p_admin_id: adminUser.id,
+    p_vip_expires_at: req.body?.vipExpiresAt || null
+  });
+  if (error) {
+    res.status(400).json({ error: error.message });
+    return;
+  }
+  res.status(200).json({ success: true, requestId, decision, result: data });
+});
+
+app.get('/api/v1/admin/business-applications', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, businesses: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin
+    .from('business_profiles')
+    .select('id,owner_id,business_name,category,gstin_or_registration_number,description,city,full_address,contact_phone,contact_email,verification_status,verification_notes,approved_at,created_at,owner:owner_id(id,username,display_name,avatar_url)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  res.status(200).json({ success: true, businesses: data || [] });
+});
+
+app.post('/api/v1/admin/business-applications/review', requireAdmin, requirePermission('MANAGE_BUSINESSES'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const businessId = req.body?.businessId || req.body?.id;
+  const status = String(req.body?.status || req.body?.decision || '').toUpperCase().trim();
+  if (!businessId || !UUID_RE.test(String(businessId)) || !['APPROVED', 'REJECTED', 'MORE_INFO_REQUIRED', 'UNDER_REVIEW'].includes(status)) {
+    res.status(400).json({ error: 'Valid UUID businessId and status required.' });
+    return;
+  }
+  const { data, error } = await supabaseAdmin.rpc('admin_review_business_application', {
+    p_business_id: businessId,
+    p_status: status,
+    p_notes: req.body?.notes ? String(req.body.notes) : null
+  });
+  if (error) {
+    res.status(400).json({ error: error.message });
+    return;
+  }
+  res.status(200).json({ success: true, businessId, status, result: data });
+});
+
+app.get('/api/v1/admin/support-tickets', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, tickets: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin
+    .from('support_tickets')
+    .select('id,user_id,category,priority,subject,description,status,assigned_to,resolution_notes,created_at,updated_at,resolved_at,user:user_id(id,username,display_name,avatar_url),messages:support_ticket_messages(id,sender_id,is_staff_reply,message,created_at)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  res.status(200).json({ success: true, tickets: data || [] });
+});
+
+app.post('/api/v1/admin/support-tickets/update', requireAdmin, requirePermission('MANAGE_SUPPORT_TICKETS'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const adminUser = (req as any).user;
+  const { ticketId, status, priority, assignedTo, resolutionNotes } = req.body || {};
+  if (!ticketId || !UUID_RE.test(String(ticketId))) {
+    res.status(400).json({ error: 'Valid UUID ticketId required.' });
+    return;
+  }
+  const patch: Record<string, any> = { updated_at: new Date().toISOString() };
+  if (status) {
+    const st = String(status).toUpperCase().trim();
+    patch.status = st;
+    if (st === 'RESOLVED' || st === 'CLOSED') patch.resolved_at = new Date().toISOString();
+  }
+  if (priority) patch.priority = String(priority).toUpperCase().trim();
+  if (assignedTo !== undefined) patch.assigned_to = assignedTo && UUID_RE.test(String(assignedTo)) ? assignedTo : null;
+  if (resolutionNotes !== undefined) patch.resolution_notes = String(resolutionNotes || '');
+  const { error } = await supabaseAdmin.from('support_tickets').update(patch).eq('id', ticketId);
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: `TICKET_UPDATE_${patch.status || 'UPDATED'}`,
+    targetType: 'support_tickets',
+    targetId: String(ticketId),
+    details: patch
+  });
+  res.status(200).json({ success: true, ticketId, patch });
+});
+
+app.post('/api/v1/admin/support-tickets/reply', requireAdmin, requirePermission('MANAGE_SUPPORT_TICKETS'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const adminUser = (req as any).user;
+  const { ticketId, message, nextStatus } = req.body || {};
+  if (!ticketId || !UUID_RE.test(String(ticketId)) || !String(message || '').trim()) {
+    res.status(400).json({ error: 'Valid UUID ticketId and non-empty message required.' });
+    return;
+  }
+  const { data: reply, error } = await supabaseAdmin.from('support_ticket_messages').insert({
+    ticket_id: ticketId,
+    sender_id: adminUser.id,
+    is_staff_reply: true,
+    message: String(message).trim()
+  }).select().single();
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  await supabaseAdmin.from('support_tickets').update({
+    status: nextStatus ? String(nextStatus).toUpperCase().trim() : 'WAITING_USER',
+    assigned_to: adminUser.id,
+    updated_at: new Date().toISOString()
+  }).eq('id', ticketId);
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: 'TICKET_STAFF_REPLY',
+    targetType: 'support_tickets',
+    targetId: String(ticketId)
+  });
+  res.status(200).json({ success: true, reply });
+});
+
+app.get('/api/v1/admin/appeals', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, appeals: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin
+    .from('moderation_appeals')
+    .select('id,user_id,target_type,target_id,reason,evidence_url,status,decision_notes,reviewed_by,reviewed_at,created_at,updated_at,user:user_id(id,username,display_name,avatar_url,is_banned,is_suspended)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  res.status(200).json({ success: true, appeals: data || [] });
+});
+
+app.post('/api/v1/admin/appeals/review', requireAdmin, requirePermission('REVIEW_APPEALS'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const appealId = req.body?.appealId || req.body?.id;
+  const decision = String(req.body?.decision || '').toUpperCase().trim();
+  if (!appealId || !UUID_RE.test(String(appealId)) || !['UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(decision)) {
+    res.status(400).json({ error: 'Valid UUID appealId and decision required.' });
+    return;
+  }
+  const { data, error } = await supabaseAdmin.rpc('admin_review_appeal', {
+    p_appeal_id: appealId,
+    p_decision: decision,
+    p_notes: req.body?.notes ? String(req.body.notes) : null
+  });
+  if (error) {
+    res.status(400).json({ error: error.message });
+    return;
+  }
+  res.status(200).json({ success: true, appealId, decision, result: data });
+});
+
+app.get('/api/v1/admin/circles', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(200).json({ success: true, circles: [], reports: [] });
     return;
@@ -1389,7 +2010,7 @@ app.get('/api/v1/admin/circles', requireAdmin, async (_req: Request, res: Respon
   res.status(200).json({ success: true, circles: circles || [], reports: reports || [] });
 });
 
-app.post('/api/v1/admin/circles/moderate', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/circles/moderate', requireAdmin, requirePermission('MODERATE_CIRCLES'), async (req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Database service unavailable.' });
     return;
@@ -1397,8 +2018,16 @@ app.post('/api/v1/admin/circles/moderate', requireAdmin, async (req: Request, re
   const adminUser = (req as any).user;
   const { communityId, reportId, action } = req.body || {};
   const act = String(action || '').toUpperCase();
-  if (act === 'RESOLVE_REPORT' && reportId && UUID_RE.test(String(reportId))) {
-    await supabaseAdmin.from('community_reports').update({ status: 'RESOLVED' }).eq('id', reportId);
+  if ((act === 'RESOLVE_REPORT' || act === 'DISMISS_REPORT') && reportId && UUID_RE.test(String(reportId))) {
+    const nextSt = act === 'DISMISS_REPORT' ? 'DISMISSED' : 'RESOLVED';
+    await supabaseAdmin.from('community_reports').update({ status: nextSt }).eq('id', reportId);
+    await recordServerAuditLog({
+      adminId: String(adminUser?.id || ''),
+      adminEmail: String(adminUser?.email || 'admin'),
+      action: `CIRCLE_REPORT_${nextSt}`,
+      targetType: 'community_reports',
+      targetId: String(reportId)
+    });
     res.status(200).json({ success: true });
     return;
   }
@@ -1424,14 +2053,14 @@ app.post('/api/v1/admin/circles/moderate', requireAdmin, async (req: Request, re
   res.status(200).json({ success: true });
 });
 
-app.get('/api/v1/admin/grow', requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/grow', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(200).json({ success: true, programs: [], projects: [], opportunities: [], opportunityReports: [] });
     return;
   }
   const [prog, proj, opp, oppRep] = await Promise.all([
-    supabaseAdmin.from('growth_programs').select('id,owner_id,title,category,duration_days,enrollment_mode,is_published,members_count,created_at').order('created_at', { ascending: false }).limit(80),
-    supabaseAdmin.from('projects').select('id,owner_id,title,category,stage,likes_count,created_at').order('created_at', { ascending: false }).limit(80),
+    supabaseAdmin.from('growth_programs').select('id,owner_id,title,description,category,duration_days,enrollment_mode,is_published,members_count,created_at').order('created_at', { ascending: false }).limit(80),
+    supabaseAdmin.from('projects').select('id,owner_id,title,summary,category,stage,likes_count,created_at').order('created_at', { ascending: false }).limit(80),
     supabaseAdmin.from('opportunities').select('id,posted_by,title,organization_name,category,work_mode,is_verified_org,status,created_at').order('created_at', { ascending: false }).limit(80),
     supabaseAdmin.from('opportunity_reports').select('id,opportunity_id,reporter_id,reason,status,created_at').order('created_at', { ascending: false }).limit(50)
   ]);
@@ -1450,6 +2079,7 @@ app.post('/api/v1/admin/grow/moderate', requireAdmin, async (req: Request, res: 
     return;
   }
   const adminUser = (req as any).user;
+  const adminRole = String((req as any).adminRole || '');
   const { entityType, entityId, action } = req.body || {};
   if (!entityId || !UUID_RE.test(String(entityId))) {
     res.status(400).json({ error: 'Valid UUID entityId is required.' });
@@ -1457,6 +2087,15 @@ app.post('/api/v1/admin/grow/moderate', requireAdmin, async (req: Request, res: 
   }
   const kind = String(entityType || '').toUpperCase();
   const act = String(action || '').toUpperCase();
+  if (kind === 'PROGRAM' && (act === 'PUBLISH' || act === 'UNPUBLISH')) {
+    if (!hasPermission(adminRole, 'PUBLISH_GROW_PROGRAMS')) {
+      res.status(403).json({ error: 'Forbidden: Missing PUBLISH_GROW_PROGRAMS permission.' });
+      return;
+    }
+  } else if (!hasPermission(adminRole, 'MODERATE_GROW')) {
+    res.status(403).json({ error: 'Forbidden: Missing MODERATE_GROW permission.' });
+    return;
+  }
   if (kind === 'PROGRAM') {
     if (act === 'DELETE') await supabaseAdmin.from('growth_programs').delete().eq('id', entityId);
     else await supabaseAdmin.from('growth_programs').update({ is_published: act === 'PUBLISH' }).eq('id', entityId);
@@ -1482,7 +2121,79 @@ app.post('/api/v1/admin/grow/moderate', requireAdmin, async (req: Request, res: 
   res.status(200).json({ success: true });
 });
 
-app.get('/api/v1/admin/audio-tracks', requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/experiences', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
+  const state = await getPlatformConfigState();
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, featureFlags: state.featureFlags, experiences: {} });
+    return;
+  }
+  const [roomsRes, unfRes, pollsRes, capsRes, dtRes, cpRes, stRes] = await Promise.all([
+    supabaseAdmin.from('rooms').select('id,title,topic_tag,host_id,mode,is_private,created_at,profiles:host_id(username,display_name)').eq('is_active', true).order('created_at', { ascending: false }).limit(50),
+    supabaseAdmin.from('posts').select('id').eq('is_unfiltered', true).limit(1000),
+    supabaseAdmin.from('audience_pools').select('id,title,category,closes_at,total_votes,status,created_at').order('created_at', { ascending: false }).limit(50),
+    supabaseAdmin.from('time_capsules').select('id,title,creator_id,unlock_date,is_unlocked,created_at').order('created_at', { ascending: false }).limit(50),
+    supabaseAdmin.from('double_takes').select('id,prompt_question,created_at').order('created_at', { ascending: false }).limit(50),
+    supabaseAdmin.from('crossed_paths').select('id').limit(1000),
+    supabaseAdmin.from('stories').select('id,author_id,media_type,caption,audience,views_count,expires_at,created_at,author:author_id(username,display_name)').order('created_at', { ascending: false }).limit(50)
+  ]);
+  const activeRooms = roomsRes.data || [];
+  const polls = pollsRes.data || [];
+  const capsules = capsRes.data || [];
+  const doubleTakes = dtRes.data || [];
+  const stories = stRes.data || [];
+  res.status(200).json({
+    success: true,
+    featureFlags: state.featureFlags,
+    experiences: {
+      unload: { activeRooms, totalActiveRooms: activeRooms.length },
+      unfiltered: { snapshotsCount: (unfRes.data || []).length },
+      whatNext: { polls, totalActivePolls: polls.filter((p: any) => String(p.status || 'ACTIVE').toUpperCase() === 'ACTIVE').length },
+      timeCapsule: { capsules, sealedCount: capsules.length },
+      doubleTake: { prompts: doubleTakes, activePromptsCount: doubleTakes.length, dailyPrompt: doubleTakes[0]?.prompt_question || null },
+      crossedPaths: { signalsCount: (cpRes.data || []).length },
+      stories: { recentStories: stories, totalActiveStories: stories.length }
+    }
+  });
+});
+
+app.post('/api/v1/admin/experiences/moderate', requireAdmin, requirePermission('MODERATE_EXPERIENCES'), async (req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  const adminUser = (req as any).user;
+  const kind = String(req.body?.entityType || '').toUpperCase();
+  const entityId = String(req.body?.entityId || '').trim();
+  const act = String(req.body?.action || '').toUpperCase();
+  if (!UUID_RE.test(entityId)) {
+    res.status(400).json({ error: 'Valid UUID entityId required.' });
+    return;
+  }
+  if (kind === 'ROOM') {
+    if (act === 'DELETE') await supabaseAdmin.from('rooms').delete().eq('id', entityId);
+    else await supabaseAdmin.from('rooms').update({ is_active: false }).eq('id', entityId);
+  } else if (kind === 'POLL') {
+    if (act === 'DELETE') await supabaseAdmin.from('audience_pools').delete().eq('id', entityId);
+    else await supabaseAdmin.from('audience_pools').update({ status: 'CLOSED' }).eq('id', entityId);
+  } else if (kind === 'STORY') {
+    await supabaseAdmin.from('stories').delete().eq('id', entityId);
+  } else if (kind === 'DOUBLE_TAKE') {
+    await supabaseAdmin.from('double_takes').delete().eq('id', entityId);
+  } else {
+    res.status(400).json({ error: 'Unsupported experience entityType.' });
+    return;
+  }
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: `EXPERIENCE_${kind}_${act}`,
+    targetType: kind,
+    targetId: entityId
+  });
+  res.status(200).json({ success: true });
+});
+
+app.get('/api/v1/admin/audio-tracks', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(200).json({ success: true, tracks: [] });
     return;
@@ -1495,7 +2206,7 @@ app.get('/api/v1/admin/audio-tracks', requireAdmin, async (_req: Request, res: R
   res.status(200).json({ success: true, tracks: data || [] });
 });
 
-app.post('/api/v1/admin/audio-tracks', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/audio-tracks', requireAdmin, requirePermission('MANAGE_AUDIO'), async (req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Database service unavailable.' });
     return;
@@ -1525,29 +2236,122 @@ app.post('/api/v1/admin/audio-tracks', requireAdmin, async (req: Request, res: R
     res.status(500).json({ error: error.message });
     return;
   }
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: 'AUDIO_TRACK_CREATE',
+    targetType: 'audio_tracks',
+    targetId: String((data as any)?.id || title),
+    details: { title, artist }
+  });
   res.status(200).json({ success: true, track: data });
 });
 
-app.delete('/api/v1/admin/audio-tracks', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.delete('/api/v1/admin/audio-tracks', requireAdmin, requirePermission('MANAGE_AUDIO'), async (req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Database service unavailable.' });
     return;
   }
+  const adminUser = (req as any).user;
   const id = String(req.query.id || req.body?.trackId || '').trim();
   if (!UUID_RE.test(id)) {
     res.status(400).json({ error: 'Valid UUID trackId is required.' });
     return;
   }
   await supabaseAdmin.from('audio_tracks').delete().eq('id', id);
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: 'AUDIO_TRACK_DELETE',
+    targetType: 'audio_tracks',
+    targetId: id
+  });
   res.status(200).json({ success: true });
 });
 
-app.get('/api/v1/admin/platform-config', requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+app.get('/api/v1/admin/audit-logs', requireAdmin, requirePermission('VIEW_AUDIT_LOGS'), async (_req: Request, res: Response): Promise<void> => {
+  if (!supabaseAdmin) {
+    res.status(200).json({ success: true, logs: [] });
+    return;
+  }
+  const { data } = await supabaseAdmin
+    .from('admin_audit_logs')
+    .select('id,admin_id,admin_email,action,target_type,target_id,details,created_at')
+    .order('created_at', { ascending: false })
+    .limit(150);
+  const logs = (data || []).map((r: any) => ({
+    id: r.id,
+    timestamp: r.created_at,
+    adminId: r.admin_id || '',
+    adminEmail: r.admin_email || 'admin',
+    action: r.action || 'ACTION',
+    targetType: r.target_type || 'SYSTEM',
+    targetId: r.target_id || '',
+    details: r.details || {}
+  }));
+  res.status(200).json({ success: true, logs });
+});
+
+app.get('/api/v1/admin/export/:type', requireAdmin, requirePermission('EXPORT_DATA'), async (req: Request, res: Response): Promise<void> => {
+  const type = String(req.params.type || '').toLowerCase().trim();
+  const csvCell = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  if (!supabaseAdmin) {
+    res.status(503).json({ error: 'Database service unavailable.' });
+    return;
+  }
+  if (type === 'audit-logs' || type === 'audit') {
+    const { data } = await supabaseAdmin.from('admin_audit_logs').select('created_at,action,admin_email,target_type,target_id,details').order('created_at', { ascending: false }).limit(500);
+    let csv = 'Timestamp,Action,Admin,Target_Type,Target_ID,Details\n';
+    (data || []).forEach((l: any) => {
+      csv += [csvCell(l.created_at), csvCell(l.action), csvCell(l.admin_email), csvCell(l.target_type), csvCell(l.target_id), csvCell(JSON.stringify(l.details || {}))].join(',') + '\n';
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="vybe-audit-trail.csv"');
+    res.status(200).send(csv);
+    return;
+  }
+  if (type === 'users') {
+    const { data } = await supabaseAdmin.from('profiles').select('id,username,display_name,role,is_verified,is_vip,is_worker,is_suspended,is_banned,created_at').limit(500);
+    let csv = 'ID,Username,Display_Name,Role,Verified,VIP,Official,Suspended,Banned,Joined\n';
+    (data || []).forEach((u: any) => {
+      csv += [csvCell(u.id), csvCell(u.username), csvCell(u.display_name), csvCell(u.role), csvCell(Boolean(u.is_verified)), csvCell(Boolean(u.is_vip)), csvCell(Boolean(u.is_worker)), csvCell(Boolean(u.is_suspended)), csvCell(Boolean(u.is_banned)), csvCell(u.created_at)].join(',') + '\n';
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="vybe-users-directory.csv"');
+    res.status(200).send(csv);
+    return;
+  }
+  if (type === 'reports') {
+    const { data } = await supabaseAdmin.from('reports').select('id,target_type,target_id,reason,status,admin_notes,created_at').order('created_at', { ascending: false }).limit(500);
+    let csv = 'ID,Target_Type,Target_ID,Reason,Status,Notes,Created\n';
+    (data || []).forEach((r: any) => {
+      csv += [csvCell(r.id), csvCell(r.target_type), csvCell(r.target_id), csvCell(r.reason), csvCell(r.status), csvCell(r.admin_notes), csvCell(r.created_at)].join(',') + '\n';
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="vybe-reports.csv"');
+    res.status(200).send(csv);
+    return;
+  }
+  if (type === 'support-tickets') {
+    const { data } = await supabaseAdmin.from('support_tickets').select('id,user_id,category,priority,subject,status,created_at,resolved_at').order('created_at', { ascending: false }).limit(500);
+    let csv = 'ID,User_ID,Category,Priority,Subject,Status,Created,Resolved\n';
+    (data || []).forEach((t: any) => {
+      csv += [csvCell(t.id), csvCell(t.user_id), csvCell(t.category), csvCell(t.priority), csvCell(t.subject), csvCell(t.status), csvCell(t.created_at), csvCell(t.resolved_at)].join(',') + '\n';
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="vybe-support-tickets.csv"');
+    res.status(200).send(csv);
+    return;
+  }
+  res.status(400).json({ error: 'Unsupported export type.' });
+});
+
+app.get('/api/v1/admin/platform-config', requireAdmin, requirePermission('VIEW_DASHBOARD'), async (_req: Request, res: Response): Promise<void> => {
   const state = await getPlatformConfigState();
   res.status(200).json({ success: true, config: state.config, featureFlags: state.featureFlags });
 });
 
-app.post('/api/v1/admin/platform-config', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/platform-config', requireAdmin, requirePermission('MANAGE_PLATFORM_CONFIG'), async (req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Database service unavailable.' });
     return;
@@ -1561,7 +2365,16 @@ app.post('/api/v1/admin/platform-config', requireAdmin, async (req: Request, res
     announcementBanner: body.announcementBanner !== undefined ? String(body.announcementBanner) : current.config.announcementBanner,
     announcementActive: body.announcementActive !== undefined ? Boolean(body.announcementActive) : current.config.announcementActive,
     announcementLink: body.announcementLink !== undefined ? String(body.announcementLink) : current.config.announcementLink,
-    communityGuidelinesUrl: current.config.communityGuidelinesUrl
+    communityGuidelinesUrl: body.communityGuidelinesUrl !== undefined ? String(body.communityGuidelinesUrl) : current.config.communityGuidelinesUrl,
+    minAndroidVersionCode: body.minAndroidVersionCode !== undefined ? Math.max(1, Number(body.minAndroidVersionCode) || 1) : current.config.minAndroidVersionCode,
+    latestAndroidVersionCode: body.latestAndroidVersionCode !== undefined ? Math.max(1, Number(body.latestAndroidVersionCode) || 1) : current.config.latestAndroidVersionCode,
+    forceUpdateUrl: body.forceUpdateUrl !== undefined ? String(body.forceUpdateUrl) : current.config.forceUpdateUrl,
+    registrationMode: ['OPEN', 'INVITE_ONLY', 'CLOSED'].includes(String(body.registrationMode || '').toUpperCase())
+      ? String(body.registrationMode).toUpperCase()
+      : current.config.registrationMode,
+    safetyLimits: body.safetyLimits && typeof body.safetyLimits === 'object'
+      ? { ...current.config.safetyLimits, ...body.safetyLimits }
+      : current.config.safetyLimits
   };
   const nextFlags = body.featureFlags && typeof body.featureFlags === 'object'
     ? { ...current.featureFlags, ...body.featureFlags }
@@ -1574,13 +2387,27 @@ app.post('/api/v1/admin/platform-config', requireAdmin, async (req: Request, res
     announcement_banner: nextConfig.announcementBanner,
     announcement_active: nextConfig.announcementActive,
     announcement_link: nextConfig.announcementLink,
+    community_guidelines_url: nextConfig.communityGuidelinesUrl,
+    min_android_version_code: nextConfig.minAndroidVersionCode,
+    latest_android_version_code: nextConfig.latestAndroidVersionCode,
+    force_update_url: nextConfig.forceUpdateUrl,
+    registration_mode: nextConfig.registrationMode,
+    safety_limits: nextConfig.safetyLimits,
     updated_by: adminUser.id,
     updated_at: new Date().toISOString()
+  });
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: 'UPDATE_PLATFORM_CONFIG',
+    targetType: 'platform_config',
+    targetId: 'GLOBAL',
+    details: nextConfig
   });
   res.status(200).json({ success: true, config: nextConfig, featureFlags: nextFlags });
 });
 
-app.post('/api/v1/admin/experiences/toggle', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+app.post('/api/v1/admin/experiences/toggle', requireAdmin, requirePermission('MANAGE_PLATFORM_CONFIG'), async (req: Request, res: Response): Promise<void> => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Database service unavailable.' });
     return;
@@ -1599,6 +2426,14 @@ app.post('/api/v1/admin/experiences/toggle', requireAdmin, async (req: Request, 
     feature_flags: nextFlags,
     updated_by: adminUser.id,
     updated_at: new Date().toISOString()
+  });
+  await recordServerAuditLog({
+    adminId: String(adminUser?.id || ''),
+    adminEmail: String(adminUser?.email || 'admin'),
+    action: `EXPERIENCE_TOGGLE_${key.toUpperCase()}`,
+    targetType: 'platform_config',
+    targetId: key,
+    details: { enabled: Boolean(enabled) }
   });
   res.status(200).json({ success: true, experienceKey: key, enabled: Boolean(enabled), featureFlags: nextFlags });
 });
@@ -1658,4 +2493,4 @@ if (require.main === module) {
   });
 }
 
-export { app, requireAdmin, requireAuth };
+export { app, requireAdmin, requireAuth, requirePermission, hasPermission, getCapabilitiesForRole };

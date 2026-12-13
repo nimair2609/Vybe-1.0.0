@@ -44,6 +44,60 @@ const ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'OWNER_ADMIN', 'MODERATOR',
 const SUPER_ADMIN_ROLES = new Set(['SUPER_ADMIN', 'OWNER_ADMIN']);
 const rateLimitBuckets = new Map();
 
+function hasPermission(role, perm) {
+  const r = String(role || '').toUpperCase().trim();
+  const p = String(perm || '').toUpperCase().trim();
+  if (!r || !ADMIN_ROLES.has(r)) return false;
+  if (SUPER_ADMIN_ROLES.has(r)) return true;
+
+  if (['MANAGE_STAFF', 'BAN_USERS', 'UNBAN_USERS', 'MANAGE_PLATFORM_CONFIG', 'GRANT_WORKER_BADGE', 'PUBLISH_GROW_PROGRAMS'].includes(p)) {
+    return false;
+  }
+  if (p === 'SEND_BROADCAST_PUSH') {
+    return r === 'ADMIN';
+  }
+  if (['VIEW_DASHBOARD', 'VIEW_ANALYTICS', 'VIEW_AUDIT_LOGS', 'EXPORT_DATA', 'VIEW_REPORTS'].includes(p)) {
+    return ['ADMIN', 'MODERATOR', 'SUPPORT_ADMIN', 'ANALYST'].includes(r);
+  }
+  if (['MODERATE_CONTENT', 'RESOLVE_REPORTS', 'MODERATE_CIRCLES', 'MODERATE_GROW', 'MODERATE_EXPERIENCES', 'MANAGE_AUDIO'].includes(p)) {
+    return ['ADMIN', 'MODERATOR'].includes(r);
+  }
+  if (['SUSPEND_USERS', 'REVIEW_APPEALS', 'MANAGE_VERIFICATIONS', 'MANAGE_BUSINESSES', 'GRANT_BADGES'].includes(p)) {
+    return ['ADMIN', 'MODERATOR', 'SUPPORT_ADMIN'].includes(r);
+  }
+  if (p === 'MANAGE_SUPPORT_TICKETS') {
+    return ['ADMIN', 'SUPPORT_ADMIN'].includes(r);
+  }
+  return false;
+}
+
+function getCapabilitiesForRole(role) {
+  return {
+    viewDashboard: hasPermission(role, 'VIEW_DASHBOARD'),
+    viewAnalytics: hasPermission(role, 'VIEW_ANALYTICS'),
+    viewAuditLogs: hasPermission(role, 'VIEW_AUDIT_LOGS'),
+    exportData: hasPermission(role, 'EXPORT_DATA'),
+    moderateContent: hasPermission(role, 'MODERATE_CONTENT'),
+    resolveReports: hasPermission(role, 'RESOLVE_REPORTS'),
+    moderateCircles: hasPermission(role, 'MODERATE_CIRCLES'),
+    moderateGrow: hasPermission(role, 'MODERATE_GROW'),
+    moderateExperiences: hasPermission(role, 'MODERATE_EXPERIENCES'),
+    manageAudio: hasPermission(role, 'MANAGE_AUDIO'),
+    suspendUsers: hasPermission(role, 'SUSPEND_USERS'),
+    banUsers: hasPermission(role, 'BAN_USERS'),
+    grantBadges: hasPermission(role, 'GRANT_BADGES'),
+    grantWorkerBadge: hasPermission(role, 'GRANT_WORKER_BADGE'),
+    manageVerifications: hasPermission(role, 'MANAGE_VERIFICATIONS'),
+    manageBusinesses: hasPermission(role, 'MANAGE_BUSINESSES'),
+    manageSupportTickets: hasPermission(role, 'MANAGE_SUPPORT_TICKETS'),
+    reviewAppeals: hasPermission(role, 'REVIEW_APPEALS'),
+    manageStaff: hasPermission(role, 'MANAGE_STAFF'),
+    managePlatformConfig: hasPermission(role, 'MANAGE_PLATFORM_CONFIG'),
+    sendBroadcastPush: hasPermission(role, 'SEND_BROADCAST_PUSH'),
+    publishGrowPrograms: hasPermission(role, 'PUBLISH_GROW_PROGRAMS')
+  };
+}
+
 function checkRateLimit(req, isPrivileged = false) {
   const ip = String(req?.headers?.['x-forwarded-for'] || req?.socket?.remoteAddress || 'unknown').split(',')[0].trim();
   const key = `${isPrivileged ? 'admin' : 'api'}:${ip}`;
@@ -131,6 +185,8 @@ async function verifyAdminAuth(req) {
     email,
     role: resolvedRole,
     isSuperAdmin: SUPER_ADMIN_ROLES.has(resolvedRole),
+    isOwner: SUPER_ADMIN_ROLES.has(resolvedRole),
+    permissions: getCapabilitiesForRole(resolvedRole),
     token: userAuth.token
   };
 }
@@ -160,7 +216,17 @@ function getDefaultPlatformConfigState() {
       announcementBanner: "Welcome to VYBE 2.0 — Meaningful connections, Circles & GROW.",
       announcementActive: false,
       announcementLink: "",
-      communityGuidelinesUrl: "https://vybeonline.netlify.app/community-guidelines"
+      communityGuidelinesUrl: "https://vybeonline.netlify.app/community-guidelines",
+      minAndroidVersionCode: 1,
+      latestAndroidVersionCode: 1,
+      forceUpdateUrl: "",
+      registrationMode: "OPEN",
+      safetyLimits: {
+        maxPostLength: 2000,
+        maxMediaPerPost: 10,
+        maxReportsBeforeAutoHide: 5,
+        newAccountCooldownMinutes: 0
+      }
     }
   };
 }
@@ -172,13 +238,56 @@ function loadPlatformConfigState() {
       const saved = JSON.parse(fs.readFileSync(PLATFORM_CONFIG_FILE, 'utf8'));
       return {
         featureFlags: { ...defaults.featureFlags, ...(saved.featureFlags || {}) },
-        platformConfig: { ...defaults.platformConfig, ...(saved.platformConfig || {}) }
+        platformConfig: {
+          ...defaults.platformConfig,
+          ...(saved.platformConfig || {}),
+          safetyLimits: {
+            ...defaults.platformConfig.safetyLimits,
+            ...((saved.platformConfig && saved.platformConfig.safetyLimits) || {})
+          }
+        }
       };
     }
   } catch (err) {
     console.warn('[PlatformConfig] Read warning:', err.message);
   }
   return defaults;
+}
+
+async function loadPlatformConfigFromSupabase(callerJwt = '') {
+  const configState = loadPlatformConfigState();
+  try {
+    const cfgResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/platform_config?id=eq.1&select=*&limit=1`, {
+      headers: buildSupabaseHeaders({}, true, callerJwt)
+    });
+    if (cfgResp.ok) {
+      const rows = await cfgResp.json();
+      const row = Array.isArray(rows) ? rows[0] : rows;
+      if (row && !Array.isArray(row)) {
+        return {
+          featureFlags: { ...configState.featureFlags, ...(row.feature_flags || {}) },
+          platformConfig: {
+            ...configState.platformConfig,
+            maintenanceMode: Boolean(row.maintenance_mode),
+            maintenanceMessage: row.maintenance_message || configState.platformConfig.maintenanceMessage,
+            announcementBanner: row.announcement_banner || configState.platformConfig.announcementBanner,
+            announcementActive: Boolean(row.announcement_active),
+            announcementLink: row.announcement_link || '',
+            communityGuidelinesUrl: row.community_guidelines_url || configState.platformConfig.communityGuidelinesUrl,
+            minAndroidVersionCode: Number(row.min_android_version_code || configState.platformConfig.minAndroidVersionCode || 1),
+            latestAndroidVersionCode: Number(row.latest_android_version_code || configState.platformConfig.latestAndroidVersionCode || 1),
+            forceUpdateUrl: row.force_update_url || configState.platformConfig.forceUpdateUrl || '',
+            registrationMode: String(row.registration_mode || configState.platformConfig.registrationMode || 'OPEN').toUpperCase(),
+            safetyLimits: {
+              ...configState.platformConfig.safetyLimits,
+              ...(row.safety_limits && typeof row.safety_limits === 'object' ? row.safety_limits : {})
+            }
+          }
+        };
+      }
+    }
+  } catch {}
+  return configState;
 }
 
 function savePlatformConfigState(configState) {
@@ -221,6 +330,20 @@ async function recordSupabaseAuditLog({
   details = {},
   callerJwt = ''
 }) {
+  try {
+    const rpcResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/write_admin_audit_log`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, callerJwt),
+      body: JSON.stringify({
+        p_action: String(action || 'ADMIN_ACTION').slice(0, 100),
+        p_target_type: String(targetType || 'SYSTEM').slice(0, 50),
+        p_target_id: String(targetId || 'UNKNOWN').slice(0, 100),
+        p_details: details || {}
+      })
+    });
+    if (rpcResp.ok) return true;
+  } catch {}
+
   try {
     const payload = {
       admin_id: UUID_RE.test(String(adminId || '')) ? adminId : null,
@@ -472,7 +595,7 @@ const server = http.createServer(async (req, res) => {
     : (ALLOWED_ORIGINS.includes(reqOrigin) ? reqOrigin : ALLOWED_ORIGINS[0]);
 
   res.setHeader('Access-Control-Allow-Origin', corsOrigin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Vybe-Owner-Console');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -496,29 +619,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/platform-config' && req.method === 'GET') {
-    let configState = loadPlatformConfigState();
-    try {
-      const cfgResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/platform_config?id=eq.1&select=*&limit=1`, {
-        headers: buildSupabaseHeaders({}, true)
-      });
-      if (cfgResp.ok) {
-        const rows = await cfgResp.json();
-        const row = Array.isArray(rows) ? rows[0] : rows;
-        if (row) {
-          configState = {
-            featureFlags: { ...configState.featureFlags, ...(row.feature_flags || {}) },
-            platformConfig: {
-              ...configState.platformConfig,
-              maintenanceMode: Boolean(row.maintenance_mode),
-              maintenanceMessage: row.maintenance_message || configState.platformConfig.maintenanceMessage,
-              announcementBanner: row.announcement_banner || configState.platformConfig.announcementBanner,
-              announcementActive: Boolean(row.announcement_active),
-              announcementLink: row.announcement_link || ''
-            }
-          };
-        }
-      }
-    } catch {}
+    const configState = await loadPlatformConfigFromSupabase();
     sendJson(res, 200, { success: true, config: configState.platformConfig, featureFlags: configState.featureFlags });
     return;
   }
@@ -754,40 +855,49 @@ const server = http.createServer(async (req, res) => {
   }
 
   if ((cleanUrl === '/api/v1/admin/broadcast-push' || cleanUrl === '/api/v1/push/broadcast') && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'SEND_BROADCAST_PUSH')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing SEND_BROADCAST_PUSH permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const title = body.title;
     const msgBody = body.body || body.message;
     const destination = body.destination || 'NOTIFICATIONS';
     const targetId = body.targetId || body.target_id;
+    const audienceType = String(body.audienceType || 'ALL_USERS').toUpperCase().trim();
+    const targetUserId = body.targetUserId || body.target_user_id;
     if (!title || !msgBody) {
       sendJson(res, 400, { error: 'Title and body are required.' });
       return;
     }
 
     const eventKey = body.eventKey || body.event_key || `bcast_${Date.now()}`;
+    const isTargeted = audienceType === 'TARGET_USER' && targetUserId && UUID_RE.test(String(targetUserId));
     const pushData = {
       type: 'ANNOUNCEMENT',
-      channel: 'broadcast',
+      channel: isTargeted ? 'targeted' : 'broadcast',
       destination,
       event_key: eventKey,
       ...(targetId ? { target_id: targetId } : {})
     };
 
-    const rtOk = await relayRealtimeBroadcast('vybe_global_broadcast', {
+    const rtTopic = isTargeted ? `vybe_user_push:${targetUserId}` : 'vybe_global_broadcast';
+    const rtOk = await relayRealtimeBroadcast(rtTopic, {
       ...pushData,
+      ...(isTargeted ? { recipient_id: targetUserId } : {}),
       title,
       body: msgBody
     });
 
-    const tokens = await getAllActiveTokens();
+    const tokens = isTargeted ? await getTokensForUser(targetUserId) : await getAllActiveTokens();
 
     const fcmRes = await dispatchFcmIfConfigured({
       tokens,
-      topic: 'vybe_all_users',
+      topic: isTargeted ? `vybe_user_${String(targetUserId).replace(/[^a-zA-Z0-9-_.~%]/g, '_')}` : 'vybe_all_users',
       title,
       body: msgBody,
       data: pushData,
-      channelId: 'vybe_broadcast_high_v2'
+      channelId: isTargeted ? 'vybe_activity_high_v2' : 'vybe_broadcast_high_v2'
     });
 
     recentPushLogs.unshift({
@@ -795,29 +905,86 @@ const server = http.createServer(async (req, res) => {
       title,
       recipientCount: tokens.length,
       status: fcmRes.dispatchedFcm ? 'Dispatched (FCM + Realtime Live)' : (rtOk ? 'Dispatched (Realtime Live)' : 'Dispatched'),
-      channel: 'vybe_broadcast_high_v2'
+      channel: isTargeted ? 'vybe_activity_high_v2' : 'vybe_broadcast_high_v2'
     });
     if (recentPushLogs.length > 50) recentPushLogs.pop();
+
+    let campaign = null;
+    try {
+      const campRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/notification_campaigns`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }, true, adminAuth.token),
+        body: JSON.stringify({
+          created_by: adminAuth.userId,
+          creator_email: adminAuth.email,
+          title: String(title).slice(0, 200),
+          message: String(msgBody),
+          audience_type: ['ALL_USERS', 'TARGET_USER', 'ROLE_SEGMENT', 'VERIFIED_CREATORS', 'VIP_MEMBERS', 'BUSINESS_SHOPS'].includes(audienceType) ? audienceType : 'ALL_USERS',
+          audience_filter: targetUserId ? { targetUserId } : {},
+          destination: String(destination || 'NOTIFICATIONS'),
+          target_id: targetId ? String(targetId) : null,
+          targeted_count: tokens.length,
+          delivered_count: Number(fcmRes.count || 0),
+          failed_count: Math.max(0, tokens.length - Number(fcmRes.count || 0)),
+          status: 'SENT'
+        })
+      });
+      if (campRes.ok) {
+        const rows = await campRes.json().catch(() => []);
+        campaign = Array.isArray(rows) ? rows[0] : rows;
+      }
+    } catch {}
 
     await recordSupabaseAuditLog({
       adminId: adminAuth.userId,
       adminEmail: adminAuth.email,
-      action: 'SYSTEM_BROADCAST',
+      action: isTargeted ? 'TARGETED_PUSH' : 'SYSTEM_BROADCAST',
       targetType: 'PLATFORM',
-      targetId: 'ALL_USERS',
-      details: { title, destination, eventKey },
+      targetId: isTargeted ? String(targetUserId) : 'ALL_USERS',
+      details: { title, destination, eventKey, audienceType },
       callerJwt: adminAuth.token
     });
 
     sendJson(res, 200, {
       success: true,
       totalDevices: tokens.length,
-      delivered: fcmRes.count
+      delivered: fcmRes.count,
+      campaign
     });
     return;
   }
 
+  if (cleanUrl === '/api/v1/admin/broadcast-history' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    try {
+      const resp = await fetch(
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/notification_campaigns?select=*&order=created_at.desc&limit=50`,
+        { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
+      );
+      if (resp.status === 404) {
+        sendJson(res, 200, { success: true, campaigns: [] });
+        return;
+      }
+      if (!resp.ok) {
+        sendJson(res, resp.status, { error: 'Failed loading campaign history.' });
+        return;
+      }
+      const campaigns = await resp.json().catch(() => []);
+      sendJson(res, 200, { success: true, campaigns: Array.isArray(campaigns) ? campaigns : [] });
+    } catch {
+      sendJson(res, 200, { success: true, campaigns: [] });
+    }
+    return;
+  }
+
   if (cleanUrl === '/api/v1/admin/push-stats' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     let dbDevices = [];
     try {
       const resp = await fetch(
@@ -845,6 +1012,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/fcm-config' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     const sa = getFirebaseServiceAccount();
     const activeTokens = await getAllActiveTokens();
     sendJson(res, 200, {
@@ -857,7 +1028,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/fcm-config' && req.method === 'POST') {
-    if (!adminAuth.isSuperAdmin) {
+    if (!hasPermission(adminAuth.role, 'MANAGE_PLATFORM_CONFIG')) {
       sendJson(res, 403, { error: 'Forbidden: Only Super Admin / Owner Admin may update FCM configuration.' });
       return;
     }
@@ -904,10 +1075,14 @@ const server = http.createServer(async (req, res) => {
 
   // 1. GET ALL USERS (LIVE SUPABASE PROFILES ONLY — PII stripped)
   if (cleanUrl === '/api/v1/admin/users' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     let resp;
     try {
       resp = await fetch(
-        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles?select=id,username,display_name,avatar_url,role,is_verified,is_vip,is_worker,is_verified_business,is_banned,is_suspended,suspended_until,created_at&order=created_at.desc&limit=100`,
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles?select=id,username,display_name,avatar_url,role,is_verified,is_vip,vip_expires_at,is_worker,is_verified_business,is_banned,is_suspended,suspended_until,followers_count,posts_count,last_seen_at,created_at&order=created_at.desc&limit=200`,
         { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
       );
     } catch (err) {
@@ -946,10 +1121,50 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 1a. USER MODERATION & ACTIVITY TIMELINE
+  if (cleanUrl === '/api/v1/admin/user-history' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    const userId = String(parsedUrl.searchParams.get('userId') || '').trim();
+    if (!UUID_RE.test(userId)) {
+      sendJson(res, 400, { error: 'Valid UUID userId query param required.' });
+      return;
+    }
+    const hdrs = buildSupabaseHeaders({}, true, adminAuth.token);
+    const base = SUPABASE_URL.replace(/\/$/, '');
+    const [modRes, appRes, tktRes, repRes] = await Promise.all([
+      fetch(`${base}/rest/v1/user_moderation_actions?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=30`, { headers: hdrs }).catch(() => null),
+      fetch(`${base}/rest/v1/moderation_appeals?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=20`, { headers: hdrs }).catch(() => null),
+      fetch(`${base}/rest/v1/support_tickets?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=20`, { headers: hdrs }).catch(() => null),
+      fetch(`${base}/rest/v1/reports?target_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=20`, { headers: hdrs }).catch(() => null)
+    ]);
+    sendJson(res, 200, {
+      success: true,
+      userId,
+      moderationActions: modRes?.ok ? await modRes.json().catch(() => []) : [],
+      appeals: appRes?.ok ? await appRes.json().catch(() => []) : [],
+      tickets: tktRes?.ok ? await tktRes.json().catch(() => []) : [],
+      reportsAgainst: repRes?.ok ? await repRes.json().catch(() => []) : []
+    });
+    return;
+  }
+
   // 2. ASSIGN / REVOKE BADGE (THREE-TIER BADGE SYSTEM)
   if (cleanUrl === '/api/v1/admin/assign-badge' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'GRANT_BADGES')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing GRANT_BADGES permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
-    const { userId, badgeType, value, username } = body;
+    const userId = body.userId;
+    const badgeType = body.badgeType || body.badge;
+    const value = body.value !== undefined ? body.value : body.enabled;
+    const username = body.username;
+    const vipExpiresAt = typeof body.vipExpiresAt === 'string' && body.vipExpiresAt ? body.vipExpiresAt : null;
+    const reason = body.reason ? String(body.reason) : `Admin console ${value ? 'grant' : 'revoke'}`;
     if (!userId || !UUID_RE.test(String(userId)) || !badgeType) {
       sendJson(res, 400, { error: 'Valid UUID userId and badgeType required' });
       return;
@@ -965,7 +1180,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Security Check 2: Super Admin authorization required for Green Official badge
-    if ((normalizedType === 'official' || normalizedType === 'worker') && !adminAuth.isSuperAdmin) {
+    if ((normalizedType === 'official' || normalizedType === 'worker' || normalizedType === 'worker_green') && !hasPermission(adminAuth.role, 'GRANT_WORKER_BADGE')) {
       sendJson(res, 403, { error: 'Security Policy: VYBE Official badges can only be assigned or revoked by the Super Admin / Owner Admin.' });
       return;
     }
@@ -973,19 +1188,19 @@ const server = http.createServer(async (req, res) => {
     let rpcCategory = 'VERIFIED';
     let dbKey = 'is_verified';
     let badgeDisplayLabel = 'VYBE Verified (Electric Blue)';
-    if (normalizedType === 'verified') {
+    if (normalizedType === 'verified' || normalizedType === 'verified_blue') {
       rpcCategory = 'VERIFIED';
       dbKey = 'is_verified';
       badgeDisplayLabel = 'VYBE Verified (Electric Blue)';
-    } else if (normalizedType === 'vip') {
+    } else if (normalizedType === 'vip' || normalizedType === 'vip_gold') {
       rpcCategory = 'VIP';
       dbKey = 'is_vip';
       badgeDisplayLabel = 'VYBE VIP (Metallic Gold)';
-    } else if (normalizedType === 'official' || normalizedType === 'worker') {
+    } else if (normalizedType === 'official' || normalizedType === 'worker' || normalizedType === 'worker_green') {
       rpcCategory = 'WORKER';
       dbKey = 'is_worker';
       badgeDisplayLabel = 'VYBE Official (Emerald Green)';
-    } else if (normalizedType === 'business' || normalizedType === 'shop') {
+    } else if (normalizedType === 'business' || normalizedType === 'shop' || normalizedType === 'shop_gold') {
       rpcCategory = 'SHOP';
       dbKey = 'is_verified_business';
       badgeDisplayLabel = 'VYBE Storefront Shop';
@@ -1003,8 +1218,8 @@ const server = http.createServer(async (req, res) => {
           p_badge_category: rpcCategory,
           p_is_grant: Boolean(value),
           p_admin_id: callerId,
-          p_vip_expires_at: null,
-          p_reason: `Admin console ${value ? 'grant' : 'revoke'}`,
+          p_vip_expires_at: vipExpiresAt,
+          p_reason: reason,
           p_require_acceptance: false,
           p_worker_mandatory: rpcCategory === 'WORKER'
         })
@@ -1120,15 +1335,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 3. SET USER ROLE (Super Admin only, prevents self-mutation, syncs profiles + admin_users + audit log)
+  // 3. SET USER ROLE (Owner Admin only, prevents self-mutation, syncs profiles + admin_users + audit log)
   if (cleanUrl === '/api/v1/admin/set-role' && req.method === 'POST') {
-    if (!adminAuth.isSuperAdmin) {
+    if (!hasPermission(adminAuth.role, 'MANAGE_STAFF')) {
       sendJson(res, 403, { error: 'Forbidden: Only Super Admin / Owner Admin may modify platform roles.' });
       return;
     }
 
     const body = await readJsonBody(req);
-    const { userId, role, username } = body;
+    const userId = body.userId || body.targetUserId;
+    const { role, username, email } = body;
     if (!userId || !UUID_RE.test(String(userId)) || !role) {
       sendJson(res, 400, { error: 'Valid UUID userId and role required.' });
       return;
@@ -1171,6 +1387,7 @@ const server = http.createServer(async (req, res) => {
 
     // Keep public.admin_users synchronized with role grant/revocation
     try {
+      const resolvedStaffEmail = String(email || `${String(username || userId).replace(/[^a-zA-Z0-9._-]/g, '_')}@vybe.local`).toLowerCase();
       if (targetAdminSubRole) {
         await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/admin_users?on_conflict=user_id`, {
           method: 'POST',
@@ -1180,6 +1397,7 @@ const server = http.createServer(async (req, res) => {
           }, true, adminAuth.token),
           body: JSON.stringify({
             user_id: userId,
+            email: resolvedStaffEmail,
             role: targetAdminSubRole,
             is_active: true,
             assigned_by: adminAuth.userId,
@@ -1243,15 +1461,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 4. SUSPEND / BAN / RESTORE USER STATUS
+  // 4. SUSPEND / BAN / UNBAN / WARN / RESTRICT / RESTORE USER STATUS
   if (cleanUrl === '/api/v1/admin/user-status' && req.method === 'POST') {
     const body = await readJsonBody(req);
     const { userId, action, reason, durationHours = 24, username } = body;
     const normalizedAction = String(action || '').toUpperCase().trim();
-    const ALLOWED_USER_STATUS_ACTIONS = new Set(['SUSPEND', 'BAN', 'WARN', 'RESTRICT', 'RESTORE']);
+    const ALLOWED_USER_STATUS_ACTIONS = new Set(['SUSPEND', 'BAN', 'UNBAN', 'WARN', 'RESTRICT', 'RESTORE']);
 
     if (!userId || !UUID_RE.test(String(userId)) || !ALLOWED_USER_STATUS_ACTIONS.has(normalizedAction)) {
-      sendJson(res, 400, { error: 'Valid UUID userId and action (SUSPEND, BAN, WARN, RESTRICT, RESTORE) required.' });
+      sendJson(res, 400, { error: 'Valid UUID userId and action (SUSPEND, BAN, UNBAN, WARN, RESTRICT, RESTORE) required.' });
       return;
     }
 
@@ -1260,8 +1478,47 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    const requiredPerm = (normalizedAction === 'BAN' || normalizedAction === 'UNBAN') ? 'BAN_USERS' : 'SUSPEND_USERS';
+    if (!hasPermission(adminAuth.role, requiredPerm)) {
+      sendJson(res, 403, { error: `Forbidden: Missing ${requiredPerm} permission.` });
+      return;
+    }
+
     const safeHours = Math.max(1, Math.min(8760, Number(durationHours) || 24));
     const safeReason = String(reason || '').trim();
+
+    // Try authoritative SECURITY DEFINER RPC first; fall back to direct REST if RPC not present (e.g. unit test mocks)
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/admin_set_user_status`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+        body: JSON.stringify({
+          p_target_user_id: userId,
+          p_action: normalizedAction,
+          p_reason: safeReason || null,
+          p_duration_hours: safeHours
+        })
+      });
+      if (rpcRes.ok) {
+        const result = await rpcRes.json().catch(() => ({ success: true }));
+        const statusTitle = normalizedAction === 'BAN' ? '🚫 Account Suspended' : (normalizedAction === 'SUSPEND' ? '⏳ Account Temporarily Suspended' : (normalizedAction === 'WARN' ? '⚠️ Community Guidelines Warning' : '✅ Account Restored'));
+        const statusBody = (normalizedAction === 'RESTORE' || normalizedAction === 'UNBAN') ? 'Your account has been fully restored by Platform Administration.' : `Status notification: ${safeReason || 'Please contact VYBE support.'}`;
+        relayRealtimeBroadcast(`vybe_user_push:${userId}`, {
+          type: 'USER_STATUS_UPDATE',
+          action: normalizedAction,
+          reason: safeReason,
+          title: statusTitle,
+          body: statusBody
+        });
+        sendJson(res, 200, { success: true, message: `Account status set to ${normalizedAction} for ${username || userId}`, userId, action: normalizedAction, result });
+        return;
+      }
+      if (rpcRes.status === 403) {
+        const err = await rpcRes.json().catch(() => ({}));
+        sendJson(res, 403, { error: err?.message || 'Forbidden updating user status.' });
+        return;
+      }
+    } catch {}
 
     let patch = {};
     let expiresAtIso = null;
@@ -1293,13 +1550,13 @@ const server = http.createServer(async (req, res) => {
         title: '🔒 Account Interaction Restricted',
         body: `Your account has been temporarily restricted for ${safeHours}h: ${safeReason || 'Violation of platform rules'}.`
       });
-    } else if (normalizedAction === 'RESTORE') {
+    } else if (normalizedAction === 'RESTORE' || normalizedAction === 'UNBAN') {
       patch = { is_banned: false, is_suspended: false, ban_reason: null, suspension_reason: null, suspended_until: null };
     }
 
-    if (normalizedAction === 'BAN' || normalizedAction === 'SUSPEND' || normalizedAction === 'RESTORE') {
+    if (normalizedAction === 'BAN' || normalizedAction === 'SUSPEND' || normalizedAction === 'RESTORE' || normalizedAction === 'UNBAN') {
       const statusTitle = normalizedAction === 'BAN' ? '🚫 Account Suspended' : (normalizedAction === 'SUSPEND' ? '⏳ Account Temporarily Suspended' : '✅ Account Restored');
-      const statusBody = normalizedAction === 'RESTORE' ? 'Your account has been fully restored by Platform Administration.' : `Status notification: ${safeReason || 'Please contact VYBE support.'}`;
+      const statusBody = (normalizedAction === 'RESTORE' || normalizedAction === 'UNBAN') ? 'Your account has been fully restored by Platform Administration.' : `Status notification: ${safeReason || 'Please contact VYBE support.'}`;
       relayRealtimeBroadcast(`vybe_user_push:${userId}`, {
         type: 'USER_STATUS_UPDATE',
         action: normalizedAction,
@@ -1337,11 +1594,11 @@ const server = http.createServer(async (req, res) => {
         }, true, adminAuth.token),
         body: JSON.stringify({
           user_id: userId,
-          action_type: normalizedAction === 'RESTORE' ? 'UNBAN' : normalizedAction,
+          action_type: (normalizedAction === 'RESTORE' || normalizedAction === 'UNBAN') ? 'UNBAN' : normalizedAction,
           reason: safeReason || `Admin action: ${normalizedAction}`,
           duration_hours: (normalizedAction === 'SUSPEND' || normalizedAction === 'RESTRICT') ? safeHours : null,
           expires_at: expiresAtIso,
-          is_active: normalizedAction !== 'RESTORE',
+          is_active: normalizedAction !== 'RESTORE' && normalizedAction !== 'UNBAN',
           created_by: adminAuth.userId
         })
       });
@@ -1368,28 +1625,50 @@ const server = http.createServer(async (req, res) => {
 
   // 5. CONTENT MODERATION ACTION (DELETE / ARCHIVE / RESTORE ON SUPABASE)
   if (cleanUrl === '/api/v1/admin/content-action' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MODERATE_CONTENT')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MODERATE_CONTENT permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
-    const { contentId, action } = body;
-    if (!contentId || !UUID_RE.test(String(contentId))) {
+    const targetContentId = body.contentId || body.postId;
+    const { action, reason } = body;
+    if (!targetContentId || !UUID_RE.test(String(targetContentId))) {
       sendJson(res, 400, { error: 'Valid UUID contentId required.' });
       return;
     }
 
     const actionUpper = String(action || '').toUpperCase();
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/admin_moderate_content`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+        body: JSON.stringify({ p_post_id: targetContentId, p_action: actionUpper, p_reason: reason ? String(reason) : null })
+      });
+      if (rpcRes.ok) {
+        relayRealtimeBroadcast('vybe_feed_updates', { event: actionUpper === 'RESTORE' || actionUpper === 'SHOW' ? 'POST_RESTORED' : 'POST_REMOVED', postId: targetContentId });
+        sendJson(res, 200, { success: true, contentId: targetContentId, postId: targetContentId, action: actionUpper });
+        return;
+      }
+      if (rpcRes.status === 403) {
+        sendJson(res, 403, { error: 'Forbidden moderating content.' });
+        return;
+      }
+    } catch {}
+
     let dbResp = null;
     if (actionUpper === 'DELETE' || actionUpper === 'REMOVE') {
-      dbResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?id=eq.${encodeURIComponent(contentId)}`, {
+      dbResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?id=eq.${encodeURIComponent(targetContentId)}`, {
         method: 'DELETE',
         headers: buildSupabaseHeaders({}, true, adminAuth.token)
       });
     } else if (actionUpper === 'ARCHIVE' || actionUpper === 'HIDE') {
-      dbResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?id=eq.${encodeURIComponent(contentId)}`, {
+      dbResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?id=eq.${encodeURIComponent(targetContentId)}`, {
         method: 'PATCH',
         headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
         body: JSON.stringify({ is_archived: true })
       });
     } else if (actionUpper === 'RESTORE' || actionUpper === 'SHOW') {
-      dbResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?id=eq.${encodeURIComponent(contentId)}`, {
+      dbResp = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?id=eq.${encodeURIComponent(targetContentId)}`, {
         method: 'PATCH',
         headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
         body: JSON.stringify({ is_archived: false })
@@ -1409,19 +1688,23 @@ const server = http.createServer(async (req, res) => {
       adminEmail: adminAuth.email,
       action: `POST_${actionUpper}`,
       targetType: 'posts',
-      targetId: String(contentId),
-      details: { action: actionUpper },
+      targetId: String(targetContentId),
+      details: { action: actionUpper, reason: reason || null },
       callerJwt: adminAuth.token
     });
 
-    relayRealtimeBroadcast('vybe_feed_updates', { event: actionUpper === 'RESTORE' || actionUpper === 'SHOW' ? 'POST_RESTORED' : 'POST_REMOVED', postId: contentId });
+    relayRealtimeBroadcast('vybe_feed_updates', { event: actionUpper === 'RESTORE' || actionUpper === 'SHOW' ? 'POST_RESTORED' : 'POST_REMOVED', postId: targetContentId });
 
-    sendJson(res, 200, { success: true, contentId, action: actionUpper });
+    sendJson(res, 200, { success: true, contentId: targetContentId, postId: targetContentId, action: actionUpper });
     return;
   }
 
   // 6a. TRUST & SAFETY REPORTS QUEUE (Live Supabase public.reports)
   if (cleanUrl === '/api/v1/admin/reports' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_REPORTS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_REPORTS permission.' });
+      return;
+    }
     let resp;
     try {
       resp = await fetch(
@@ -1445,6 +1728,10 @@ const server = http.createServer(async (req, res) => {
 
   // 6. REPORT ACTION (Persisted in Supabase public.reports + audit log)
   if (cleanUrl === '/api/v1/admin/report-action' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'RESOLVE_REPORTS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing RESOLVE_REPORTS permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const { reportId, action, notes } = body;
     if (!reportId || !UUID_RE.test(String(reportId))) {
@@ -1469,6 +1756,22 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 400, { error: 'action must map to OPEN, INVESTIGATING, RESOLVED, or DISMISSED.' });
       return;
     }
+
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/admin_resolve_report`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+        body: JSON.stringify({ p_report_id: reportId, p_status: mappedStatus, p_notes: notes ? String(notes).slice(0, 1000) : null })
+      });
+      if (rpcRes.ok) {
+        sendJson(res, 200, { success: true, reportId, status: mappedStatus, action: mappedStatus });
+        return;
+      }
+      if (rpcRes.status === 403) {
+        sendJson(res, 403, { error: 'Forbidden resolving report.' });
+        return;
+      }
+    } catch {}
 
     let dbResp = null;
     try {
@@ -1509,9 +1812,13 @@ const server = http.createServer(async (req, res) => {
 
   // 6b. VERIFICATION REQUESTS QUEUE & REVIEW (Persisted via RPC + PII stripped)
   if (cleanUrl === '/api/v1/admin/verification-requests' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     try {
       const resp = await fetch(
-        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/verification_requests?select=id,user_id,request_type,full_name,category,identity_document_url,supporting_links,status,rejection_reason,reviewed_by,reviewed_at,created_at,updated_at,profiles:user_id(id,username,display_name,avatar_url)&order=created_at.desc&limit=100`,
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/verification_requests?select=id,user_id,request_type,full_name,category,identity_document_url,supporting_links,status,rejection_reason,admin_notes,vip_expires_at,reviewed_by,reviewed_at,created_at,updated_at,profiles:user_id(id,username,display_name,avatar_url)&order=created_at.desc&limit=100`,
         { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
       );
       if (!resp.ok) {
@@ -1527,6 +1834,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/verification-requests/review' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_VERIFICATIONS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_VERIFICATIONS permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const requestId = body.requestId || body.id;
     const decision = String(body.decision || '').toUpperCase().trim();
@@ -1573,8 +1884,253 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 6c. COMMERCIAL SHOPS / BUSINESS APPLICATIONS QUEUE & REVIEW
+  if (cleanUrl === '/api/v1/admin/business-applications' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    try {
+      const resp = await fetch(
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/business_profiles?select=id,owner_id,business_name,category,gstin_or_registration_number,description,city,full_address,contact_phone,contact_email,verification_status,verification_notes,approved_at,created_at,owner:owner_id(id,username,display_name,avatar_url)&order=created_at.desc&limit=100`,
+        { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
+      );
+      if (resp.status === 404) {
+        sendJson(res, 200, { success: true, businesses: [] });
+        return;
+      }
+      if (!resp.ok) {
+        sendJson(res, resp.status, { error: 'Failed loading business applications.' });
+        return;
+      }
+      const businesses = await resp.json().catch(() => []);
+      sendJson(res, 200, { success: true, businesses: Array.isArray(businesses) ? businesses : [] });
+    } catch (err) {
+      sendJson(res, 502, { error: 'Failed loading business applications: ' + err.message });
+    }
+    return;
+  }
+
+  if (cleanUrl === '/api/v1/admin/business-applications/review' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_BUSINESSES')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_BUSINESSES permission.' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const businessId = body.businessId || body.id;
+    const status = String(body.status || body.decision || '').toUpperCase().trim();
+    if (!businessId || !UUID_RE.test(String(businessId)) || !['APPROVED', 'REJECTED', 'MORE_INFO_REQUIRED', 'UNDER_REVIEW'].includes(status)) {
+      sendJson(res, 400, { error: 'Valid UUID businessId and status required.' });
+      return;
+    }
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/admin_review_business_application`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+        body: JSON.stringify({
+          p_business_id: businessId,
+          p_status: status,
+          p_notes: body.notes ? String(body.notes) : null
+        })
+      });
+      if (!rpcRes.ok) {
+        const err = await rpcRes.json().catch(() => ({}));
+        sendJson(res, rpcRes.status === 403 ? 403 : rpcRes.status, { error: err?.message || 'Business review failed.' });
+        return;
+      }
+      const result = await rpcRes.json().catch(() => ({}));
+      sendJson(res, 200, { success: true, businessId, status, result });
+    } catch (err) {
+      sendJson(res, 502, { error: 'Failed communicating with business review RPC: ' + err.message });
+    }
+    return;
+  }
+
+  // 6d. SUPPORT & GRIEVANCE TICKETING DESK
+  if (cleanUrl === '/api/v1/admin/support-tickets' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    try {
+      const resp = await fetch(
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/support_tickets?select=id,user_id,category,priority,subject,description,status,assigned_to,resolution_notes,created_at,updated_at,resolved_at,user:user_id(id,username,display_name,avatar_url),messages:support_ticket_messages(id,sender_id,is_staff_reply,message,created_at)&order=created_at.desc&limit=100`,
+        { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
+      );
+      if (resp.status === 404) {
+        sendJson(res, 200, { success: true, tickets: [] });
+        return;
+      }
+      if (!resp.ok) {
+        sendJson(res, resp.status, { error: 'Failed loading support tickets.' });
+        return;
+      }
+      const tickets = await resp.json().catch(() => []);
+      sendJson(res, 200, { success: true, tickets: Array.isArray(tickets) ? tickets : [] });
+    } catch (err) {
+      sendJson(res, 502, { error: 'Failed loading support tickets: ' + err.message });
+    }
+    return;
+  }
+
+  if (cleanUrl === '/api/v1/admin/support-tickets/update' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_SUPPORT_TICKETS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_SUPPORT_TICKETS permission.' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const { ticketId, status, priority, assignedTo, resolutionNotes } = body;
+    if (!ticketId || !UUID_RE.test(String(ticketId))) {
+      sendJson(res, 400, { error: 'Valid UUID ticketId required.' });
+      return;
+    }
+    const patch = { updated_at: new Date().toISOString() };
+    if (status) {
+      const st = String(status).toUpperCase().trim();
+      patch.status = st;
+      if (st === 'RESOLVED' || st === 'CLOSED') patch.resolved_at = new Date().toISOString();
+    }
+    if (priority) patch.priority = String(priority).toUpperCase().trim();
+    if (assignedTo !== undefined) patch.assigned_to = assignedTo && UUID_RE.test(String(assignedTo)) ? assignedTo : null;
+    if (resolutionNotes !== undefined) patch.resolution_notes = String(resolutionNotes || '');
+    const resUpd = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/support_tickets?id=eq.${encodeURIComponent(ticketId)}`, {
+      method: 'PATCH',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+      body: JSON.stringify(patch)
+    });
+    if (!resUpd.ok) {
+      sendJson(res, resUpd.status, { error: 'Failed updating support ticket.' });
+      return;
+    }
+    await recordSupabaseAuditLog({
+      adminId: adminAuth.userId,
+      adminEmail: adminAuth.email,
+      action: `TICKET_UPDATE_${patch.status || 'UPDATED'}`,
+      targetType: 'support_tickets',
+      targetId: String(ticketId),
+      details: patch,
+      callerJwt: adminAuth.token
+    });
+    sendJson(res, 200, { success: true, ticketId, patch });
+    return;
+  }
+
+  if (cleanUrl === '/api/v1/admin/support-tickets/reply' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_SUPPORT_TICKETS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_SUPPORT_TICKETS permission.' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const { ticketId, message, nextStatus } = body;
+    if (!ticketId || !UUID_RE.test(String(ticketId)) || !String(message || '').trim()) {
+      sendJson(res, 400, { error: 'Valid UUID ticketId and non-empty message required.' });
+      return;
+    }
+    const hdrs = buildSupabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }, true, adminAuth.token);
+    const insRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/support_ticket_messages`, {
+      method: 'POST',
+      headers: hdrs,
+      body: JSON.stringify({
+        ticket_id: ticketId,
+        sender_id: adminAuth.userId,
+        is_staff_reply: true,
+        message: String(message).trim()
+      })
+    });
+    if (!insRes.ok) {
+      sendJson(res, insRes.status, { error: 'Failed posting ticket reply.' });
+      return;
+    }
+    await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/support_tickets?id=eq.${encodeURIComponent(ticketId)}`, {
+      method: 'PATCH',
+      headers: hdrs,
+      body: JSON.stringify({
+        status: nextStatus ? String(nextStatus).toUpperCase().trim() : 'WAITING_USER',
+        assigned_to: adminAuth.userId,
+        updated_at: new Date().toISOString()
+      })
+    });
+    await recordSupabaseAuditLog({
+      adminId: adminAuth.userId,
+      adminEmail: adminAuth.email,
+      action: 'TICKET_STAFF_REPLY',
+      targetType: 'support_tickets',
+      targetId: String(ticketId),
+      callerJwt: adminAuth.token
+    });
+    const created = await insRes.json().catch(() => []);
+    sendJson(res, 200, { success: true, reply: Array.isArray(created) ? created[0] : created });
+    return;
+  }
+
+  // 6e. MODERATION APPEALS QUEUE & REVIEW
+  if (cleanUrl === '/api/v1/admin/appeals' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    try {
+      const resp = await fetch(
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/moderation_appeals?select=id,user_id,target_type,target_id,reason,evidence_url,status,decision_notes,reviewed_by,reviewed_at,created_at,updated_at,user:user_id(id,username,display_name,avatar_url,is_banned,is_suspended)&order=created_at.desc&limit=100`,
+        { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
+      );
+      if (resp.status === 404) {
+        sendJson(res, 200, { success: true, appeals: [] });
+        return;
+      }
+      if (!resp.ok) {
+        sendJson(res, resp.status, { error: 'Failed loading moderation appeals.' });
+        return;
+      }
+      const appeals = await resp.json().catch(() => []);
+      sendJson(res, 200, { success: true, appeals: Array.isArray(appeals) ? appeals : [] });
+    } catch (err) {
+      sendJson(res, 502, { error: 'Failed loading moderation appeals: ' + err.message });
+    }
+    return;
+  }
+
+  if (cleanUrl === '/api/v1/admin/appeals/review' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'REVIEW_APPEALS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing REVIEW_APPEALS permission.' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const appealId = body.appealId || body.id;
+    const decision = String(body.decision || '').toUpperCase().trim();
+    if (!appealId || !UUID_RE.test(String(appealId)) || !['UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(decision)) {
+      sendJson(res, 400, { error: 'Valid UUID appealId and decision required.' });
+      return;
+    }
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/admin_review_appeal`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+        body: JSON.stringify({
+          p_appeal_id: appealId,
+          p_decision: decision,
+          p_notes: body.notes ? String(body.notes) : null
+        })
+      });
+      if (!rpcRes.ok) {
+        const err = await rpcRes.json().catch(() => ({}));
+        sendJson(res, rpcRes.status === 403 ? 403 : rpcRes.status, { error: err?.message || 'Appeal review failed.' });
+        return;
+      }
+      const result = await rpcRes.json().catch(() => ({}));
+      sendJson(res, 200, { success: true, appealId, decision, result });
+    } catch (err) {
+      sendJson(res, 502, { error: 'Failed communicating with appeals RPC: ' + err.message });
+    }
+    return;
+  }
+
   // 7. ADS MANAGEMENT (Live Supabase backed when table exists; zero seeded mock campaigns)
   if (cleanUrl === '/api/v1/admin/ads' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     try {
       const resp = await fetch(
         `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/sponsored_campaigns?select=id,name,brand,placement,headline,media_url,cta_text,cta_url,impressions,target_impressions,budget,status,created_at&order=created_at.desc&limit=100`,
@@ -1612,6 +2168,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/ads/create' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_PLATFORM_CONFIG')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_PLATFORM_CONFIG permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const { name, brand, placement, headline, mediaUrl, ctaText, ctaUrl, targetImpressions, budget } = body;
     if (!name || !brand) {
@@ -1664,6 +2224,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/ads/toggle' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_PLATFORM_CONFIG')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_PLATFORM_CONFIG permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const { adId } = body;
     if (!adId) {
@@ -1707,6 +2271,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/ads/delete' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_PLATFORM_CONFIG')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_PLATFORM_CONFIG permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const { adId } = body;
     if (!adId) {
@@ -1735,10 +2303,14 @@ const server = http.createServer(async (req, res) => {
 
   // 8. AUDIT LOGS (LIVE SUPABASE admin_audit_logs ONLY)
   if (cleanUrl === '/api/v1/admin/audit-logs' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_AUDIT_LOGS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_AUDIT_LOGS permission.' });
+      return;
+    }
     let resp;
     try {
       resp = await fetch(
-        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/admin_audit_logs?select=id,admin_id,admin_email,action,target_type,target_id,details,created_at&order=created_at.desc&limit=100`,
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/admin_audit_logs?select=id,admin_id,admin_email,action,target_type,target_id,details,created_at&order=created_at.desc&limit=150`,
         { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
       );
     } catch (err) {
@@ -1766,8 +2338,70 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 8a. TIME-SERIES ANALYTICS
+  if (cleanUrl === '/api/v1/admin/analytics/timeseries' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_ANALYTICS')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_ANALYTICS permission.' });
+      return;
+    }
+    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    const days = Math.max(3, Math.min(90, Number(parsedUrl.searchParams.get('days')) || 14));
+    try {
+      const rpcRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/get_admin_analytics_timeseries`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token),
+        body: JSON.stringify({ p_days: days })
+      });
+      if (rpcRes.ok) {
+        const data = await rpcRes.json().catch(() => null);
+        if (data && !Array.isArray(data) && Array.isArray(data.series)) {
+          sendJson(res, 200, { success: true, days: data.days || days, series: data.series });
+          return;
+        }
+      }
+    } catch {}
+    sendJson(res, 200, { success: true, days, series: [] });
+    return;
+  }
+
   // 9. OVERVIEW STATS (REAL AGGREGATION FROM SUPABASE ONLY — ZERO SYNTHETIC ESTIMATES)
   if (cleanUrl === '/api/v1/admin/overview-stats' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    const hdrs = buildSupabaseHeaders({}, true, adminAuth.token);
+    const base = SUPABASE_URL.replace(/\/$/, '');
+    try {
+      const rpcRes = await fetch(`${base}/rest/v1/rpc/get_admin_dashboard_metrics`, {
+        method: 'POST',
+        headers: { ...hdrs, 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      if (rpcRes.ok) {
+        const rpcStats = await rpcRes.json().catch(() => null);
+        if (rpcStats && !Array.isArray(rpcStats) && rpcStats.users && rpcStats.content) {
+          sendJson(res, 200, {
+            success: true,
+            adminRole: adminAuth.role,
+            isSuperAdmin: adminAuth.isSuperAdmin,
+            isOwner: adminAuth.isSuperAdmin,
+            permissions: adminAuth.permissions,
+            stats: {
+              ...rpcStats,
+              push: { activeDevices: rpcStats.push?.activeDevices || 0, recentPushes: recentPushLogs.length },
+              systemHealth: {
+                supabase: { status: 'HEALTHY', url: SUPABASE_URL },
+                fcm: { status: getFirebaseServiceAccount() ? 'CONFIGURED' : 'STANDBY', registeredDevices: rpcStats.push?.activeDevices || 0 },
+                realtime: { status: 'LIVE', channel: 'vybe_broadcast_high_v2' },
+                gateway: { status: 'ONLINE', uptime: Math.floor(process.uptime()), port: PORT }
+              }
+            }
+          });
+          return;
+        }
+      }
+    } catch {}
     let totalUsers = 0;
     let newUsersToday = 0;
     let newUsersWeek = 0;
@@ -1796,8 +2430,6 @@ const server = http.createServer(async (req, res) => {
     const oneDayAgo = new Date(now - 24 * 3600 * 1000).toISOString();
     const sevenDaysAgo = new Date(now - 7 * 24 * 3600 * 1000).toISOString();
     const thirtyDaysAgo = new Date(now - 30 * 24 * 3600 * 1000).toISOString();
-    const hdrs = buildSupabaseHeaders({}, true, adminAuth.token);
-    const base = SUPABASE_URL.replace(/\/$/, '');
 
     try {
       const pResp = await fetch(`${base}/rest/v1/profiles?select=id,is_verified,is_vip,is_worker,is_banned,is_suspended,created_at,last_seen_at&limit=1000`, { headers: hdrs });
@@ -1888,6 +2520,8 @@ const server = http.createServer(async (req, res) => {
       success: true,
       adminRole: adminAuth.role,
       isSuperAdmin: adminAuth.isSuperAdmin,
+      isOwner: adminAuth.isSuperAdmin,
+      permissions: adminAuth.permissions,
       stats: {
         users: {
           total: totalUsers,
@@ -1917,7 +2551,13 @@ const server = http.createServer(async (req, res) => {
         },
         moderation: {
           totalReports,
-          pendingReports
+          pendingReports,
+          verificationPending: 0,
+          circleReportsOpen: 0,
+          opportunityReportsOpen: 0,
+          openTickets: 0,
+          pendingAppeals: 0,
+          businessPending: 0
         },
         push: {
           activeDevices: effectiveDeviceCount,
@@ -1936,10 +2576,14 @@ const server = http.createServer(async (req, res) => {
 
   // 10. CONTENT MANAGEMENT & MODERATION (LIVE SUPABASE POSTS ONLY)
   if (cleanUrl === '/api/v1/admin/content' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     let resp;
     try {
       resp = await fetch(
-        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?select=id,author_id,caption,media_type,is_vybes_reel,is_unfiltered,is_archived,likes_count,comments_count,created_at,profiles:author_id(username,display_name,avatar_url),post_media(id,media_url,media_type,display_order)&order=created_at.desc&limit=60`,
+        `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/posts?select=id,author_id,caption,media_type,is_vybes_reel,is_unfiltered,is_archived,likes_count,comments_count,created_at,profiles:author_id(username,display_name,avatar_url),post_media(id,media_url,media_type,display_order)&order=created_at.desc&limit=80`,
         { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
       );
     } catch (err) {
@@ -1986,26 +2630,32 @@ const server = http.createServer(async (req, res) => {
 
   // 11. 6 VYBE EXPERIENCES MANAGEMENT (REAL SUPABASE RECORDS ONLY — ZERO SAMPLE ROOMS/POLLS/NUMBERS)
   if (cleanUrl === '/api/v1/admin/experiences' && req.method === 'GET') {
-    const configState = loadPlatformConfigState();
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    const configState = await loadPlatformConfigFromSupabase(adminAuth.token);
     const hdrs = buildSupabaseHeaders({}, true, adminAuth.token);
     const base = SUPABASE_URL.replace(/\/$/, '');
 
     let activeRooms = [];
     let unfilteredCount = 0;
     let activePolls = [];
-    let capsulesCount = 0;
-    let doubleTakesCount = 0;
+    let capsules = [];
+    let doubleTakes = [];
     let dailyPrompt = null;
     let crossedCount = 0;
+    let stories = [];
 
     try {
-      const [rResp, uResp, pollResp, cResp, dtResp, cpResp] = await Promise.all([
-        fetch(`${base}/rest/v1/rooms?is_active=eq.true&select=id,title,topic_tag,host_id,created_at,profiles:host_id(username,display_name)&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null),
+      const [rResp, uResp, pollResp, cResp, dtResp, cpResp, stResp] = await Promise.all([
+        fetch(`${base}/rest/v1/rooms?is_active=eq.true&select=id,title,topic_tag,host_id,mode,is_private,created_at,profiles:host_id(username,display_name)&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null),
         fetch(`${base}/rest/v1/posts?is_unfiltered=eq.true&select=id&limit=1000`, { headers: hdrs }).catch(() => null),
-        fetch(`${base}/rest/v1/audience_pools?select=id,title,category,closes_at,total_votes,status&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null),
-        fetch(`${base}/rest/v1/time_capsules?select=id&limit=1000`, { headers: hdrs }).catch(() => null),
+        fetch(`${base}/rest/v1/audience_pools?select=id,title,category,closes_at,total_votes,status,created_at&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null),
+        fetch(`${base}/rest/v1/time_capsules?select=id,title,creator_id,unlock_date,is_unlocked,created_at&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null),
         fetch(`${base}/rest/v1/double_takes?select=id,prompt_question,created_at&order=created_at.desc&limit=100`, { headers: hdrs }).catch(() => null),
-        fetch(`${base}/rest/v1/crossed_paths?select=id&limit=1000`, { headers: hdrs }).catch(() => null)
+        fetch(`${base}/rest/v1/crossed_paths?select=id&limit=1000`, { headers: hdrs }).catch(() => null),
+        fetch(`${base}/rest/v1/stories?select=id,author_id,media_type,caption,audience,views_count,expires_at,created_at,author:author_id(username,display_name)&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null)
       ]);
 
       if (rResp && rResp.ok) {
@@ -2022,18 +2672,22 @@ const server = http.createServer(async (req, res) => {
       }
       if (cResp && cResp.ok) {
         const cList = await cResp.json();
-        if (Array.isArray(cList)) capsulesCount = cList.length;
+        if (Array.isArray(cList)) capsules = cList;
       }
       if (dtResp && dtResp.ok) {
         const dtList = await dtResp.json();
         if (Array.isArray(dtList)) {
-          doubleTakesCount = dtList.length;
+          doubleTakes = dtList;
           dailyPrompt = dtList[0]?.prompt_question || null;
         }
       }
       if (cpResp && cpResp.ok) {
         const cpList = await cpResp.json();
         if (Array.isArray(cpList)) crossedCount = cpList.length;
+      }
+      if (stResp && stResp.ok) {
+        const stList = await stResp.json();
+        if (Array.isArray(stList)) stories = stList;
       }
     } catch {}
 
@@ -2067,14 +2721,16 @@ const server = http.createServer(async (req, res) => {
           name: "TIME CAPSULE",
           title: "Cryptographically Sealed Memory Vaults",
           accent: "#FFB703",
-          sealedCount: capsulesCount,
+          capsules,
+          sealedCount: capsules.length,
           privacyGuarantee: "Encrypted memory vaults. Zero staff message inspection."
         },
         doubleTake: {
           name: "DOUBLE TAKE",
           title: "Two Sides, Opposing Perspectives",
           accent: "#EF4444",
-          activePromptsCount: doubleTakesCount,
+          prompts: doubleTakes,
+          activePromptsCount: doubleTakes.length,
           dailyPrompt
         },
         crossedPaths: {
@@ -2083,14 +2739,72 @@ const server = http.createServer(async (req, res) => {
           accent: "#3B82F6",
           signalsCount: crossedCount,
           privacyGuarantee: "Broad venue proximity only. Exact GPS coordinates strictly hidden."
+        },
+        stories: {
+          recentStories: stories,
+          totalActiveStories: stories.length
         }
       }
     });
     return;
   }
 
-  // 12. TOGGLE EXPERIENCE FEATURE FLAG
+  if (cleanUrl === '/api/v1/admin/experiences/moderate' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MODERATE_EXPERIENCES')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MODERATE_EXPERIENCES permission.' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const kind = String(body.entityType || '').toUpperCase();
+    const entityId = String(body.entityId || '').trim();
+    const act = String(body.action || '').toUpperCase();
+    if (!UUID_RE.test(entityId)) {
+      sendJson(res, 400, { error: 'Valid UUID entityId required.' });
+      return;
+    }
+    const hdrs = buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token);
+    const base = SUPABASE_URL.replace(/\/$/, '');
+    let ok = false;
+    if (kind === 'ROOM') {
+      const r = act === 'DELETE'
+        ? await fetch(`${base}/rest/v1/rooms?id=eq.${encodeURIComponent(entityId)}`, { method: 'DELETE', headers: hdrs })
+        : await fetch(`${base}/rest/v1/rooms?id=eq.${encodeURIComponent(entityId)}`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ is_active: false }) });
+      ok = r.ok;
+    } else if (kind === 'POLL') {
+      const r = act === 'DELETE'
+        ? await fetch(`${base}/rest/v1/audience_pools?id=eq.${encodeURIComponent(entityId)}`, { method: 'DELETE', headers: hdrs })
+        : await fetch(`${base}/rest/v1/audience_pools?id=eq.${encodeURIComponent(entityId)}`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ status: 'CLOSED' }) });
+      ok = r.ok;
+    } else if (kind === 'STORY') {
+      const r = await fetch(`${base}/rest/v1/stories?id=eq.${encodeURIComponent(entityId)}`, { method: 'DELETE', headers: hdrs });
+      ok = r.ok;
+    } else if (kind === 'DOUBLE_TAKE') {
+      const r = await fetch(`${base}/rest/v1/double_takes?id=eq.${encodeURIComponent(entityId)}`, { method: 'DELETE', headers: hdrs });
+      ok = r.ok;
+    } else {
+      sendJson(res, 400, { error: 'Unsupported experience entityType.' });
+      return;
+    }
+    if (ok) {
+      await recordSupabaseAuditLog({
+        adminId: adminAuth.userId,
+        adminEmail: adminAuth.email,
+        action: `EXPERIENCE_${kind}_${act}`,
+        targetType: kind,
+        targetId: entityId,
+        callerJwt: adminAuth.token
+      });
+    }
+    sendJson(res, ok ? 200 : 502, { success: ok });
+    return;
+  }
+
+  // 12. TOGGLE EXPERIENCE FEATURE FLAG (OWNER_ADMIN only)
   if (cleanUrl === '/api/v1/admin/experiences/toggle' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_PLATFORM_CONFIG')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_PLATFORM_CONFIG permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const { experienceKey, enabled } = body;
     if (!experienceKey) {
@@ -2098,7 +2812,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const cleanKey = String(experienceKey).trim();
-    const configState = loadPlatformConfigState();
+    const configState = await loadPlatformConfigFromSupabase(adminAuth.token);
     configState.featureFlags = configState.featureFlags || {};
     configState.featureFlags[cleanKey] = Boolean(enabled);
     savePlatformConfigState(configState);
@@ -2120,13 +2834,17 @@ const server = http.createServer(async (req, res) => {
       callerJwt: adminAuth.token
     });
 
-    sendJson(res, 200, { success: true, experienceKey: cleanKey, enabled: Boolean(enabled) });
+    sendJson(res, 200, { success: true, experienceKey: cleanKey, enabled: Boolean(enabled), featureFlags: configState.featureFlags });
     return;
   }
 
-  // 13. PLATFORM CONFIGURATION (MAINTENANCE MODE, ANNOUNCEMENT)
+  // 13. PLATFORM CONFIGURATION (MAINTENANCE MODE, ANNOUNCEMENT, VERSION GATE, REGISTRATION)
   if (cleanUrl === '/api/v1/admin/platform-config' && req.method === 'GET') {
-    const configState = loadPlatformConfigState();
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
+    const configState = await loadPlatformConfigFromSupabase(adminAuth.token);
     sendJson(res, 200, {
       success: true,
       config: configState.platformConfig,
@@ -2136,16 +2854,31 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/platform-config' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MANAGE_PLATFORM_CONFIG')) {
+      sendJson(res, 403, { error: 'Forbidden: Only Owner Admin may modify platform configuration.' });
+      return;
+    }
     const body = await readJsonBody(req);
-    const { maintenanceMode, maintenanceMessage, announcementBanner, announcementActive, announcementLink, featureFlags } = body;
-    const configState = loadPlatformConfigState();
+    const configState = await loadPlatformConfigFromSupabase(adminAuth.token);
     configState.platformConfig = configState.platformConfig || {};
-    if (maintenanceMode !== undefined) configState.platformConfig.maintenanceMode = Boolean(maintenanceMode);
-    if (maintenanceMessage !== undefined) configState.platformConfig.maintenanceMessage = String(maintenanceMessage);
-    if (announcementBanner !== undefined) configState.platformConfig.announcementBanner = String(announcementBanner);
-    if (announcementActive !== undefined) configState.platformConfig.announcementActive = Boolean(announcementActive);
-    if (announcementLink !== undefined) configState.platformConfig.announcementLink = String(announcementLink);
-    if (featureFlags && typeof featureFlags === 'object') configState.featureFlags = { ...(configState.featureFlags || {}), ...featureFlags };
+    if (body.maintenanceMode !== undefined) configState.platformConfig.maintenanceMode = Boolean(body.maintenanceMode);
+    if (body.maintenanceMessage !== undefined) configState.platformConfig.maintenanceMessage = String(body.maintenanceMessage);
+    if (body.announcementBanner !== undefined) configState.platformConfig.announcementBanner = String(body.announcementBanner);
+    if (body.announcementActive !== undefined) configState.platformConfig.announcementActive = Boolean(body.announcementActive);
+    if (body.announcementLink !== undefined) configState.platformConfig.announcementLink = String(body.announcementLink);
+    if (body.communityGuidelinesUrl !== undefined) configState.platformConfig.communityGuidelinesUrl = String(body.communityGuidelinesUrl);
+    if (body.minAndroidVersionCode !== undefined) configState.platformConfig.minAndroidVersionCode = Math.max(1, Number(body.minAndroidVersionCode) || 1);
+    if (body.latestAndroidVersionCode !== undefined) configState.platformConfig.latestAndroidVersionCode = Math.max(1, Number(body.latestAndroidVersionCode) || 1);
+    if (body.forceUpdateUrl !== undefined) configState.platformConfig.forceUpdateUrl = String(body.forceUpdateUrl);
+    if (body.registrationMode && ['OPEN', 'INVITE_ONLY', 'CLOSED'].includes(String(body.registrationMode).toUpperCase())) {
+      configState.platformConfig.registrationMode = String(body.registrationMode).toUpperCase();
+    }
+    if (body.safetyLimits && typeof body.safetyLimits === 'object') {
+      configState.platformConfig.safetyLimits = { ...(configState.platformConfig.safetyLimits || {}), ...body.safetyLimits };
+    }
+    if (body.featureFlags && typeof body.featureFlags === 'object') {
+      configState.featureFlags = { ...(configState.featureFlags || {}), ...body.featureFlags };
+    }
 
     savePlatformConfigState(configState);
     try {
@@ -2160,6 +2893,12 @@ const server = http.createServer(async (req, res) => {
           announcement_banner: configState.platformConfig.announcementBanner,
           announcement_active: configState.platformConfig.announcementActive,
           announcement_link: configState.platformConfig.announcementLink,
+          community_guidelines_url: configState.platformConfig.communityGuidelinesUrl,
+          min_android_version_code: configState.platformConfig.minAndroidVersionCode,
+          latest_android_version_code: configState.platformConfig.latestAndroidVersionCode,
+          force_update_url: configState.platformConfig.forceUpdateUrl,
+          registration_mode: configState.platformConfig.registrationMode,
+          safety_limits: configState.platformConfig.safetyLimits,
           updated_by: adminAuth.userId,
           updated_at: new Date().toISOString()
         })
@@ -2182,6 +2921,10 @@ const server = http.createServer(async (req, res) => {
 
   // 14. ADMIN STAFF & ROLES DIRECTORY (Active public.admin_users records only)
   if (cleanUrl === '/api/v1/admin/staff' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     let resp;
     try {
       resp = await fetch(
@@ -2228,12 +2971,17 @@ const server = http.createServer(async (req, res) => {
       email: adminAuth.email,
       role: adminAuth.role,
       isOwner: Boolean(adminAuth.isSuperAdmin),
-      isSuperAdmin: Boolean(adminAuth.isSuperAdmin)
+      isSuperAdmin: Boolean(adminAuth.isSuperAdmin),
+      permissions: adminAuth.permissions
     });
     return;
   }
 
   if (cleanUrl === '/api/v1/admin/circles' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     const hdrs = buildSupabaseHeaders({}, true, adminAuth.token);
     const base = SUPABASE_URL.replace(/\/$/, '');
     const [cResp, rResp] = await Promise.all([
@@ -2247,13 +2995,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/circles/moderate' && req.method === 'POST') {
+    if (!hasPermission(adminAuth.role, 'MODERATE_CIRCLES')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MODERATE_CIRCLES permission.' });
+      return;
+    }
     const body = await readJsonBody(req);
     const { communityId, reportId, action } = body;
     const act = String(action || '').toUpperCase();
     const hdrs = buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token);
     const base = SUPABASE_URL.replace(/\/$/, '');
-    if (act === 'RESOLVE_REPORT' && reportId && UUID_RE.test(String(reportId))) {
-      await fetch(`${base}/rest/v1/community_reports?id=eq.${encodeURIComponent(reportId)}`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ status: 'RESOLVED' }) });
+    if ((act === 'RESOLVE_REPORT' || act === 'DISMISS_REPORT') && reportId && UUID_RE.test(String(reportId))) {
+      const nextSt = act === 'DISMISS_REPORT' ? 'DISMISSED' : 'RESOLVED';
+      await fetch(`${base}/rest/v1/community_reports?id=eq.${encodeURIComponent(reportId)}`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ status: nextSt }) });
+      await recordSupabaseAuditLog({ adminId: adminAuth.userId, adminEmail: adminAuth.email, action: `CIRCLE_REPORT_${nextSt}`, targetType: 'community_reports', targetId: String(reportId), callerJwt: adminAuth.token });
       sendJson(res, 200, { success: true });
       return;
     }
@@ -2275,11 +3029,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (cleanUrl === '/api/v1/admin/grow' && req.method === 'GET') {
+    if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+      return;
+    }
     const hdrs = buildSupabaseHeaders({}, true, adminAuth.token);
     const base = SUPABASE_URL.replace(/\/$/, '');
     const [pResp, prResp, oResp, orResp] = await Promise.all([
-      fetch(`${base}/rest/v1/growth_programs?select=id,owner_id,title,category,duration_days,enrollment_mode,is_published,members_count,created_at&order=created_at.desc&limit=80`, { headers: hdrs }).catch(() => null),
-      fetch(`${base}/rest/v1/projects?select=id,owner_id,title,category,stage,likes_count,created_at&order=created_at.desc&limit=80`, { headers: hdrs }).catch(() => null),
+      fetch(`${base}/rest/v1/growth_programs?select=id,owner_id,title,description,category,duration_days,enrollment_mode,is_published,members_count,created_at&order=created_at.desc&limit=80`, { headers: hdrs }).catch(() => null),
+      fetch(`${base}/rest/v1/projects?select=id,owner_id,title,summary,category,stage,likes_count,created_at&order=created_at.desc&limit=80`, { headers: hdrs }).catch(() => null),
       fetch(`${base}/rest/v1/opportunities?select=id,posted_by,title,organization_name,category,work_mode,is_verified_org,status,created_at&order=created_at.desc&limit=80`, { headers: hdrs }).catch(() => null),
       fetch(`${base}/rest/v1/opportunity_reports?select=id,opportunity_id,reporter_id,reason,status,created_at&order=created_at.desc&limit=50`, { headers: hdrs }).catch(() => null)
     ]);
@@ -2300,10 +3058,20 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 400, { error: 'Valid UUID entityId required.' });
       return;
     }
-    const hdrs = buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token);
-    const base = SUPABASE_URL.replace(/\/$/, '');
     const kind = String(entityType || '').toUpperCase();
     const act = String(action || '').toUpperCase();
+    if (kind === 'PROGRAM' && (act === 'PUBLISH' || act === 'UNPUBLISH')) {
+      if (!hasPermission(adminAuth.role, 'PUBLISH_GROW_PROGRAMS')) {
+        sendJson(res, 403, { error: 'Forbidden: Missing PUBLISH_GROW_PROGRAMS permission.' });
+        return;
+      }
+    } else if (!hasPermission(adminAuth.role, 'MODERATE_GROW')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing MODERATE_GROW permission.' });
+      return;
+    }
+
+    const hdrs = buildSupabaseHeaders({ 'Content-Type': 'application/json' }, true, adminAuth.token);
+    const base = SUPABASE_URL.replace(/\/$/, '');
     if (kind === 'PROGRAM') {
       if (act === 'DELETE') await fetch(`${base}/rest/v1/growth_programs?id=eq.${encodeURIComponent(entityId)}`, { method: 'DELETE', headers: hdrs });
       else await fetch(`${base}/rest/v1/growth_programs?id=eq.${encodeURIComponent(entityId)}`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ is_published: act === 'PUBLISH' }) });
@@ -2328,12 +3096,20 @@ const server = http.createServer(async (req, res) => {
     const hdrs = buildSupabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }, true, adminAuth.token);
     const base = SUPABASE_URL.replace(/\/$/, '');
     if (req.method === 'GET') {
+      if (!hasPermission(adminAuth.role, 'VIEW_DASHBOARD')) {
+        sendJson(res, 403, { error: 'Forbidden: Missing VIEW_DASHBOARD permission.' });
+        return;
+      }
       const aResp = await fetch(`${base}/rest/v1/audio_tracks?select=id,title,artist,album,genre,duration_sec,stream_url,cover_url,is_active,created_at&order=created_at.desc&limit=200`, { headers: hdrs }).catch(() => null);
       const tracks = aResp && aResp.ok ? await aResp.json().catch(() => []) : [];
       sendJson(res, 200, { success: true, tracks: Array.isArray(tracks) ? tracks : [] });
       return;
     }
     if (req.method === 'POST') {
+      if (!hasPermission(adminAuth.role, 'MANAGE_AUDIO')) {
+        sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_AUDIO permission.' });
+        return;
+      }
       const body = await readJsonBody(req);
       const { title, artist, album, genre, durationSec, streamUrl, coverUrl } = body;
       if (!title || !artist || !streamUrl) {
@@ -2360,10 +3136,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const created = await cResp.json();
-      sendJson(res, 200, { success: true, track: Array.isArray(created) ? created[0] : created });
+      const track = Array.isArray(created) ? created[0] : created;
+      await recordSupabaseAuditLog({ adminId: adminAuth.userId, adminEmail: adminAuth.email, action: 'AUDIO_TRACK_CREATE', targetType: 'audio_tracks', targetId: String(track?.id || title), details: { title, artist }, callerJwt: adminAuth.token });
+      sendJson(res, 200, { success: true, track });
       return;
     }
     if (req.method === 'DELETE') {
+      if (!hasPermission(adminAuth.role, 'MANAGE_AUDIO')) {
+        sendJson(res, 403, { error: 'Forbidden: Missing MANAGE_AUDIO permission.' });
+        return;
+      }
       const parsed = new URL(req.url || '/', 'http://localhost');
       const body = await readJsonBody(req);
       const id = String(parsed.searchParams.get('id') || body?.trackId || '').trim();
@@ -2372,6 +3154,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       await fetch(`${base}/rest/v1/audio_tracks?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: hdrs });
+      await recordSupabaseAuditLog({ adminId: adminAuth.userId, adminEmail: adminAuth.email, action: 'AUDIO_TRACK_DELETE', targetType: 'audio_tracks', targetId: id, callerJwt: adminAuth.token });
       sendJson(res, 200, { success: true });
       return;
     }
@@ -2379,6 +3162,10 @@ const server = http.createServer(async (req, res) => {
 
   // 15. CSV DATA EXPORT FOR AUDIT & COMPLIANCE (Live Supabase data only; PII stripped)
   if (cleanUrl.startsWith('/api/v1/admin/export/')) {
+    if (!hasPermission(adminAuth.role, 'EXPORT_DATA')) {
+      sendJson(res, 403, { error: 'Forbidden: Missing EXPORT_DATA permission.' });
+      return;
+    }
     const type = cleanUrl.replace('/api/v1/admin/export/', '').toLowerCase().trim();
     const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
@@ -2423,7 +3210,7 @@ const server = http.createServer(async (req, res) => {
       let users = [];
       try {
         const resp = await fetch(
-          `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles?select=id,username,display_name,role,is_verified,is_vip,is_worker,is_banned,created_at&limit=500`,
+          `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles?select=id,username,display_name,role,is_verified,is_vip,is_worker,is_suspended,is_banned,created_at&limit=500`,
           { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
         );
         if (!resp.ok) {
@@ -2436,7 +3223,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 502, { error: 'Failed communicating with Supabase profiles: ' + err.message });
         return;
       }
-      let csv = 'ID,Username,Display_Name,Role,Verified,VIP,Official,Banned,Joined\n';
+      let csv = 'ID,Username,Display_Name,Role,Verified,VIP,Official,Suspended,Banned,Joined\n';
       users.forEach(u => {
         csv += [
           csvCell(u.id),
@@ -2446,6 +3233,7 @@ const server = http.createServer(async (req, res) => {
           csvCell(Boolean(u.is_verified)),
           csvCell(Boolean(u.is_vip)),
           csvCell(Boolean(u.is_worker)),
+          csvCell(Boolean(u.is_suspended)),
           csvCell(Boolean(u.is_banned)),
           csvCell(u.created_at)
         ].join(',') + '\n';
@@ -2453,6 +3241,54 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': 'attachment; filename="vybe-users-directory.csv"'
+      });
+      res.end(csv);
+      return;
+    }
+
+    if (type === 'reports') {
+      let reports = [];
+      try {
+        const resp = await fetch(
+          `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/reports?select=id,target_type,target_id,reason,status,admin_notes,created_at&order=created_at.desc&limit=500`,
+          { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
+        );
+        if (resp.ok) {
+          const rows = await resp.json();
+          if (Array.isArray(rows)) reports = rows;
+        }
+      } catch {}
+      let csv = 'ID,Target_Type,Target_ID,Reason,Status,Notes,Created\n';
+      reports.forEach(r => {
+        csv += [csvCell(r.id), csvCell(r.target_type), csvCell(r.target_id), csvCell(r.reason), csvCell(r.status), csvCell(r.admin_notes), csvCell(r.created_at)].join(',') + '\n';
+      });
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="vybe-reports.csv"'
+      });
+      res.end(csv);
+      return;
+    }
+
+    if (type === 'support-tickets') {
+      let tickets = [];
+      try {
+        const resp = await fetch(
+          `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/support_tickets?select=id,user_id,category,priority,subject,status,created_at,resolved_at&order=created_at.desc&limit=500`,
+          { headers: buildSupabaseHeaders({}, true, adminAuth.token) }
+        );
+        if (resp.ok) {
+          const rows = await resp.json();
+          if (Array.isArray(rows)) tickets = rows;
+        }
+      } catch {}
+      let csv = 'ID,User_ID,Category,Priority,Subject,Status,Created,Resolved\n';
+      tickets.forEach(t => {
+        csv += [csvCell(t.id), csvCell(t.user_id), csvCell(t.category), csvCell(t.priority), csvCell(t.subject), csvCell(t.status), csvCell(t.created_at), csvCell(t.resolved_at)].join(',') + '\n';
+      });
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="vybe-support-tickets.csv"'
       });
       res.end(csv);
       return;

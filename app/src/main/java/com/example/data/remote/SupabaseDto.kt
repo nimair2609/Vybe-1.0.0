@@ -120,7 +120,10 @@ data class SupabaseProfileDto(
   val website: String? = null,
   @Json(name = "interest_tags") val interestTags: List<String>? = null,
   @Json(name = "pinned_post_ids") val pinnedPostIds: List<String>? = null,
-  @Json(name = "profile_views_count") val profileViewsCount: Long? = null
+  @Json(name = "profile_views_count") val profileViewsCount: Long? = null,
+  @Json(name = "is_suspended") val isSuspended: Boolean? = false,
+  @Json(name = "is_banned") val isBanned: Boolean? = false,
+  @Json(name = "suspended_until") val suspendedUntil: String? = null
 )
 
 data class SupabaseProfilePatchDto(
@@ -1095,5 +1098,180 @@ data class SupabaseRpcRecordProfileViewResponse(
   val recorded: Boolean = false,
   val reason: String? = null,
   @Json(name = "profile_views_count") val profileViewsCount: Long? = null
+)
+
+// --- VYBE COMMAND CENTER: PLATFORM CONFIG, SUPPORT DESK, APPEALS & ADMIN RPCs ---
+data class SupabasePlatformConfigDto(
+  val id: Int? = 1,
+  @Json(name = "feature_flags") val featureFlags: Map<String, @JvmSuppressWildcards Any?>? = null,
+  @Json(name = "maintenance_mode") val maintenanceMode: Boolean? = false,
+  @Json(name = "maintenance_message") val maintenanceMessage: String? = null,
+  @Json(name = "announcement_banner") val announcementBanner: String? = null,
+  @Json(name = "announcement_active") val announcementActive: Boolean? = false,
+  @Json(name = "announcement_link") val announcementLink: String? = null,
+  @Json(name = "community_guidelines_url") val communityGuidelinesUrl: String? = null,
+  @Json(name = "min_android_version_code") val minAndroidVersionCode: Int? = 1,
+  @Json(name = "latest_android_version_code") val latestAndroidVersionCode: Int? = 1,
+  @Json(name = "force_update_url") val forceUpdateUrl: String? = null,
+  @Json(name = "registration_mode") val registrationMode: String? = "OPEN",
+  @Json(name = "safety_limits") val safetyLimits: Map<String, @JvmSuppressWildcards Any?>? = null
+)
+
+data class SupabasePlatformConfigUpsertDto(
+  val id: Int = 1,
+  @Json(name = "feature_flags") val featureFlags: Map<String, Boolean>,
+  @Json(name = "maintenance_mode") val maintenanceMode: Boolean,
+  @Json(name = "maintenance_message") val maintenanceMessage: String,
+  @Json(name = "announcement_banner") val announcementBanner: String,
+  @Json(name = "announcement_active") val announcementActive: Boolean,
+  @Json(name = "announcement_link") val announcementLink: String,
+  @Json(name = "community_guidelines_url") val communityGuidelinesUrl: String,
+  @Json(name = "min_android_version_code") val minAndroidVersionCode: Int,
+  @Json(name = "latest_android_version_code") val latestAndroidVersionCode: Int,
+  @Json(name = "force_update_url") val forceUpdateUrl: String,
+  @Json(name = "registration_mode") val registrationMode: String,
+  @Json(name = "safety_limits") val safetyLimits: Map<String, Int>,
+  @Json(name = "updated_by") val updatedBy: String? = null,
+  @Json(name = "updated_at") val updatedAt: String? = null
+)
+
+data class SupabaseAdminReportRowDto(
+  val id: String,
+  @Json(name = "reporter_id") val reporterId: String? = null,
+  @Json(name = "target_type") val targetType: String? = "POST",
+  @Json(name = "target_id") val targetId: String? = "",
+  val reason: String? = "",
+  val status: String? = "OPEN",
+  @Json(name = "admin_notes") val adminNotes: String? = null,
+  @Json(name = "created_at") val createdAt: String? = null,
+  val profiles: SupabaseProfileDto? = null
+)
+
+data class SupabaseSupportTicketMessageDto(
+  val id: String,
+  @Json(name = "ticket_id") val ticketId: String,
+  @Json(name = "sender_id") val senderId: String? = null,
+  @Json(name = "is_staff_reply") val isStaffReply: Boolean? = false,
+  val message: String? = "",
+  @Json(name = "created_at") val createdAt: String? = null
+)
+
+data class SupabaseSupportTicketMessageInsertDto(
+  @Json(name = "ticket_id") val ticketId: String,
+  @Json(name = "sender_id") val senderId: String,
+  @Json(name = "is_staff_reply") val isStaffReply: Boolean,
+  val message: String
+)
+
+data class SupabaseSupportTicketDto(
+  val id: String,
+  @Json(name = "user_id") val userId: String,
+  val category: String? = "GENERAL",
+  val priority: String? = "NORMAL",
+  val subject: String? = "",
+  val description: String? = "",
+  val status: String? = "OPEN",
+  @Json(name = "assigned_to") val assignedTo: String? = null,
+  @Json(name = "resolution_notes") val resolutionNotes: String? = null,
+  @Json(name = "created_at") val createdAt: String? = null,
+  @Json(name = "updated_at") val updatedAt: String? = null,
+  val user: SupabaseProfileDto? = null,
+  val messages: List<SupabaseSupportTicketMessageDto>? = null
+)
+
+data class SupabaseSupportTicketInsertDto(
+  @Json(name = "user_id") val userId: String,
+  val category: String,
+  val priority: String = "NORMAL",
+  val subject: String,
+  val description: String,
+  val status: String = "OPEN"
+)
+
+data class SupabaseSupportTicketPatchDto(
+  val status: String? = null,
+  val priority: String? = null,
+  @Json(name = "assigned_to") val assignedTo: String? = null,
+  @Json(name = "resolution_notes") val resolutionNotes: String? = null,
+  @Json(name = "updated_at") val updatedAt: String? = null,
+  @Json(name = "resolved_at") val resolvedAt: String? = null
+)
+
+data class SupabaseModerationAppealDto(
+  val id: String,
+  @Json(name = "user_id") val userId: String,
+  @Json(name = "target_type") val targetType: String? = "ACCOUNT",
+  @Json(name = "target_id") val targetId: String? = "",
+  val reason: String? = "",
+  @Json(name = "evidence_url") val evidenceUrl: String? = null,
+  val status: String? = "PENDING",
+  @Json(name = "decision_notes") val decisionNotes: String? = null,
+  @Json(name = "reviewed_by") val reviewedBy: String? = null,
+  @Json(name = "reviewed_at") val reviewedAt: String? = null,
+  @Json(name = "created_at") val createdAt: String? = null,
+  val user: SupabaseProfileDto? = null
+)
+
+data class SupabaseModerationAppealInsertDto(
+  @Json(name = "user_id") val userId: String,
+  @Json(name = "target_type") val targetType: String,
+  @Json(name = "target_id") val targetId: String,
+  val reason: String,
+  @Json(name = "evidence_url") val evidenceUrl: String? = null,
+  val status: String = "PENDING"
+)
+
+data class SupabaseAdminBusinessProfileRowDto(
+  val id: String,
+  @Json(name = "owner_id") val ownerId: String,
+  @Json(name = "business_name") val businessName: String? = "",
+  val category: String? = "",
+  @Json(name = "gstin_or_registration_number") val gstNumber: String? = null,
+  val description: String? = null,
+  val city: String? = null,
+  @Json(name = "full_address") val fullAddress: String? = null,
+  @Json(name = "contact_phone") val contactPhone: String? = null,
+  @Json(name = "contact_email") val contactEmail: String? = null,
+  @Json(name = "verification_status") val verificationStatus: String? = "PENDING",
+  @Json(name = "verification_notes") val verificationNotes: String? = null,
+  @Json(name = "created_at") val createdAt: String? = null
+)
+
+data class SupabaseRpcAdminSetUserStatusRequest(
+  @Json(name = "p_target_user_id") val targetUserId: String,
+  @Json(name = "p_action") val action: String,
+  @Json(name = "p_reason") val reason: String? = null,
+  @Json(name = "p_duration_hours") val durationHours: Int = 24
+)
+
+data class SupabaseRpcAdminModerateContentRequest(
+  @Json(name = "p_post_id") val postId: String,
+  @Json(name = "p_action") val action: String,
+  @Json(name = "p_reason") val reason: String? = null
+)
+
+data class SupabaseRpcAdminResolveReportRequest(
+  @Json(name = "p_report_id") val reportId: String,
+  @Json(name = "p_status") val status: String,
+  @Json(name = "p_notes") val notes: String? = null
+)
+
+data class SupabaseRpcAdminReviewAppealRequest(
+  @Json(name = "p_appeal_id") val appealId: String,
+  @Json(name = "p_decision") val decision: String,
+  @Json(name = "p_notes") val notes: String? = null
+)
+
+data class SupabaseRpcAdminReviewBusinessRequest(
+  @Json(name = "p_business_id") val businessId: String,
+  @Json(name = "p_status") val status: String,
+  @Json(name = "p_notes") val notes: String? = null
+)
+
+data class SupabaseRpcWriteAuditLogRequest(
+  @Json(name = "p_action") val action: String,
+  @Json(name = "p_target_type") val targetType: String,
+  @Json(name = "p_target_id") val targetId: String,
+  @Json(name = "p_details") val details: Map<String, @JvmSuppressWildcards Any?> = emptyMap()
 )
 

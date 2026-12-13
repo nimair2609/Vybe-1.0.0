@@ -127,17 +127,20 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const [{ data: callerProfile }, { data: callerAdminRec }] = await Promise.all([
-      supabaseAdmin.from('profiles').select('role').eq('id', callerId).maybeSingle(),
-      supabaseAdmin.from('admin_users').select('role, is_active').eq('user_id', callerId).eq('is_active', true).maybeSingle(),
-    ]);
-    const adminRoles = new Set(['ADMIN', 'SUPER_ADMIN', 'OWNER_ADMIN', 'MODERATOR']);
-    const isCallerAdmin =
-      adminRoles.has(String(callerAdminRec?.role || '').toUpperCase()) ||
-      adminRoles.has(String(callerProfile?.role || '').toUpperCase());
+    const { data: callerAdminRec } = await supabaseAdmin
+      .from('admin_users')
+      .select('role, is_active')
+      .eq('user_id', callerId)
+      .eq('is_active', true)
+      .maybeSingle();
 
-    if (isBroadcast && !isCallerAdmin) {
-      return new Response(JSON.stringify({ error: 'Forbidden: Only authorized VYBE administrators may send broadcast pushes.' }), {
+    const callerAdminRole = String(callerAdminRec?.role || '').toUpperCase().trim();
+    const broadcastRoles = new Set(['OWNER_ADMIN', 'SUPER_ADMIN', 'ADMIN']);
+    const isCallerBroadcastAdmin = Boolean(callerAdminRec?.is_active) && broadcastRoles.has(callerAdminRole);
+    const isCallerAdmin = Boolean(callerAdminRec?.is_active) && new Set(['OWNER_ADMIN', 'SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SUPPORT_ADMIN']).has(callerAdminRole);
+
+    if (isBroadcast && !isCallerBroadcastAdmin) {
+      return new Response(JSON.stringify({ error: 'Forbidden: Only authorized VYBE OWNER_ADMIN administrators may send broadcast pushes.' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

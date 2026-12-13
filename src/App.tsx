@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Lock, Loader2, Smartphone, Download, ExternalLink, WifiOff, AlertTriangle } from 'lucide-react';
+import { X, Lock, Loader2, Smartphone, Download, ExternalLink, WifiOff, AlertTriangle, Megaphone, ShieldAlert } from 'lucide-react';
 import { useVybe } from './context/VybeContext';
+import { isVerifiedAdminSession } from './services/supabaseService';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { PostCard } from './components/PostCard';
@@ -62,8 +63,12 @@ export const App: React.FC = () => {
     inAppNotificationBanner,
     dismissBanner,
     clapOverlayEvent,
-    dismissClapEffect
+    dismissClapEffect,
+    platformConfig,
+    currentUser
   } = useVybe();
+
+  const isPrivilegedAdmin = isVerifiedAdminSession(currentUser);
 
   const renderCurrentTab = () => {
     if (isDownloadPage) {
@@ -133,7 +138,46 @@ export const App: React.FC = () => {
   return (
     <div className="vybe-app-shell min-h-screen bg-[var(--vybe-bg)] text-[var(--vybe-text)] flex flex-col antialiased transition-colors">
       {showSplash && <VybeLaunchSplash onComplete={() => setShowSplash(false)} />}
+      {platformConfig.maintenanceMode && !isPrivilegedAdmin && (
+        <div className="fixed inset-0 z-[70] bg-black/95 backdrop-blur-xl flex items-center justify-center p-6 text-center">
+          <div className="max-w-md w-full p-7 rounded-3xl bg-[#101010] border border-[#242424] space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center mx-auto">
+              <ShieldAlert className="w-7 h-7" />
+            </div>
+            <h1 className="text-xl font-extrabold brand-font text-white">VYBE Maintenance</h1>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              {platformConfig.maintenanceMessage || "VYBE is undergoing scheduled performance upgrades. We'll be back shortly!"}
+            </p>
+            <a
+              href="/admin"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white"
+            >
+              <span>Administrator Portal</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      )}
       <Navbar />
+
+      {/* Live Admin Announcement Banner */}
+      {platformConfig.announcementActive && platformConfig.announcementBanner && (
+        <div className="bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2.5 text-center">
+          <Megaphone className="w-3.5 h-3.5 shrink-0" />
+          <span>{platformConfig.announcementBanner}</span>
+          {platformConfig.announcementLink && (
+            <a
+              href={platformConfig.announcementLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-bold inline-flex items-center gap-1 shrink-0"
+            >
+              <span>Learn More</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Offline / Connection Warning Strip */}
       {(isOffline || dbError) && (

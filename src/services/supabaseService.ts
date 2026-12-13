@@ -20,7 +20,14 @@ import {
   vybeReactionToWire,
   LivePulseStatus,
   PlatformConfigState,
-  DEFAULT_PLATFORM_CONFIG
+  DEFAULT_PLATFORM_CONFIG,
+  DEFAULT_PLATFORM_SAFETY_LIMITS,
+  SupportTicketCategory,
+  SupportTicketPriority,
+  SupportTicketItem,
+  SupportTicketMessageItem,
+  ModerationAppealItem,
+  ModerationAppealTargetType
 } from '../types';
 import { vybeCache, CACHE_TTL } from '../utils/indexedDbCache';
 import { vybeDiagnostics } from '../utils/performanceDiagnostics';
@@ -413,6 +420,10 @@ export async function signUpWithEmail(params: {
   }
 
   try {
+    const cfg = await fetchPlatformConfigPublic();
+    if (cfg.registrationMode === 'CLOSED') {
+      return { success: false, error: 'New account registrations are currently paused by VYBE Administration.' };
+    }
     const availRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/check_username_available`, {
       method: 'POST',
       headers: {
@@ -3106,31 +3117,88 @@ export function getAdminAuthHeaders(): { headers: Record<string, string>; token:
   }
 }
 
+function mapPlatformConfigPayload(rawConfig: any, rawFlags?: any): PlatformConfigState {
+  const cfg = rawConfig || {};
+  const flags = rawFlags && typeof rawFlags === 'object' ? rawFlags : cfg.feature_flags && typeof cfg.feature_flags === 'object' ? cfg.feature_flags : {};
+  const safety = cfg.safetyLimits && typeof cfg.safetyLimits === 'object'
+    ? cfg.safetyLimits
+    : cfg.safety_limits && typeof cfg.safety_limits === 'object'
+      ? cfg.safety_limits
+      : {};
+  const pickFlag = (...keys: string[]): boolean => {
+    for (const k of keys) {
+      if (flags[k] !== undefined) return Boolean(flags[k]);
+      if (cfg[k] !== undefined) return Boolean(cfg[k]);
+    }
+    return true;
+  };
+  const regRaw = String(cfg.registrationMode || cfg.registration_mode || 'OPEN').toUpperCase();
+  const registrationMode = regRaw === 'INVITE_ONLY' || regRaw === 'CLOSED' ? regRaw : 'OPEN';
+  const maintenanceMsg = String(cfg.maintenanceMessage ?? cfg.maintenance_message ?? cfg.maintenance_banner ?? DEFAULT_PLATFORM_CONFIG.maintenanceMessage);
+  return {
+    storiesEnabled: pickFlag('stories2', 'stories_enabled', 'stories'),
+    circlesEnabled: pickFlag('growthCircles', 'circles_enabled', 'circles'),
+    growEnabled: pickFlag('growEcosystem', 'grow_enabled', 'grow'),
+    opportunitiesEnabled: pickFlag('opportunitiesEnabled', 'opportunities_enabled', 'growEcosystem'),
+    directMessagesEnabled: pickFlag('directMessagesEnabled', 'direct_messages_enabled', 'directMessages'),
+    voiceRoomsEnabled: pickFlag('unloadRooms', 'unload', 'voice_rooms_enabled'),
+    crossedPathsEnabled: pickFlag('crossedPaths', 'crossed_paths', 'crossed_paths_enabled'),
+    timeCapsulesEnabled: pickFlag('timeCapsules', 'time_capsule', 'time_capsules_enabled'),
+    unfilteredEnabled: pickFlag('unfiltered', 'unfilteredEnabled'),
+    whatNextEnabled: pickFlag('what_next', 'whatNextEnabled'),
+    doubleTakeEnabled: pickFlag('double_take', 'doubleTakeEnabled'),
+    liveStreamEnabled: pickFlag('live_stream', 'liveStreamEnabled'),
+    voiceCallsEnabled: pickFlag('voice_calls', 'voiceCallsEnabled'),
+    spiritualModeEnabled: pickFlag('spiritualMode', 'spiritualModeEnabled'),
+    maintenanceMode: Boolean(cfg.maintenanceMode ?? cfg.maintenance_mode),
+    maintenanceBanner: maintenanceMsg,
+    maintenanceMessage: maintenanceMsg,
+    announcementBanner: String(cfg.announcementBanner ?? cfg.announcement_banner ?? DEFAULT_PLATFORM_CONFIG.announcementBanner),
+    announcementActive: Boolean(cfg.announcementActive ?? cfg.announcement_active),
+    announcementLink: String(cfg.announcementLink ?? cfg.announcement_link ?? ''),
+    communityGuidelinesUrl: String(cfg.communityGuidelinesUrl ?? cfg.community_guidelines_url ?? DEFAULT_PLATFORM_CONFIG.communityGuidelinesUrl),
+    minAndroidVersionCode: Math.max(1, Number(cfg.minAndroidVersionCode ?? cfg.min_android_version_code ?? 1) || 1),
+    latestAndroidVersionCode: Math.max(1, Number(cfg.latestAndroidVersionCode ?? cfg.latest_android_version_code ?? 1) || 1),
+    forceUpdateUrl: String(cfg.forceUpdateUrl ?? cfg.force_update_url ?? ''),
+    registrationMode,
+    safetyLimits: {
+      maxPostLength: Number(safety.maxPostLength ?? DEFAULT_PLATFORM_SAFETY_LIMITS.maxPostLength) || 2000,
+      maxMediaPerPost: Number(safety.maxMediaPerPost ?? DEFAULT_PLATFORM_SAFETY_LIMITS.maxMediaPerPost) || 10,
+      maxReportsBeforeAutoHide: Number(safety.maxReportsBeforeAutoHide ?? DEFAULT_PLATFORM_SAFETY_LIMITS.maxReportsBeforeAutoHide) || 5,
+      newAccountCooldownMinutes: Number(safety.newAccountCooldownMinutes ?? DEFAULT_PLATFORM_SAFETY_LIMITS.newAccountCooldownMinutes) || 0
+    }
+  };
+}
+
 export async function fetchPlatformConfigPublic(): Promise<PlatformConfigState> {
   try {
+    const apiBase = typeof window !== 'undefined' && window.location?.origin ? `${window.location.origin}/api/v1` : '/api/v1';
+    const gwRes = await fetch(`${apiBase}/platform-config`).catch(() => null);
+    if (gwRes && gwRes.ok) {
+      const json = await gwRes.json().catch(() => null);
+      if (json && (json.config || json.featureFlags)) {
+        return mapPlatformConfigPayload(json.config || {}, json.featureFlags || {});
+      }
+    }
+  } catch {
+    // fallback directly to Supabase platform_config row
+  }
+
+  try {
     const hdrs = await getOptionalRestHeaders(false);
+    const cols =
+      'feature_flags,maintenance_mode,maintenance_message,announcement_banner,announcement_active,announcement_link,community_guidelines_url,min_android_version_code,latest_android_version_code,force_update_url,registration_mode,safety_limits';
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/platform_config?select=stories_enabled,circles_enabled,grow_enabled,opportunities_enabled,direct_messages_enabled,voice_rooms_enabled,crossed_paths_enabled,time_capsules_enabled,maintenance_mode,maintenance_banner&limit=1`,
+      `${SUPABASE_URL}/rest/v1/platform_config?select=${encodeURIComponent(cols)}&id=eq.1&limit=1`,
       { headers: hdrs }
     );
-    if (!res.ok) return { ...DEFAULT_PLATFORM_CONFIG };
+    if (!res.ok) return { ...DEFAULT_PLATFORM_CONFIG, safetyLimits: { ...DEFAULT_PLATFORM_SAFETY_LIMITS } };
     const rows = await res.json();
     const r = Array.isArray(rows) ? rows[0] : rows;
-    if (!r) return { ...DEFAULT_PLATFORM_CONFIG };
-    return {
-      storiesEnabled: r.stories_enabled ?? true,
-      circlesEnabled: r.circles_enabled ?? true,
-      growEnabled: r.grow_enabled ?? true,
-      opportunitiesEnabled: r.opportunities_enabled ?? true,
-      directMessagesEnabled: r.direct_messages_enabled ?? true,
-      voiceRoomsEnabled: r.voice_rooms_enabled ?? true,
-      crossedPathsEnabled: r.crossed_paths_enabled ?? true,
-      timeCapsulesEnabled: r.time_capsules_enabled ?? true,
-      maintenanceMode: Boolean(r.maintenance_mode),
-      maintenanceBanner: String(r.maintenance_banner || '')
-    };
+    if (!r) return { ...DEFAULT_PLATFORM_CONFIG, safetyLimits: { ...DEFAULT_PLATFORM_SAFETY_LIMITS } };
+    return mapPlatformConfigPayload(r, r.feature_flags);
   } catch {
-    return { ...DEFAULT_PLATFORM_CONFIG };
+    return { ...DEFAULT_PLATFORM_CONFIG, safetyLimits: { ...DEFAULT_PLATFORM_SAFETY_LIMITS } };
   }
 }
 
@@ -3287,25 +3355,36 @@ export async function updateReportStatusInSupabase(params: {
   if (!auth) return { ok: false, error: 'Administrator session required.' };
   if (!UUID_REGEX.test(params.reportId)) return { ok: false, error: 'Invalid report ID.' };
 
+  const apiBase = typeof window !== 'undefined' && window.location?.origin ? `${window.location.origin}/api/v1` : '/api/v1';
   try {
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/reports?id=eq.${encodeURIComponent(params.reportId)}`, {
-      method: 'PATCH',
-      headers: { ...auth.headers, 'Prefer': 'return=representation' },
+    const gwRes = await fetch(`${apiBase}/admin/report-action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reportId: params.reportId, action: params.status, notes: params.adminNotes })
+    }).catch(() => null);
+    if (gwRes && gwRes.ok) return { ok: true };
+    if (gwRes && (gwRes.status === 401 || gwRes.status === 403)) {
+      const errData = await gwRes.json().catch(() => ({}));
+      return { ok: false, error: errData?.error || 'Missing RESOLVE_REPORTS permission.' };
+    }
+  } catch {
+    // fallback directly to SECURITY DEFINER RPC
+  }
+
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_resolve_report`, {
+      method: 'POST',
+      headers: auth.headers,
       body: JSON.stringify({
-        status: params.status,
-        ...(params.adminNotes !== undefined ? { admin_notes: params.adminNotes } : {})
+        p_report_id: params.reportId,
+        p_status: params.status,
+        p_notes: params.adminNotes ?? null
       })
     });
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
-      return { ok: false, error: errData?.message || `Report update failed (${resp.status}).` };
+      return { ok: false, error: errData?.message || errData?.error || `Report update failed (${resp.status}).` };
     }
-    await recordAdminAuditLogToSupabase({
-      action: `REPORT_${params.status}`,
-      targetType: 'reports',
-      targetId: params.reportId,
-      details: { status: params.status, adminNotes: params.adminNotes || null }
-    });
     return { ok: true };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Network error updating report.' };
@@ -3314,29 +3393,43 @@ export async function updateReportStatusInSupabase(params: {
 
 export async function moderatePostInSupabase(params: {
   postId: string;
-  action: 'DELETE' | 'ARCHIVE';
+  action: 'DELETE' | 'ARCHIVE' | 'RESTORE';
+  reason?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const auth = getAdminAuthHeaders();
   if (!auth) return { ok: false, error: 'Administrator session required.' };
   if (!UUID_REGEX.test(params.postId)) return { ok: false, error: 'Invalid post UUID.' };
 
+  const apiBase = typeof window !== 'undefined' && window.location?.origin ? `${window.location.origin}/api/v1` : '/api/v1';
   try {
-    const isDelete = params.action === 'DELETE';
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(params.postId)}`, {
-      method: isDelete ? 'DELETE' : 'PATCH',
-      headers: { ...auth.headers, 'Prefer': 'return=minimal' },
-      ...(isDelete ? {} : { body: JSON.stringify({ is_archived: true }) })
+    const gwRes = await fetch(`${apiBase}/admin/content-action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId: params.postId, action: params.action, reason: params.reason })
+    }).catch(() => null);
+    if (gwRes && gwRes.ok) return { ok: true };
+    if (gwRes && (gwRes.status === 401 || gwRes.status === 403)) {
+      const errData = await gwRes.json().catch(() => ({}));
+      return { ok: false, error: errData?.error || 'Missing MODERATE_CONTENT permission.' };
+    }
+  } catch {
+    // fallback directly to SECURITY DEFINER RPC
+  }
+
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_moderate_content`, {
+      method: 'POST',
+      headers: auth.headers,
+      body: JSON.stringify({
+        p_post_id: params.postId,
+        p_action: params.action,
+        p_reason: params.reason || null
+      })
     });
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
-      return { ok: false, error: errData?.message || `Post moderation failed (${resp.status}).` };
+      return { ok: false, error: errData?.message || errData?.error || `Post moderation failed (${resp.status}).` };
     }
-    await recordAdminAuditLogToSupabase({
-      action: `POST_${params.action}`,
-      targetType: 'posts',
-      targetId: params.postId,
-      details: { action: params.action }
-    });
     return { ok: true };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Network error moderating post.' };
@@ -3345,7 +3438,7 @@ export async function moderatePostInSupabase(params: {
 
 export async function suspendUserInSupabase(params: {
   userId: string;
-  action: 'SUSPEND' | 'BAN' | 'RESTORE';
+  action: 'SUSPEND' | 'BAN' | 'UNBAN' | 'WARN' | 'RESTRICT' | 'RESTORE';
   reason?: string;
   durationHours?: number;
 }): Promise<{ ok: boolean; error?: string }> {
@@ -3356,31 +3449,43 @@ export async function suspendUserInSupabase(params: {
     return { ok: false, error: 'Security Policy: Administrators cannot moderate their own account.' };
   }
 
-  const hours = Math.max(1, Math.min(8760, params.durationHours || 72));
-  const until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
-  const patch: Record<string, any> =
-    params.action === 'BAN'
-      ? { is_banned: true, ban_reason: params.reason || 'Safety moderation enforcement' }
-      : params.action === 'SUSPEND'
-        ? { is_suspended: true, suspension_reason: params.reason || `${hours}h suspension`, suspended_until: until }
-        : { is_banned: false, is_suspended: false, ban_reason: null, suspension_reason: null, suspended_until: null };
+  const hours = Math.max(1, Math.min(8760, params.durationHours || 24));
+  const apiBase = typeof window !== 'undefined' && window.location?.origin ? `${window.location.origin}/api/v1` : '/api/v1';
+  try {
+    const gwRes = await fetch(`${apiBase}/admin/user-status`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: params.userId,
+        action: params.action,
+        reason: params.reason,
+        durationHours: hours
+      })
+    }).catch(() => null);
+    if (gwRes && gwRes.ok) return { ok: true };
+    if (gwRes && (gwRes.status === 401 || gwRes.status === 403)) {
+      const errData = await gwRes.json().catch(() => ({}));
+      return { ok: false, error: errData?.error || 'Insufficient permissions for user moderation.' };
+    }
+  } catch {
+    // fallback directly to SECURITY DEFINER RPC
+  }
 
   try {
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(params.userId)}`, {
-      method: 'PATCH',
-      headers: { ...auth.headers, 'Prefer': 'return=representation' },
-      body: JSON.stringify(patch)
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_set_user_status`, {
+      method: 'POST',
+      headers: auth.headers,
+      body: JSON.stringify({
+        p_target_user_id: params.userId,
+        p_action: params.action,
+        p_reason: params.reason || null,
+        p_duration_hours: hours
+      })
     });
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
-      return { ok: false, error: errData?.message || `Account moderation failed (${resp.status}).` };
+      return { ok: false, error: errData?.message || errData?.error || `Account moderation failed (${resp.status}).` };
     }
-    await recordAdminAuditLogToSupabase({
-      action: `USER_${params.action}`,
-      targetType: 'profiles',
-      targetId: params.userId,
-      details: { action: params.action, reason: params.reason || null }
-    });
     return { ok: true };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Network error moderating user account.' };
@@ -3396,19 +3501,17 @@ export async function recordAdminAuditLogToSupabase(params: {
   const auth = getAdminAuthHeaders();
   if (!auth) return false;
   try {
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/admin_audit_logs`, {
+    const rpcResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/write_admin_audit_log`, {
       method: 'POST',
-      headers: { ...auth.headers, 'Prefer': 'return=minimal' },
+      headers: auth.headers,
       body: JSON.stringify({
-        admin_id: UUID_REGEX.test(auth.adminId) ? auth.adminId : null,
-        admin_email: auth.adminEmail,
-        action: params.action.slice(0, 100),
-        target_type: params.targetType.slice(0, 50),
-        target_id: params.targetId.slice(0, 100),
-        details: params.details || {}
+        p_action: params.action.slice(0, 100),
+        p_target_type: params.targetType.slice(0, 50),
+        p_target_id: params.targetId.slice(0, 100),
+        p_details: params.details || {}
       })
     });
-    return resp.ok;
+    return rpcResp.ok;
   } catch {
     return false;
   }
@@ -3441,3 +3544,194 @@ export async function fetchLiveAuditLogs(): Promise<LiveAuditLogItem[]> {
     return [];
   }
 }
+
+// -------------------------------------------------------------
+// End-User Support Desk & Moderation Appeals (Web App Settings)
+// -------------------------------------------------------------
+function mapSupportTicketRow(r: any): SupportTicketItem {
+  const msgs: SupportTicketMessageItem[] = Array.isArray(r?.messages)
+    ? [...r.messages]
+        .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        .map((m: any) => ({
+          id: m.id,
+          ticketId: m.ticket_id || r.id,
+          senderId: m.sender_id,
+          isStaffReply: Boolean(m.is_staff_reply),
+          message: m.message || '',
+          createdAt: m.created_at || new Date().toISOString()
+        }))
+    : [];
+  const u = r?.user || {};
+  return {
+    id: r.id,
+    userId: r.user_id,
+    category: (r.category || 'GENERAL') as SupportTicketCategory,
+    priority: (r.priority || 'NORMAL') as SupportTicketPriority,
+    subject: r.subject || '',
+    description: r.description || '',
+    status: (r.status || 'OPEN') as any,
+    assignedTo: r.assigned_to || null,
+    resolutionNotes: r.resolution_notes || null,
+    createdAt: r.created_at || new Date().toISOString(),
+    updatedAt: r.updated_at || r.created_at || new Date().toISOString(),
+    resolvedAt: r.resolved_at || null,
+    username: u.username,
+    displayName: u.display_name,
+    avatarUrl: u.avatar_url ? resolveMediaUrl(u.avatar_url) : undefined,
+    messages: msgs
+  };
+}
+
+export async function fetchMySupportTickets(userId: string): Promise<SupportTicketItem[]> {
+  if (!UUID_REGEX.test(userId)) return [];
+  try {
+    const select =
+      'id,user_id,category,priority,subject,description,status,assigned_to,resolution_notes,created_at,updated_at,resolved_at,messages:support_ticket_messages(id,ticket_id,sender_id,is_staff_reply,message,created_at)';
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/support_tickets?user_id=eq.${encodeURIComponent(userId)}&select=${encodeURIComponent(select)}&order=updated_at.desc&limit=40`
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows.map(mapSupportTicketRow) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createSupportTicket(params: {
+  userId: string;
+  category: SupportTicketCategory;
+  priority?: SupportTicketPriority;
+  subject: string;
+  description: string;
+}): Promise<{ ok: boolean; ticket?: SupportTicketItem; error?: string }> {
+  if (!UUID_REGEX.test(params.userId)) return { ok: false, error: 'Sign in required.' };
+  const subject = params.subject.trim();
+  const description = params.description.trim();
+  if (subject.length < 2 || description.length < 5) {
+    return { ok: false, error: 'Please provide a clear subject and description (min 5 characters).' };
+  }
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/support_tickets`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          user_id: params.userId,
+          category: params.category,
+          priority: params.priority || 'NORMAL',
+          subject: subject.slice(0, 200),
+          description,
+          status: 'OPEN'
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: parseSupabaseError(data, 'Could not submit support ticket.') };
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    return { ok: true, ticket: row ? mapSupportTicketRow(row) : undefined };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error submitting support ticket.' };
+  }
+}
+
+export async function replyToSupportTicketUser(params: {
+  ticketId: string;
+  senderId: string;
+  message: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!UUID_REGEX.test(params.ticketId) || !UUID_REGEX.test(params.senderId)) {
+    return { ok: false, error: 'Invalid ticket or user ID.' };
+  }
+  const msg = params.message.trim();
+  if (!msg) return { ok: false, error: 'Message cannot be empty.' };
+  try {
+    const res = await authedFetch(`${SUPABASE_URL}/rest/v1/support_ticket_messages`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ticket_id: params.ticketId,
+        sender_id: params.senderId,
+        is_staff_reply: false,
+        message: msg.slice(0, 4000)
+      })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { ok: false, error: parseSupabaseError(errData, 'Failed to send reply.') };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error sending reply.' };
+  }
+}
+
+export async function fetchMyModerationAppeals(userId: string): Promise<ModerationAppealItem[]> {
+  if (!UUID_REGEX.test(userId)) return [];
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/moderation_appeals?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=30`
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r: any) => ({
+      id: r.id,
+      userId: r.user_id,
+      targetType: (r.target_type || 'ACCOUNT') as ModerationAppealTargetType,
+      targetId: String(r.target_id || ''),
+      reason: r.reason || '',
+      evidenceUrl: r.evidence_url || null,
+      status: (r.status || 'PENDING') as any,
+      decisionNotes: r.decision_notes || null,
+      reviewedBy: r.reviewed_by || null,
+      reviewedAt: r.reviewed_at || null,
+      createdAt: r.created_at || new Date().toISOString(),
+      updatedAt: r.updated_at || r.created_at || new Date().toISOString()
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function submitModerationAppeal(params: {
+  userId: string;
+  targetType: ModerationAppealTargetType;
+  targetId: string;
+  reason: string;
+  evidenceUrl?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!UUID_REGEX.test(params.userId)) return { ok: false, error: 'Sign in required.' };
+  const reason = params.reason.trim();
+  const targetId = params.targetId.trim() || params.userId;
+  if (reason.length < 5) {
+    return { ok: false, error: 'Please explain your appeal clearly (min 5 characters).' };
+  }
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/moderation_appeals`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          user_id: params.userId,
+          target_type: params.targetType,
+          target_id: targetId.slice(0, 100),
+          reason,
+          evidence_url: params.evidenceUrl?.trim() || null,
+          status: 'PENDING'
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { ok: false, error: parseSupabaseError(errData, 'Failed to submit appeal.') };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error submitting appeal.' };
+  }
+}
+

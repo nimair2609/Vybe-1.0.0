@@ -782,5 +782,255 @@ describe('VYBE Security Gateway Regression Tests', () => {
     const healthJson = await health.json();
     assert.equal(healthJson.status, 'healthy');
   });
+
+  it('enforces 4-role RBAC matrix across ANALYST, SUPPORT_ADMIN, MODERATOR, and OWNER_ADMIN', async () => {
+    let callerRole = 'ANALYST';
+    const auditLogs = [];
+    const ticketReplies = [];
+    const appealReviews = [];
+    const TKT_ID = '77777777-7777-4777-8777-777777777777';
+    const APL_ID = '88888888-8888-4888-8888-888888888888';
+    const POST_ID = '99999999-9999-4999-8999-999999999999';
+    const REP_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+    globalThis.fetch = async (url, init = {}) => {
+      const urlStr = String(url);
+      if (urlStr.startsWith(baseUrl)) return originalFetch(url, init);
+      if (urlStr.includes('/auth/v1/user')) {
+        return jsonResponse({ id: ADMIN_ID, email: 'staff@vybe.app' });
+      }
+      if (urlStr.includes('/rest/v1/admin_users') && (!init.method || init.method === 'GET')) {
+        return jsonResponse([{ user_id: ADMIN_ID, role: callerRole, is_active: true }]);
+      }
+      if (urlStr.includes('/rest/v1/support_ticket_messages') && init.method === 'POST') {
+        ticketReplies.push(JSON.parse(init.body));
+        return jsonResponse([{ id: 'msg-1', ...JSON.parse(init.body) }], 201);
+      }
+      if (urlStr.includes('/rest/v1/support_tickets') && init.method === 'PATCH') {
+        return jsonResponse([{ id: TKT_ID, ...JSON.parse(init.body) }]);
+      }
+      if (urlStr.includes('/rest/v1/rpc/admin_review_appeal') && init.method === 'POST') {
+        appealReviews.push(JSON.parse(init.body));
+        return jsonResponse({ success: true });
+      }
+      if (urlStr.includes('/rest/v1/moderation_appeals') && init.method === 'PATCH') {
+        appealReviews.push(JSON.parse(init.body));
+        return jsonResponse([{ id: APL_ID, ...JSON.parse(init.body) }]);
+      }
+      if (urlStr.includes('/rest/v1/reports') && init.method === 'PATCH') {
+        return jsonResponse([{ id: REP_ID, ...JSON.parse(init.body) }]);
+      }
+      if (urlStr.includes('/rest/v1/posts') && init.method === 'PATCH') {
+        return jsonResponse([{ id: POST_ID, ...JSON.parse(init.body) }]);
+      }
+      if (urlStr.includes('/rest/v1/rpc/write_admin_audit_log') && init.method === 'POST') {
+        auditLogs.push(JSON.parse(init.body));
+        return jsonResponse({ success: true });
+      }
+      if (urlStr.includes('/rest/v1/admin_audit_logs') && init.method === 'POST') {
+        auditLogs.push(JSON.parse(init.body));
+        return jsonResponse({}, 201);
+      }
+      return jsonResponse([], 200);
+    };
+
+    try {
+      const makeHeaders = (ip) => ({
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${FAKE_JWT_ADMIN}`,
+        'x-forwarded-for': ip
+      });
+
+      // 1. ANALYST can read analytics/timeseries and me, but gets 403 on all mutations
+      callerRole = 'ANALYST';
+      const analystMe = await originalFetch(`${baseUrl}/api/v1/admin/me`, { headers: makeHeaders('10.0.1.1') });
+      assert.equal(analystMe.status, 200);
+      const analystMeJson = await analystMe.json();
+      assert.equal(analystMeJson.role, 'ANALYST');
+      assert.equal(analystMeJson.isOwner, false);
+      assert.equal(analystMeJson.permissions.viewAnalytics, true);
+      assert.equal(analystMeJson.permissions.manageSupportTickets, false);
+
+      const analystSeries = await originalFetch(`${baseUrl}/api/v1/admin/analytics/timeseries?days=7`, { headers: makeHeaders('10.0.1.2') });
+      assert.equal(analystSeries.status, 200);
+
+      const analystMutate = await originalFetch(`${baseUrl}/api/v1/admin/support-tickets/reply`, {
+        method: 'POST',
+        headers: makeHeaders('10.0.1.3'),
+        body: JSON.stringify({ ticketId: TKT_ID, message: 'Blocked' })
+      });
+      assert.equal(analystMutate.status, 403);
+
+      // 2. SUPPORT_ADMIN can reply to tickets & review appeals, but gets 403 on content/reports/config/broadcast
+      callerRole = 'SUPPORT_ADMIN';
+      const supReply = await originalFetch(`${baseUrl}/api/v1/admin/support-tickets/reply`, {
+        method: 'POST',
+        headers: makeHeaders('10.0.1.4'),
+        body: JSON.stringify({ ticketId: TKT_ID, message: 'We restored your post.' })
+      });
+      assert.equal(supReply.status, 200);
+      assert.equal(ticketReplies.length, 1);
+
+      const supAppeal = await originalFetch(`${baseUrl}/api/v1/admin/appeals/review`, {
+        method: 'POST',
+        headers: makeHeaders('10.0.1.5'),
+        body: JSON.stringify({ appealId: APL_ID, decision: 'APPROVED', notes: 'False positive' })
+      });
+      assert.equal(supAppeal.status, 200);
+      assert.equal(appealReviews.length, 1);
+
+      const supForbidden = await Promise.all([
+        originalFetch(`${baseUrl}/api/v1/admin/content-action`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.6'),
+          body: JSON.stringify({ contentId: POST_ID, contentType: 'POST', action: 'HIDE' })
+        }),
+        originalFetch(`${baseUrl}/api/v1/admin/report-action`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.7'),
+          body: JSON.stringify({ reportId: REP_ID, action: 'RESOLVE' })
+        }),
+        originalFetch(`${baseUrl}/api/v1/admin/platform-config`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.8'),
+          body: JSON.stringify({ maintenanceMode: true })
+        }),
+        originalFetch(`${baseUrl}/api/v1/admin/broadcast-push`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.9'),
+          body: JSON.stringify({ title: 'Hi', body: 'No perm' })
+        })
+      ]);
+      for (const r of supForbidden) assert.equal(r.status, 403);
+
+      // 3. MODERATOR can act on content/reports, but gets 403 on set-role, BAN, platform-config, support update
+      callerRole = 'MODERATOR';
+      const modContent = await originalFetch(`${baseUrl}/api/v1/admin/content-action`, {
+        method: 'POST',
+        headers: makeHeaders('10.0.1.10'),
+        body: JSON.stringify({ contentId: POST_ID, contentType: 'POST', action: 'HIDE', reason: 'Spam' })
+      });
+      assert.equal(modContent.status, 200);
+
+      const modForbidden = await Promise.all([
+        originalFetch(`${baseUrl}/api/v1/admin/set-role`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.11'),
+          body: JSON.stringify({ userId: USER_ID_A, role: 'ANALYST' })
+        }),
+        originalFetch(`${baseUrl}/api/v1/admin/user-status`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.12'),
+          body: JSON.stringify({ userId: USER_ID_A, action: 'BAN', reason: 'Severe' })
+        }),
+        originalFetch(`${baseUrl}/api/v1/admin/platform-config`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.13'),
+          body: JSON.stringify({ maintenanceMode: true })
+        }),
+        originalFetch(`${baseUrl}/api/v1/admin/support-tickets/update`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.14'),
+          body: JSON.stringify({ ticketId: TKT_ID, status: 'RESOLVED' })
+        })
+      ]);
+      for (const r of modForbidden) assert.equal(r.status, 403);
+
+      // 4. OWNER_ADMIN has full access across Command Center endpoints including BAN & platform-config & exports
+      callerRole = 'OWNER_ADMIN';
+      const [ownerHistory, ownerBiz, ownerBcastHist, ownerExportRep, ownerExportTkt, ownerCfg] = await Promise.all([
+        originalFetch(`${baseUrl}/api/v1/admin/user-history?userId=${USER_ID_A}`, { headers: makeHeaders('10.0.1.15') }),
+        originalFetch(`${baseUrl}/api/v1/admin/business-applications`, { headers: makeHeaders('10.0.1.16') }),
+        originalFetch(`${baseUrl}/api/v1/admin/broadcast-history`, { headers: makeHeaders('10.0.1.17') }),
+        originalFetch(`${baseUrl}/api/v1/admin/export/reports`, { headers: makeHeaders('10.0.1.18') }),
+        originalFetch(`${baseUrl}/api/v1/admin/export/support-tickets`, { headers: makeHeaders('10.0.1.19') }),
+        originalFetch(`${baseUrl}/api/v1/admin/platform-config`, {
+          method: 'POST',
+          headers: makeHeaders('10.0.1.20'),
+          body: JSON.stringify({
+            minAndroidVersionCode: 12,
+            latestAndroidVersionCode: 15,
+            registrationMode: 'OPEN',
+            safetyLimits: { maxPostsPerHour: 20 }
+          })
+        })
+      ]);
+      assert.equal(ownerHistory.status, 200);
+      assert.equal(ownerBiz.status, 200);
+      assert.equal(ownerBcastHist.status, 200);
+      assert.equal(ownerExportRep.status, 200);
+      assert.equal(ownerExportTkt.status, 200);
+      assert.equal(ownerCfg.status, 200);
+      const ownerCfgJson = await ownerCfg.json();
+      assert.equal(ownerCfgJson.config.minAndroidVersionCode, 12);
+      assert.equal(ownerCfgJson.config.latestAndroidVersionCode, 15);
+      assert.equal(ownerCfgJson.config.safetyLimits.maxPostsPerHour, 20);
+      assert.equal(auditLogs.length >= 2, true);
+      assert.equal(auditLogs.some(l => (l.p_action || l.action) === 'TICKET_STAFF_REPLY'), true);
+      assert.equal(auditLogs.some(l => (l.p_action || l.action) === 'UPDATE_PLATFORM_CONFIG'), true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('enforces requirePermission in compiled backend server.ts for role-scoped actions', async () => {
+    const prevServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service_key.sig';
+
+    let adminRow = { user_id: USER_ID_A, role: 'ANALYST', is_active: true };
+    globalThis.fetch = async (url, init) => {
+      const urlStr = String(url);
+      if (urlStr.startsWith(baseUrl)) return originalFetch(url, init);
+      if (urlStr.includes('/auth/v1/user')) {
+        return jsonResponse({ id: USER_ID_A, email: 'analyst@vybe.app' });
+      }
+      if (urlStr.includes('/rest/v1/admin_users')) {
+        return jsonResponse(adminRow);
+      }
+      return jsonResponse([], 200);
+    };
+
+    try {
+      const { requireAdmin, requirePermission } = require('../dist/server.js');
+      assert.equal(typeof requirePermission, 'function');
+      const invokeChain = async (perm) => {
+        let statusCode = 200;
+        let payload = null;
+        let nextCalled = false;
+        const req = { headers: { authorization: `Bearer ${FAKE_JWT_USER}` } };
+        const res = {
+          status(code) { statusCode = code; return this; },
+          json(body) { payload = body; return this; }
+        };
+        await requireAdmin(req, res, () => {
+          requirePermission(perm)(req, res, () => {
+            nextCalled = true;
+          });
+        });
+        return { statusCode, payload, nextCalled, req };
+      };
+
+      const aAnalytics = await invokeChain('VIEW_ANALYTICS');
+      assert.equal(aAnalytics.nextCalled, true);
+      assert.equal(aAnalytics.req.adminPermissions.viewAnalytics, true);
+
+      const aBan = await invokeChain('BAN_USERS');
+      assert.equal(aBan.nextCalled, false);
+      assert.equal(aBan.statusCode, 403);
+
+      adminRow = { user_id: USER_ID_A, role: 'SUPPORT_ADMIN', is_active: true };
+      const sReply = await invokeChain('MANAGE_SUPPORT_TICKETS');
+      assert.equal(sReply.nextCalled, true);
+
+      const sConfig = await invokeChain('MANAGE_PLATFORM_CONFIG');
+      assert.equal(sConfig.nextCalled, false);
+      assert.equal(sConfig.statusCode, 403);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
+    }
+  });
 });
+
 

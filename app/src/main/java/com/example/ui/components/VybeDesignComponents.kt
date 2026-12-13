@@ -349,6 +349,7 @@ fun VybeWorkspaceTopBar(
   onNotificationsClick: () -> Unit,
   onProfileClick: () -> Unit,
   onSearchClick: (() -> Unit)? = null,
+  growEnabled: Boolean = true,
   modifier: Modifier = Modifier
 ) {
   val palette = LocalVybePalette.current
@@ -371,11 +372,13 @@ fun VybeWorkspaceTopBar(
           testTag = "vybe_header_brand_logo"
         )
 
-        VybeModeSwitch(
-          currentMode = experienceMode,
-          onModeChange = onModeChange,
-          modifier = Modifier.align(Alignment.Center)
-        )
+        if (growEnabled) {
+          VybeModeSwitch(
+            currentMode = experienceMode,
+            onModeChange = onModeChange,
+            modifier = Modifier.align(Alignment.Center)
+          )
+        }
 
         Row(
           verticalAlignment = Alignment.CenterVertically,

@@ -786,8 +786,17 @@ export interface OpportunityApplication {
 }
 
 // -------------------------------------------------------------
-// Platform Config & Super Admin Types
+// Platform Config & VYBE Command Center Types
 // -------------------------------------------------------------
+export interface PlatformSafetyLimits {
+  maxPostLength: number;
+  maxMediaPerPost: number;
+  maxReportsBeforeAutoHide: number;
+  newAccountCooldownMinutes: number;
+}
+
+export type RegistrationMode = 'OPEN' | 'INVITE_ONLY' | 'CLOSED';
+
 export interface PlatformConfigState {
   storiesEnabled: boolean;
   circlesEnabled: boolean;
@@ -797,9 +806,32 @@ export interface PlatformConfigState {
   voiceRoomsEnabled: boolean;
   crossedPathsEnabled: boolean;
   timeCapsulesEnabled: boolean;
+  unfilteredEnabled: boolean;
+  whatNextEnabled: boolean;
+  doubleTakeEnabled: boolean;
+  liveStreamEnabled: boolean;
+  voiceCallsEnabled: boolean;
+  spiritualModeEnabled: boolean;
   maintenanceMode: boolean;
   maintenanceBanner: string;
+  maintenanceMessage: string;
+  announcementBanner: string;
+  announcementActive: boolean;
+  announcementLink: string;
+  communityGuidelinesUrl: string;
+  minAndroidVersionCode: number;
+  latestAndroidVersionCode: number;
+  forceUpdateUrl: string;
+  registrationMode: RegistrationMode;
+  safetyLimits: PlatformSafetyLimits;
 }
+
+export const DEFAULT_PLATFORM_SAFETY_LIMITS: PlatformSafetyLimits = {
+  maxPostLength: 2000,
+  maxMediaPerPost: 10,
+  maxReportsBeforeAutoHide: 5,
+  newAccountCooldownMinutes: 0
+};
 
 export const DEFAULT_PLATFORM_CONFIG: PlatformConfigState = {
   storiesEnabled: true,
@@ -810,8 +842,74 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfigState = {
   voiceRoomsEnabled: true,
   crossedPathsEnabled: true,
   timeCapsulesEnabled: true,
+  unfilteredEnabled: true,
+  whatNextEnabled: true,
+  doubleTakeEnabled: true,
+  liveStreamEnabled: true,
+  voiceCallsEnabled: true,
+  spiritualModeEnabled: true,
   maintenanceMode: false,
-  maintenanceBanner: ''
+  maintenanceBanner: '',
+  maintenanceMessage: "VYBE is undergoing scheduled performance upgrades. We'll be back shortly!",
+  announcementBanner: 'Welcome to VYBE 2.0 — Meaningful connections, Circles & GROW.',
+  announcementActive: false,
+  announcementLink: '',
+  communityGuidelinesUrl: 'https://vybeonline.netlify.app/community-guidelines',
+  minAndroidVersionCode: 1,
+  latestAndroidVersionCode: 1,
+  forceUpdateUrl: '',
+  registrationMode: 'OPEN',
+  safetyLimits: { ...DEFAULT_PLATFORM_SAFETY_LIMITS }
+};
+
+export interface AdminCapabilities {
+  viewDashboard: boolean;
+  viewAnalytics: boolean;
+  viewAuditLogs: boolean;
+  exportData: boolean;
+  moderateContent: boolean;
+  resolveReports: boolean;
+  moderateCircles: boolean;
+  moderateGrow: boolean;
+  moderateExperiences: boolean;
+  manageAudio: boolean;
+  suspendUsers: boolean;
+  banUsers: boolean;
+  grantBadges: boolean;
+  grantWorkerBadge: boolean;
+  manageVerifications: boolean;
+  manageBusinesses: boolean;
+  manageSupportTickets: boolean;
+  reviewAppeals: boolean;
+  manageStaff: boolean;
+  managePlatformConfig: boolean;
+  sendBroadcastPush: boolean;
+  publishGrowPrograms: boolean;
+}
+
+export const DEFAULT_ADMIN_CAPABILITIES: AdminCapabilities = {
+  viewDashboard: false,
+  viewAnalytics: false,
+  viewAuditLogs: false,
+  exportData: false,
+  moderateContent: false,
+  resolveReports: false,
+  moderateCircles: false,
+  moderateGrow: false,
+  moderateExperiences: false,
+  manageAudio: false,
+  suspendUsers: false,
+  banUsers: false,
+  grantBadges: false,
+  grantWorkerBadge: false,
+  manageVerifications: false,
+  manageBusinesses: false,
+  manageSupportTickets: false,
+  reviewAppeals: false,
+  manageStaff: false,
+  managePlatformConfig: false,
+  sendBroadcastPush: false,
+  publishGrowPrograms: false
 };
 
 export interface AdminDashboardMetrics {
@@ -826,19 +924,193 @@ export interface AdminDashboardMetrics {
   newUsers7d: number;
   suspendedUsers: number;
   bannedUsers: number;
+  verifiedUsers?: number;
+  vipUsers?: number;
+  officialUsers?: number;
   totalPosts: number;
+  unfilteredPosts?: number;
   totalStories: number;
   totalComments: number;
   totalLikes: number;
+  totalSaves?: number;
   totalMessages: number;
   totalCircles: number;
+  circlePosts?: number;
   totalPrograms: number;
   totalProjects: number;
   totalOpportunities: number;
+  totalApplications?: number;
+  audioTracksCount?: number;
   activeDevices: number;
+  totalReports?: number;
   pendingReports: number;
   openReports: number;
   pendingVerifications: number;
+  circleReportsOpen?: number;
+  opportunityReportsOpen?: number;
+  openTickets?: number;
+  pendingAppeals?: number;
+  businessPending?: number;
+  liveRoomsCount?: number;
+  pollsCount?: number;
+  capsulesCount?: number;
+  doubleTakesCount?: number;
+  crossedPathsCount?: number;
+}
+
+export interface AdminAnalyticsPoint {
+  date: string;
+  signups: number;
+  activeUsers: number;
+  posts: number;
+  reports: number;
+  tickets: number;
+  applications: number;
+}
+
+export interface AdminUserHistory {
+  userId: string;
+  moderationActions: Array<{
+    id: string;
+    action_type: string;
+    reason?: string;
+    duration_hours?: number | null;
+    expires_at?: string | null;
+    is_active?: boolean;
+    created_at: string;
+  }>;
+  appeals: ModerationAppealItem[];
+  tickets: SupportTicketItem[];
+  reportsAgainst: Array<{
+    id: string;
+    target_type: string;
+    reason: string;
+    status: string;
+    admin_notes?: string;
+    created_at: string;
+  }>;
+}
+
+export interface BusinessApplicationItem {
+  id: string;
+  ownerId: string;
+  businessName: string;
+  category: string;
+  gstinOrRegNumber?: string;
+  description?: string;
+  city?: string;
+  fullAddress?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  verificationStatus: 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'MORE_INFO_REQUIRED';
+  verificationNotes?: string;
+  approvedAt?: string;
+  createdAt: string;
+  ownerUsername?: string;
+  ownerDisplayName?: string;
+  ownerAvatarUrl?: string;
+}
+
+export type SupportTicketCategory =
+  | 'GENERAL'
+  | 'ACCOUNT'
+  | 'BUG'
+  | 'SAFETY'
+  | 'APPEAL'
+  | 'BILLING'
+  | 'CREATOR'
+  | 'BUSINESS';
+
+export type SupportTicketPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+
+export type SupportTicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_USER' | 'RESOLVED' | 'CLOSED';
+
+export interface SupportTicketMessageItem {
+  id: string;
+  ticketId: string;
+  senderId: string;
+  isStaffReply: boolean;
+  message: string;
+  createdAt: string;
+}
+
+export interface SupportTicketItem {
+  id: string;
+  userId: string;
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  subject: string;
+  description: string;
+  status: SupportTicketStatus;
+  assignedTo?: string | null;
+  resolutionNotes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string | null;
+  username?: string;
+  displayName?: string;
+  avatarUrl?: string;
+  messages: SupportTicketMessageItem[];
+}
+
+export type ModerationAppealTargetType = 'ACCOUNT' | 'POST' | 'CIRCLE' | 'COMMENT';
+export type ModerationAppealStatus = 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+
+export interface ModerationAppealItem {
+  id: string;
+  userId: string;
+  targetType: ModerationAppealTargetType;
+  targetId: string;
+  reason: string;
+  evidenceUrl?: string | null;
+  status: ModerationAppealStatus;
+  decisionNotes?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  username?: string;
+  displayName?: string;
+  avatarUrl?: string;
+  isBanned?: boolean;
+  isSuspended?: boolean;
+}
+
+export type CampaignAudienceType =
+  | 'ALL_USERS'
+  | 'TARGET_USER'
+  | 'ROLE_SEGMENT'
+  | 'VERIFIED_CREATORS'
+  | 'VIP_MEMBERS'
+  | 'BUSINESS_SHOPS';
+
+export interface NotificationCampaignItem {
+  id: string;
+  createdBy?: string | null;
+  creatorEmail?: string;
+  title: string;
+  message: string;
+  audienceType: CampaignAudienceType;
+  audienceFilter?: Record<string, any>;
+  destination: string;
+  targetId?: string | null;
+  channel: string;
+  targetedCount: number;
+  deliveredCount: number;
+  failedCount: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminExperiencesSnapshot {
+  featureFlags: Record<string, boolean>;
+  unload: { activeRooms: any[]; totalActiveRooms: number };
+  unfiltered: { snapshotsCount: number };
+  whatNext: { polls: any[]; totalActivePolls: number };
+  timeCapsule: { capsules: any[]; sealedCount: number };
+  doubleTake: { prompts: any[]; activePromptsCount: number; dailyPrompt?: string | null };
+  crossedPaths: { signalsCount: number };
+  stories: { recentStories: any[]; totalActiveStories: number };
 }
 
 export type AdminStaffRole = 'OWNER_ADMIN' | 'SUPER_ADMIN' | 'ADMIN' | 'MODERATOR' | 'SUPPORT_ADMIN' | 'ANALYST';
@@ -847,8 +1119,10 @@ export interface AdminStaffMember {
   userId: string;
   role: AdminStaffRole;
   isActive: boolean;
+  email?: string;
   username?: string;
   displayName?: string;
   avatarUrl?: string;
   createdAtIso?: string;
 }
+

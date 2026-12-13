@@ -30,7 +30,10 @@ data class AdminReport(
   val reason: String,
   val timestamp: String,
   val status: ReportStatus = ReportStatus.PENDING,
-  val severity: String = "Medium"
+  val severity: String = "Medium",
+  val rawTargetType: String = targetType.name,
+  val rawStatus: String = status.name,
+  val adminNotes: String? = null
 )
 
 enum class NotificationType {
@@ -164,7 +167,84 @@ data class AdminDashboardStats(
   val storageUsageMb: Float = 0f,
   val apiErrorCount24h: Int = 0,
   val backendStatus: String = "UNCONFIGURED",
-  val realtimeLatencyMs: Int = 0
+  val realtimeLatencyMs: Int = 0,
+  val openTickets: Int = 0,
+  val pendingAppeals: Int = 0,
+  val pendingVerifications: Int = 0,
+  val businessPending: Int = 0,
+  val suspendedUsers: Int = 0,
+  val bannedUsers: Int = 0,
+  val totalCircles: Int = 0,
+  val totalPrograms: Int = 0,
+  val activeDevices: Int = 0
+)
+
+data class PlatformSafetyLimits(
+  val maxPostLength: Int = 2000,
+  val maxMediaPerPost: Int = 10,
+  val maxReportsBeforeAutoHide: Int = 5,
+  val newAccountCooldownMinutes: Int = 0
+)
+
+data class PlatformConfig(
+  val storiesEnabled: Boolean = true,
+  val circlesEnabled: Boolean = true,
+  val growEnabled: Boolean = true,
+  val opportunitiesEnabled: Boolean = true,
+  val directMessagesEnabled: Boolean = true,
+  val voiceRoomsEnabled: Boolean = true,
+  val crossedPathsEnabled: Boolean = true,
+  val timeCapsulesEnabled: Boolean = true,
+  val unfilteredEnabled: Boolean = true,
+  val whatNextEnabled: Boolean = true,
+  val doubleTakeEnabled: Boolean = true,
+  val liveStreamEnabled: Boolean = true,
+  val voiceCallsEnabled: Boolean = true,
+  val spiritualModeEnabled: Boolean = true,
+  val maintenanceMode: Boolean = false,
+  val maintenanceMessage: String = "VYBE is undergoing scheduled performance upgrades. We'll be back shortly!",
+  val announcementBanner: String = "",
+  val announcementActive: Boolean = false,
+  val announcementLink: String = "",
+  val communityGuidelinesUrl: String = "https://vybeonline.netlify.app/community-guidelines",
+  val minAndroidVersionCode: Int = 1,
+  val latestAndroidVersionCode: Int = 1,
+  val forceUpdateUrl: String = "",
+  val registrationMode: String = "OPEN",
+  val safetyLimits: PlatformSafetyLimits = PlatformSafetyLimits()
+)
+
+data class AdminCapabilities(
+  val viewDashboard: Boolean = false,
+  val viewAnalytics: Boolean = false,
+  val viewAuditLogs: Boolean = false,
+  val exportData: Boolean = false,
+  val moderateContent: Boolean = false,
+  val resolveReports: Boolean = false,
+  val moderateCircles: Boolean = false,
+  val moderateGrow: Boolean = false,
+  val moderateExperiences: Boolean = false,
+  val manageAudio: Boolean = false,
+  val suspendUsers: Boolean = false,
+  val banUsers: Boolean = false,
+  val grantBadges: Boolean = false,
+  val grantWorkerBadge: Boolean = false,
+  val manageVerifications: Boolean = false,
+  val manageBusinesses: Boolean = false,
+  val manageSupportTickets: Boolean = false,
+  val reviewAppeals: Boolean = false,
+  val manageStaff: Boolean = false,
+  val managePlatformConfig: Boolean = false,
+  val sendBroadcastPush: Boolean = false,
+  val publishGrowPrograms: Boolean = false
+)
+
+data class AdminIdentityInfo(
+  val isAdmin: Boolean = false,
+  val isOwner: Boolean = false,
+  val role: String = "USER",
+  val email: String = "",
+  val permissions: AdminCapabilities = AdminCapabilities()
 )
 
 data class LicensedMusicTrack(

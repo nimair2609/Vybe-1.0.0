@@ -958,6 +958,9 @@ class SupabaseRepository {
       badgeDisplayStatus = p.badgeDisplayStatus?.takeIf { it.isNotBlank() && it != "null" } ?: "ACCEPTED",
       badgeType = p.badgeType?.takeIf { it.isNotBlank() && it != "null" },
       isDeactivated = p.isDeactivated ?: false,
+      isSuspended = p.isSuspended ?: false,
+      suspendedUntilIso = p.suspendedUntil?.takeIf { it.isNotBlank() && it != "null" },
+      isBanned = p.isBanned ?: false,
       isPrivate = p.isPrivateAccount ?: false,
       messagePrivacy = p.messagePrivacy ?: "EVERYONE",
       livePulse = parsedPulse,
@@ -4337,6 +4340,823 @@ class SupabaseRepository {
       }
     } catch (_: Exception) {
       emptyList()
+    }
+  }
+
+  // =========================================================================
+  // VYBE COMMAND CENTER: PLATFORM CONFIG, RBAC, MODERATION, SUPPORT & APPEALS
+  // =========================================================================
+
+  private fun anyToBool(value: Any?, default: Boolean = true): Boolean {
+    return when (value) {
+      is Boolean -> value
+      is Number -> value.toInt() != 0
+      is String -> value.equals("true", ignoreCase = true) || value == "1"
+      else -> default
+    }
+  }
+
+  private fun anyToInt(value: Any?, default: Int = 0): Int {
+    return when (value) {
+      is Number -> value.toInt()
+      is String -> value.toIntOrNull() ?: default
+      else -> default
+    }
+  }
+
+  private fun deriveCapabilitiesForRole(role: String): com.example.data.model.AdminCapabilities {
+    return when (role.trim().uppercase()) {
+      "OWNER_ADMIN", "SUPER_ADMIN" -> com.example.data.model.AdminCapabilities(
+        viewDashboard = true, viewAnalytics = true, viewAuditLogs = true, exportData = true,
+        moderateContent = true, resolveReports = true, moderateCircles = true, moderateGrow = true,
+        moderateExperiences = true, manageAudio = true, suspendUsers = true, banUsers = true,
+        grantBadges = true, grantWorkerBadge = true, manageVerifications = true, manageBusinesses = true,
+        manageSupportTickets = true, reviewAppeals = true, manageStaff = true,
+        managePlatformConfig = true, sendBroadcastPush = true, publishGrowPrograms = true
+      )
+      "ADMIN", "MODERATOR" -> com.example.data.model.AdminCapabilities(
+        viewDashboard = true, viewAnalytics = true, viewAuditLogs = true,
+        moderateContent = true, resolveReports = true, moderateCircles = true, moderateGrow = true,
+        moderateExperiences = true, manageAudio = true, suspendUsers = true, grantBadges = true,
+        manageVerifications = true, reviewAppeals = true
+      )
+      "SUPPORT_ADMIN" -> com.example.data.model.AdminCapabilities(
+        viewDashboard = true, manageSupportTickets = true, reviewAppeals = true,
+        manageBusinesses = true, manageVerifications = true
+      )
+      "ANALYST" -> com.example.data.model.AdminCapabilities(
+        viewDashboard = true, viewAnalytics = true, viewAuditLogs = true, exportData = true
+      )
+      else -> com.example.data.model.AdminCapabilities()
+    }
+  }
+
+  suspend fun fetchPlatformConfigRemote(accessToken: String? = null): com.example.data.model.PlatformConfig? = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext null
+    try {
+      val authHeader = authHeaderFor(accessToken)
+      val resp = SupabaseNetworkClient.restApi.getPlatformConfig(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader
+      )
+      if (!resp.isSuccessful) return@withContext null
+      val row = resp.body()?.firstOrNull() ?: return@withContext null
+      val flags = row.featureFlags.orEmpty()
+      val safety = row.safetyLimits.orEmpty()
+      fun pickFlag(vararg keys: String, default: Boolean = true): Boolean {
+        for (k in keys) {
+          if (flags.containsKey(k)) return anyToBool(flags[k], default)
+        }
+        return default
+      }
+      val regRaw = (row.registrationMode ?: "OPEN").trim().uppercase()
+      val regMode = if (regRaw in setOf("OPEN", "INVITE_ONLY", "CLOSED")) regRaw else "OPEN"
+      com.example.data.model.PlatformConfig(
+        storiesEnabled = pickFlag("stories2", "stories_enabled", "stories"),
+        circlesEnabled = pickFlag("growthCircles", "circles_enabled", "circles"),
+        growEnabled = pickFlag("growEcosystem", "grow_enabled", "grow"),
+        opportunitiesEnabled = pickFlag("opportunitiesEnabled", "opportunities_enabled", "growEcosystem"),
+        directMessagesEnabled = pickFlag("directMessagesEnabled", "direct_messages_enabled", "directMessages"),
+        voiceRoomsEnabled = pickFlag("unloadRooms", "unload", "voice_rooms_enabled"),
+        crossedPathsEnabled = pickFlag("crossedPaths", "crossed_paths", "crossed_paths_enabled"),
+        timeCapsulesEnabled = pickFlag("timeCapsules", "time_capsule", "time_capsules_enabled"),
+        unfilteredEnabled = pickFlag("unfiltered", "unfilteredEnabled"),
+        whatNextEnabled = pickFlag("what_next", "whatNextEnabled"),
+        doubleTakeEnabled = pickFlag("double_take", "doubleTakeEnabled"),
+        liveStreamEnabled = pickFlag("live_stream", "liveStreamEnabled"),
+        voiceCallsEnabled = pickFlag("voice_calls", "voiceCallsEnabled"),
+        spiritualModeEnabled = pickFlag("spiritualMode", "spiritualModeEnabled"),
+        maintenanceMode = row.maintenanceMode ?: false,
+        maintenanceMessage = row.maintenanceMessage?.takeIf { it.isNotBlank() }
+          ?: "VYBE is undergoing scheduled performance upgrades. We'll be back shortly!",
+        announcementBanner = row.announcementBanner.orEmpty(),
+        announcementActive = row.announcementActive ?: false,
+        announcementLink = row.announcementLink.orEmpty(),
+        communityGuidelinesUrl = row.communityGuidelinesUrl?.takeIf { it.isNotBlank() }
+          ?: "https://vybeonline.netlify.app/community-guidelines",
+        minAndroidVersionCode = (row.minAndroidVersionCode ?: 1).coerceAtLeast(1),
+        latestAndroidVersionCode = (row.latestAndroidVersionCode ?: 1).coerceAtLeast(1),
+        forceUpdateUrl = row.forceUpdateUrl.orEmpty(),
+        registrationMode = regMode,
+        safetyLimits = com.example.data.model.PlatformSafetyLimits(
+          maxPostLength = anyToInt(safety["maxPostLength"], 2000).coerceAtLeast(100),
+          maxMediaPerPost = anyToInt(safety["maxMediaPerPost"], 10).coerceIn(1, 20),
+          maxReportsBeforeAutoHide = anyToInt(safety["maxReportsBeforeAutoHide"], 5).coerceAtLeast(1),
+          newAccountCooldownMinutes = anyToInt(safety["newAccountCooldownMinutes"], 0).coerceAtLeast(0)
+        )
+      )
+    } catch (e: Exception) {
+      Log.w(TAG, "fetchPlatformConfigRemote error: ${e.message}")
+      null
+    }
+  }
+
+  suspend fun savePlatformConfigRemote(
+    adminId: String,
+    config: com.example.data.model.PlatformConfig,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.failure(Exception("Supabase backend is not configured."))
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Owner Admin authentication required."))
+    try {
+      val flags = mapOf(
+        "stories2" to config.storiesEnabled,
+        "growthCircles" to config.circlesEnabled,
+        "growEcosystem" to config.growEnabled,
+        "opportunitiesEnabled" to config.opportunitiesEnabled,
+        "directMessagesEnabled" to config.directMessagesEnabled,
+        "unload" to config.voiceRoomsEnabled,
+        "unloadRooms" to config.voiceRoomsEnabled,
+        "crossed_paths" to config.crossedPathsEnabled,
+        "crossedPaths" to config.crossedPathsEnabled,
+        "time_capsule" to config.timeCapsulesEnabled,
+        "timeCapsules" to config.timeCapsulesEnabled,
+        "unfiltered" to config.unfilteredEnabled,
+        "what_next" to config.whatNextEnabled,
+        "double_take" to config.doubleTakeEnabled,
+        "live_stream" to config.liveStreamEnabled,
+        "voice_calls" to config.voiceCallsEnabled,
+        "spiritualMode" to config.spiritualModeEnabled
+      )
+      val safety = mapOf(
+        "maxPostLength" to config.safetyLimits.maxPostLength,
+        "maxMediaPerPost" to config.safetyLimits.maxMediaPerPost,
+        "maxReportsBeforeAutoHide" to config.safetyLimits.maxReportsBeforeAutoHide,
+        "newAccountCooldownMinutes" to config.safetyLimits.newAccountCooldownMinutes
+      )
+      val resp = SupabaseNetworkClient.restApi.upsertPlatformConfig(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        body = SupabasePlatformConfigUpsertDto(
+          id = 1,
+          featureFlags = flags,
+          maintenanceMode = config.maintenanceMode,
+          maintenanceMessage = config.maintenanceMessage.trim(),
+          announcementBanner = config.announcementBanner.trim(),
+          announcementActive = config.announcementActive,
+          announcementLink = config.announcementLink.trim(),
+          communityGuidelinesUrl = config.communityGuidelinesUrl.trim(),
+          minAndroidVersionCode = config.minAndroidVersionCode.coerceAtLeast(1),
+          latestAndroidVersionCode = config.latestAndroidVersionCode.coerceAtLeast(1),
+          forceUpdateUrl = config.forceUpdateUrl.trim(),
+          registrationMode = config.registrationMode.trim().uppercase().let {
+            if (it in setOf("OPEN", "INVITE_ONLY", "CLOSED")) it else "OPEN"
+          },
+          safetyLimits = safety,
+          updatedBy = adminId.takeIf { it.isNotBlank() },
+          updatedAt = TimestampUtils.currentIsoTimestamp()
+        )
+      )
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Owner Admin permission required to update configuration.")))
+      }
+      try {
+        SupabaseNetworkClient.restApi.writeAdminAuditLogRpc(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          request = SupabaseRpcWriteAuditLogRequest(
+            action = "PLATFORM_CONFIG_UPDATED",
+            targetType = "PLATFORM_CONFIG",
+            targetId = "1",
+            details = mapOf(
+              "maintenanceMode" to config.maintenanceMode,
+              "registrationMode" to config.registrationMode,
+              "growEnabled" to config.growEnabled,
+              "announcementActive" to config.announcementActive
+            )
+          )
+        )
+      } catch (_: Exception) {}
+      Result.success(Unit)
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Failed to update platform configuration.")))
+    }
+  }
+
+  suspend fun fetchAdminIdentityRemote(accessToken: String? = null): com.example.data.model.AdminIdentityInfo? = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext null
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext null
+    try {
+      val resp = SupabaseNetworkClient.restApi.getMyAdminRoleRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader
+      )
+      if (!resp.isSuccessful) return@withContext null
+      val body = resp.body() ?: return@withContext null
+      val isAdmin = anyToBool(body["is_admin"], false)
+      val role = (body["role"]?.toString() ?: if (isAdmin) "MODERATOR" else "USER").trim().uppercase()
+      val isOwner = anyToBool(body["is_owner"], role == "OWNER_ADMIN" || role == "SUPER_ADMIN")
+      val email = body["email"]?.toString().orEmpty()
+      val rawPerms = (body["permissions"] as? Map<*, *>).orEmpty()
+      val defaults = deriveCapabilitiesForRole(role)
+      val perms = if (rawPerms.isEmpty()) {
+        defaults
+      } else {
+        com.example.data.model.AdminCapabilities(
+          viewDashboard = anyToBool(rawPerms["viewDashboard"], defaults.viewDashboard),
+          viewAnalytics = anyToBool(rawPerms["viewAnalytics"], defaults.viewAnalytics),
+          viewAuditLogs = anyToBool(rawPerms["viewAuditLogs"], defaults.viewAuditLogs),
+          exportData = anyToBool(rawPerms["exportData"], defaults.exportData),
+          moderateContent = anyToBool(rawPerms["moderateContent"], defaults.moderateContent),
+          resolveReports = anyToBool(rawPerms["resolveReports"], defaults.resolveReports),
+          moderateCircles = anyToBool(rawPerms["moderateCircles"], defaults.moderateCircles),
+          moderateGrow = anyToBool(rawPerms["moderateGrow"], defaults.moderateGrow),
+          moderateExperiences = anyToBool(rawPerms["moderateExperiences"], defaults.moderateExperiences),
+          manageAudio = anyToBool(rawPerms["manageAudio"], defaults.manageAudio),
+          suspendUsers = anyToBool(rawPerms["suspendUsers"], defaults.suspendUsers),
+          banUsers = anyToBool(rawPerms["banUsers"], defaults.banUsers),
+          grantBadges = anyToBool(rawPerms["grantBadges"], defaults.grantBadges),
+          grantWorkerBadge = anyToBool(rawPerms["grantWorkerBadge"], defaults.grantWorkerBadge),
+          manageVerifications = anyToBool(rawPerms["manageVerifications"], defaults.manageVerifications),
+          manageBusinesses = anyToBool(rawPerms["manageBusinesses"], defaults.manageBusinesses),
+          manageSupportTickets = anyToBool(rawPerms["manageSupportTickets"], defaults.manageSupportTickets),
+          reviewAppeals = anyToBool(rawPerms["reviewAppeals"], defaults.reviewAppeals),
+          manageStaff = anyToBool(rawPerms["manageStaff"], defaults.manageStaff),
+          managePlatformConfig = anyToBool(rawPerms["managePlatformConfig"], defaults.managePlatformConfig),
+          sendBroadcastPush = anyToBool(rawPerms["sendBroadcastPush"], defaults.sendBroadcastPush),
+          publishGrowPrograms = anyToBool(rawPerms["publishGrowPrograms"], defaults.publishGrowPrograms)
+        )
+      }
+      com.example.data.model.AdminIdentityInfo(
+        isAdmin = isAdmin,
+        isOwner = isOwner,
+        role = role,
+        email = email,
+        permissions = perms
+      )
+    } catch (e: Exception) {
+      Log.w(TAG, "fetchAdminIdentityRemote error: ${e.message}")
+      null
+    }
+  }
+
+  suspend fun fetchAdminDashboardMetricsRemote(accessToken: String? = null): com.example.data.model.AdminDashboardStats? = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext null
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext null
+    try {
+      val resp = SupabaseNetworkClient.restApi.getAdminDashboardMetricsRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader
+      )
+      if (!resp.isSuccessful) return@withContext null
+      val raw = resp.body() ?: return@withContext null
+      val statsMap = (raw["stats"] as? Map<*, *>) ?: raw
+      val users = (statsMap["users"] as? Map<*, *>).orEmpty()
+      val content = (statsMap["content"] as? Map<*, *>).orEmpty()
+      val mod = (statsMap["moderation"] as? Map<*, *>).orEmpty()
+      val eco = (statsMap["ecosystem"] as? Map<*, *>).orEmpty()
+      val push = (statsMap["push"] as? Map<*, *>).orEmpty()
+
+      com.example.data.model.AdminDashboardStats(
+        totalUsers = anyToInt(users["total"] ?: statsMap["total_users"]),
+        activeUsers24h = anyToInt(users["dau"] ?: statsMap["dau_users"]),
+        activeUsers7d = anyToInt(users["wau"] ?: statsMap["wau_users"]),
+        totalPosts = anyToInt(content["totalPosts"] ?: statsMap["total_posts"]),
+        totalStories = anyToInt(content["stories"] ?: statsMap["total_stories"]),
+        totalCommunities = anyToInt(eco["circles"] ?: statsMap["total_circles"]),
+        verifiedCreators = anyToInt(users["verified"] ?: 0),
+        pendingReports = anyToInt(mod["pendingReports"] ?: statsMap["pending_reports"]),
+        backendStatus = "OPERATIONAL",
+        openTickets = anyToInt(mod["openTickets"]),
+        pendingAppeals = anyToInt(mod["pendingAppeals"]),
+        pendingVerifications = anyToInt(mod["verificationPending"]),
+        businessPending = anyToInt(mod["businessPending"]),
+        suspendedUsers = anyToInt(users["suspended"]),
+        bannedUsers = anyToInt(users["banned"]),
+        totalCircles = anyToInt(eco["circles"]),
+        totalPrograms = anyToInt(eco["growthPrograms"]),
+        activeDevices = anyToInt(push["activeDevices"])
+      )
+    } catch (e: Exception) {
+      Log.w(TAG, "fetchAdminDashboardMetricsRemote error: ${e.message}")
+      null
+    }
+  }
+
+  suspend fun fetchAdminReportsRemote(accessToken: String? = null): Result<List<com.example.data.model.AdminReport>> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(emptyList())
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext Result.success(emptyList())
+    try {
+      var resp = SupabaseNetworkClient.restApi.getAdminReports(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader
+      )
+      if (!resp.isSuccessful) {
+        resp = SupabaseNetworkClient.restApi.getAdminReports(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          select = "*"
+        )
+      }
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception("Unable to load reports (${resp.code()})."))
+      }
+      val mapped = resp.body().orEmpty().map { dto ->
+        val rawType = (dto.targetType ?: "POST").trim().uppercase()
+        val parsedType = when {
+          rawType.contains("REEL") -> com.example.data.model.ReportTargetType.REEL
+          rawType.contains("STORY") -> com.example.data.model.ReportTargetType.STORY
+          rawType.contains("COMMENT") -> com.example.data.model.ReportTargetType.COMMENT
+          rawType.contains("ROOM") -> com.example.data.model.ReportTargetType.ROOM
+          rawType.contains("COMMUNITY") || rawType.contains("CIRCLE") -> com.example.data.model.ReportTargetType.COMMUNITY_POST
+          rawType.contains("USER") || rawType.contains("PROFILE") -> com.example.data.model.ReportTargetType.USER_PROFILE
+          rawType.contains("SHOP") -> com.example.data.model.ReportTargetType.SHOP_REVIEW
+          rawType.contains("CROSSED") -> com.example.data.model.ReportTargetType.CROSSED_PATHS_MESSAGE
+          else -> com.example.data.model.ReportTargetType.POST
+        }
+        val rawStatus = (dto.status ?: "OPEN").trim().uppercase()
+        val parsedStatus = when (rawStatus) {
+          "RESOLVED", "ACTION_TAKEN" -> com.example.data.model.ReportStatus.ACTION_TAKEN
+          "DISMISSED" -> com.example.data.model.ReportStatus.DISMISSED
+          "INVESTIGATING" -> com.example.data.model.ReportStatus.INVESTIGATING
+          else -> com.example.data.model.ReportStatus.PENDING
+        }
+        val reporterName = dto.profiles?.username ?: dto.reporterId?.take(8) ?: "member"
+        com.example.data.model.AdminReport(
+          id = dto.id,
+          targetType = parsedType,
+          targetId = dto.targetId.orEmpty(),
+          summaryText = dto.adminNotes?.takeIf { it.isNotBlank() } ?: "Target ${rawType}: ${dto.targetId.orEmpty()}",
+          reportedByUsername = reporterName,
+          reportedUser = dto.targetId?.take(12).orEmpty(),
+          reason = dto.reason?.ifBlank { "Community guideline flag" } ?: "Community guideline flag",
+          timestamp = TimestampUtils.formatRelative(dto.createdAt, "Recently"),
+          status = parsedStatus,
+          severity = if (rawStatus == "OPEN" && (dto.reason.orEmpty().contains("harass", true) || dto.reason.orEmpty().contains("abuse", true))) "High" else "Medium",
+          rawTargetType = rawType,
+          rawStatus = rawStatus,
+          adminNotes = dto.adminNotes
+        )
+      }
+      Result.success(mapped)
+    } catch (e: Exception) {
+      Result.failure(e)
+    }
+  }
+
+  suspend fun adminResolveReportRemote(
+    reportId: String,
+    status: String,
+    notes: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Admin authentication required."))
+    try {
+      val resp = SupabaseNetworkClient.restApi.adminResolveReportRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        request = SupabaseRpcAdminResolveReportRequest(
+          reportId = reportId,
+          status = status,
+          notes = notes?.trim()?.takeIf { it.isNotBlank() }
+        )
+      )
+      if (resp.isSuccessful) Result.success(Unit)
+      else Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Unable to resolve report.")))
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error resolving report.")))
+    }
+  }
+
+  suspend fun adminModerateContentRemote(
+    postId: String,
+    action: String,
+    reason: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Admin authentication required."))
+    try {
+      val resp = SupabaseNetworkClient.restApi.adminModerateContentRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        request = SupabaseRpcAdminModerateContentRequest(
+          postId = postId,
+          action = action.trim().uppercase(),
+          reason = reason?.trim()?.takeIf { it.isNotBlank() }
+        )
+      )
+      if (resp.isSuccessful) Result.success(Unit)
+      else Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Content moderation failed.")))
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error moderating content.")))
+    }
+  }
+
+  suspend fun adminSetUserStatusRemote(
+    targetUserId: String,
+    action: String,
+    reason: String? = null,
+    durationHours: Int = 24,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Admin authentication required."))
+    try {
+      val resp = SupabaseNetworkClient.restApi.adminSetUserStatusRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        request = SupabaseRpcAdminSetUserStatusRequest(
+          targetUserId = targetUserId,
+          action = action.trim().uppercase(),
+          reason = reason?.trim()?.takeIf { it.isNotBlank() },
+          durationHours = durationHours.coerceIn(1, 8760)
+        )
+      )
+      if (resp.isSuccessful) Result.success(Unit)
+      else Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "User moderation action failed.")))
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error updating user moderation status.")))
+    }
+  }
+
+  suspend fun fetchAdminBusinessApplicationsRemote(accessToken: String? = null): Result<List<com.example.data.model.BusinessApplication>> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(emptyList())
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext Result.success(emptyList())
+    try {
+      val resp = SupabaseNetworkClient.restApi.getAdminBusinessProfiles(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader
+      )
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception("Unable to load commercial applications (${resp.code()})."))
+      }
+      val mapped = resp.body().orEmpty().map { dto ->
+        val statusEnum = try {
+          com.example.data.model.BusinessVerificationStatus.valueOf((dto.verificationStatus ?: "PENDING").trim().uppercase())
+        } catch (_: Exception) {
+          com.example.data.model.BusinessVerificationStatus.PENDING
+        }
+        com.example.data.model.BusinessApplication(
+          id = dto.id,
+          ownerId = dto.ownerId,
+          businessName = dto.businessName?.ifBlank { "VYBE Business" } ?: "VYBE Business",
+          category = dto.category?.ifBlank { "Local Business" } ?: "Local Business",
+          registrationNumberOrGst = dto.gstNumber.orEmpty(),
+          contactEmail = dto.contactEmail.orEmpty(),
+          contactPhone = dto.contactPhone.orEmpty(),
+          address = dto.fullAddress?.ifBlank { dto.city.orEmpty() } ?: dto.city.orEmpty(),
+          status = statusEnum,
+          submittedAt = TimestampUtils.formatRelative(dto.createdAt, "Recently"),
+          reviewerNotes = dto.verificationNotes
+        )
+      }
+      Result.success(mapped)
+    } catch (e: Exception) {
+      Result.failure(e)
+    }
+  }
+
+  suspend fun adminReviewBusinessApplicationRemote(
+    businessId: String,
+    status: String,
+    notes: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Admin authentication required."))
+    try {
+      val resp = SupabaseNetworkClient.restApi.adminReviewBusinessApplicationRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        request = SupabaseRpcAdminReviewBusinessRequest(
+          businessId = businessId,
+          status = status.trim().uppercase(),
+          notes = notes?.trim()?.takeIf { it.isNotBlank() }
+        )
+      )
+      if (resp.isSuccessful) Result.success(Unit)
+      else Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Business verification update failed.")))
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error reviewing business application.")))
+    }
+  }
+
+  private fun mapSupportTicketDto(dto: SupabaseSupportTicketDto): com.example.data.model.SupportTicket {
+    val msgs = dto.messages.orEmpty()
+      .sortedBy { it.createdAt.orEmpty() }
+      .map { m ->
+        com.example.data.model.SupportTicketMessage(
+          id = m.id,
+          ticketId = m.ticketId,
+          senderId = m.senderId.orEmpty(),
+          isStaffReply = m.isStaffReply ?: false,
+          message = m.message.orEmpty(),
+          createdAt = TimestampUtils.formatRelative(m.createdAt, "Recently")
+        )
+      }
+    val latestStaffReply = msgs.lastOrNull { it.isStaffReply }?.message ?: dto.resolutionNotes
+    return com.example.data.model.SupportTicket(
+      id = dto.id,
+      userId = dto.userId,
+      category = (dto.category ?: "GENERAL").trim().uppercase(),
+      priority = (dto.priority ?: "NORMAL").trim().uppercase(),
+      subject = dto.subject.orEmpty(),
+      message = dto.description.orEmpty(),
+      status = (dto.status ?: "OPEN").trim().uppercase(),
+      createdAt = TimestampUtils.formatRelative(dto.createdAt, "Recently"),
+      createdAtIso = dto.createdAt,
+      resolutionNotes = dto.resolutionNotes,
+      agentResponse = latestStaffReply,
+      username = dto.user?.username.orEmpty(),
+      displayName = dto.user?.displayName.orEmpty(),
+      messages = msgs
+    )
+  }
+
+  suspend fun fetchSupportTicketsRemote(
+    userIdOnly: String? = null,
+    accessToken: String? = null
+  ): Result<List<com.example.data.model.SupportTicket>> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(emptyList())
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext Result.success(emptyList())
+    try {
+      var resp = SupabaseNetworkClient.restApi.getSupportTickets(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        userIdFilter = userIdOnly?.takeIf { it.isNotBlank() }?.let { "eq.$it" }
+      )
+      if (!resp.isSuccessful) {
+        resp = SupabaseNetworkClient.restApi.getSupportTickets(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          userIdFilter = userIdOnly?.takeIf { it.isNotBlank() }?.let { "eq.$it" },
+          select = "*"
+        )
+      }
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception("Unable to load support tickets (${resp.code()})."))
+      }
+      Result.success(resp.body().orEmpty().map { mapSupportTicketDto(it) })
+    } catch (e: Exception) {
+      Result.failure(e)
+    }
+  }
+
+  suspend fun createSupportTicketRemote(
+    userId: String,
+    category: String,
+    priority: String,
+    subject: String,
+    description: String,
+    accessToken: String? = null
+  ): Result<com.example.data.model.SupportTicket> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.failure(Exception("Supabase backend is not configured."))
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Please sign in to submit a support ticket."))
+    val mappedCat = when (category.trim().uppercase()) {
+      "GENERAL", "ACCOUNT", "BUG", "SAFETY", "APPEAL", "BILLING", "CREATOR", "BUSINESS" -> category.trim().uppercase()
+      else -> when {
+        category.contains("Account", true) || category.contains("Verification", true) -> "ACCOUNT"
+        category.contains("Privacy", true) || category.contains("Safety", true) -> "SAFETY"
+        category.contains("Bug", true) -> "BUG"
+        category.contains("Creator", true) -> "CREATOR"
+        category.contains("Business", true) -> "BUSINESS"
+        category.contains("Appeal", true) -> "APPEAL"
+        else -> "GENERAL"
+      }
+    }
+    val mappedPriority = priority.trim().uppercase().let {
+      if (it in setOf("LOW", "NORMAL", "HIGH", "URGENT")) it else "NORMAL"
+    }
+    try {
+      val resp = SupabaseNetworkClient.restApi.insertSupportTicket(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        body = SupabaseSupportTicketInsertDto(
+          userId = userId,
+          category = mappedCat,
+          priority = mappedPriority,
+          subject = subject.trim(),
+          description = description.trim(),
+          status = "OPEN"
+        )
+      )
+      if (resp.isSuccessful) {
+        val created = resp.body()?.firstOrNull()?.let { mapSupportTicketDto(it) }
+          ?: return@withContext Result.failure(Exception("Empty support ticket response."))
+        Result.success(created)
+      } else {
+        Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Could not create support ticket.")))
+      }
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error creating support ticket.")))
+    }
+  }
+
+  suspend fun replySupportTicketRemote(
+    ticketId: String,
+    senderId: String,
+    message: String,
+    isStaffReply: Boolean,
+    nextStatus: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Authentication required."))
+    try {
+      val resp = SupabaseNetworkClient.restApi.insertSupportTicketMessage(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        body = SupabaseSupportTicketMessageInsertDto(
+          ticketId = ticketId,
+          senderId = senderId,
+          isStaffReply = isStaffReply,
+          message = message.trim()
+        )
+      )
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Could not send ticket reply.")))
+      }
+      if (isStaffReply) {
+        val targetStatus = nextStatus?.trim()?.uppercase()?.takeIf {
+          it in setOf("OPEN", "IN_PROGRESS", "WAITING_USER", "RESOLVED", "CLOSED")
+        } ?: "WAITING_USER"
+        SupabaseNetworkClient.restApi.patchSupportTicket(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          idFilter = "eq.$ticketId",
+          patch = SupabaseSupportTicketPatchDto(
+            status = targetStatus,
+            assignedTo = senderId,
+            updatedAt = TimestampUtils.currentIsoTimestamp(),
+            resolvedAt = if (targetStatus == "RESOLVED" || targetStatus == "CLOSED") TimestampUtils.currentIsoTimestamp() else null
+          )
+        )
+        try {
+          SupabaseNetworkClient.restApi.writeAdminAuditLogRpc(
+            apiKey = SupabaseConfig.supabaseAnonKey,
+            authHeader = authHeader,
+            request = SupabaseRpcWriteAuditLogRequest(
+              action = "SUPPORT_TICKET_REPLIED",
+              targetType = "SUPPORT_TICKETS",
+              targetId = ticketId,
+              details = mapOf("status" to targetStatus)
+            )
+          )
+        } catch (_: Exception) {}
+      }
+      Result.success(Unit)
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error sending reply.")))
+    }
+  }
+
+  suspend fun updateSupportTicketStatusRemote(
+    ticketId: String,
+    status: String,
+    resolutionNotes: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Admin authentication required."))
+    val cleanStatus = status.trim().uppercase().let {
+      if (it in setOf("OPEN", "IN_PROGRESS", "WAITING_USER", "RESOLVED", "CLOSED")) it else "IN_PROGRESS"
+    }
+    try {
+      val resp = SupabaseNetworkClient.restApi.patchSupportTicket(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        idFilter = "eq.$ticketId",
+        patch = SupabaseSupportTicketPatchDto(
+          status = cleanStatus,
+          resolutionNotes = resolutionNotes?.trim()?.takeIf { it.isNotBlank() },
+          updatedAt = TimestampUtils.currentIsoTimestamp(),
+          resolvedAt = if (cleanStatus == "RESOLVED" || cleanStatus == "CLOSED") TimestampUtils.currentIsoTimestamp() else null
+        )
+      )
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Could not update ticket status.")))
+      }
+      try {
+        SupabaseNetworkClient.restApi.writeAdminAuditLogRpc(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          request = SupabaseRpcWriteAuditLogRequest(
+            action = "TICKET_$cleanStatus",
+            targetType = "SUPPORT_TICKETS",
+            targetId = ticketId,
+            details = mapOf("resolutionNotes" to resolutionNotes.orEmpty())
+          )
+        )
+      } catch (_: Exception) {}
+      Result.success(Unit)
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error updating ticket.")))
+    }
+  }
+
+  suspend fun fetchModerationAppealsRemote(
+    userIdOnly: String? = null,
+    accessToken: String? = null
+  ): Result<List<com.example.data.model.ModerationAppeal>> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(emptyList())
+    val authHeader = authHeaderFor(accessToken) ?: return@withContext Result.success(emptyList())
+    try {
+      var resp = SupabaseNetworkClient.restApi.getModerationAppeals(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        userIdFilter = userIdOnly?.takeIf { it.isNotBlank() }?.let { "eq.$it" }
+      )
+      if (!resp.isSuccessful) {
+        resp = SupabaseNetworkClient.restApi.getModerationAppeals(
+          apiKey = SupabaseConfig.supabaseAnonKey,
+          authHeader = authHeader,
+          userIdFilter = userIdOnly?.takeIf { it.isNotBlank() }?.let { "eq.$it" },
+          select = "*"
+        )
+      }
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(Exception("Unable to load moderation appeals (${resp.code()})."))
+      }
+      val mapped = resp.body().orEmpty().map { dto ->
+        com.example.data.model.ModerationAppeal(
+          id = dto.id,
+          userId = dto.userId,
+          targetType = (dto.targetType ?: "ACCOUNT").trim().uppercase(),
+          targetId = dto.targetId.orEmpty(),
+          reason = dto.reason.orEmpty(),
+          evidenceUrl = dto.evidenceUrl,
+          status = (dto.status ?: "PENDING").trim().uppercase(),
+          decisionNotes = dto.decisionNotes,
+          createdAt = TimestampUtils.formatRelative(dto.createdAt, "Recently"),
+          username = dto.user?.username.orEmpty(),
+          displayName = dto.user?.displayName.orEmpty(),
+          isBanned = dto.user?.isBanned ?: false,
+          isSuspended = dto.user?.isSuspended ?: false
+        )
+      }
+      Result.success(mapped)
+    } catch (e: Exception) {
+      Result.failure(e)
+    }
+  }
+
+  suspend fun submitModerationAppealRemote(
+    userId: String,
+    targetType: String,
+    targetId: String,
+    reason: String,
+    evidenceUrl: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.failure(Exception("Supabase backend is not configured."))
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Please sign in to submit an appeal."))
+    val cleanTargetType = targetType.trim().uppercase().let {
+      if (it in setOf("ACCOUNT", "POST", "CIRCLE", "COMMENT")) it else "ACCOUNT"
+    }
+    try {
+      val resp = SupabaseNetworkClient.restApi.insertModerationAppeal(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        body = SupabaseModerationAppealInsertDto(
+          userId = userId,
+          targetType = cleanTargetType,
+          targetId = targetId.trim().ifBlank { userId },
+          reason = reason.trim(),
+          evidenceUrl = evidenceUrl?.trim()?.takeIf { it.isNotBlank() },
+          status = "PENDING"
+        )
+      )
+      if (resp.isSuccessful) Result.success(Unit)
+      else Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Could not submit appeal.")))
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error submitting appeal.")))
+    }
+  }
+
+  suspend fun adminReviewAppealRemote(
+    appealId: String,
+    decision: String,
+    notes: String? = null,
+    accessToken: String? = null
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    if (!isConfigured) return@withContext Result.success(Unit)
+    val authHeader = authHeaderFor(accessToken)
+      ?: return@withContext Result.failure(Exception("Admin authentication required."))
+    try {
+      val resp = SupabaseNetworkClient.restApi.adminReviewAppealRpc(
+        apiKey = SupabaseConfig.supabaseAnonKey,
+        authHeader = authHeader,
+        request = SupabaseRpcAdminReviewAppealRequest(
+          appealId = appealId,
+          decision = decision.trim().uppercase(),
+          notes = notes?.trim()?.takeIf { it.isNotBlank() }
+        )
+      )
+      if (resp.isSuccessful) Result.success(Unit)
+      else Result.failure(Exception(parseErrorMessage(resp.errorBody()?.string().orEmpty(), "Appeal review failed.")))
+    } catch (e: Exception) {
+      Result.failure(Exception(friendlyNetworkMessage(e, "Network error reviewing appeal.")))
     }
   }
 

@@ -5,11 +5,15 @@ export type AdminSectionId =
   | 'users'
   | 'staff'
   | 'verifications'
+  | 'businesses'
   | 'content'
+  | 'reports'
+  | 'support'
+  | 'appeals'
+  | 'experiences'
   | 'circles'
   | 'grow'
   | 'audio'
-  | 'reports'
   | 'broadcast'
   | 'diagnostics'
   | 'audit'
@@ -59,9 +63,9 @@ export interface SectionMetadata {
 
 export const ADMIN_SECTION_META: Record<AdminSectionId, SectionMetadata> = {
   overview: {
-    title: 'Dashboard Overview',
+    title: 'Command Overview',
     group: 'Overview',
-    subtitle: 'Live Supabase platform metrics, queue status, and infrastructure health',
+    subtitle: 'Live Supabase platform metrics, growth trends, and operational queues',
   },
   diagnostics: {
     title: 'Egress & System Health',
@@ -71,47 +75,67 @@ export const ADMIN_SECTION_META: Record<AdminSectionId, SectionMetadata> = {
   users: {
     title: 'Users Directory',
     group: 'User Management',
-    subtitle: 'Inspect profiles, manage official badges, and enforce account safety',
+    subtitle: 'Inspect profiles, user safety histories, official badges, and bulk enforcement',
   },
   staff: {
     title: 'Staff Roles & Access',
     group: 'User Management',
-    subtitle: 'Owner-gated assignment of moderator, support, analyst, and admin permissions',
+    subtitle: 'Owner-gated RBAC assignment for moderator, support, analyst, and admin teams',
   },
   verifications: {
     title: 'Verification Queue',
     group: 'User Management',
     subtitle: 'Review creator, VIP, business storefront, and staff badge requests',
   },
+  businesses: {
+    title: 'Business Applications',
+    group: 'User Management',
+    subtitle: 'Inspect GSTIN/registration details and approve or reject shop storefronts',
+  },
   content: {
-    title: 'Posts',
+    title: 'Posts & Media',
     group: 'Content & Safety',
-    subtitle: 'Inspect published posts and videos with archive or removal moderation',
-  },
-  circles: {
-    title: 'Circles Moderation',
-    group: 'Ecosystem',
-    subtitle: 'Oversee Growth Circles privacy modes, archives, and community reports',
-  },
-  grow: {
-    title: 'GROW 2.0 Moderation',
-    group: 'Ecosystem',
-    subtitle: 'Moderate Growth Programs, showcase projects, opportunities, and listing reports',
-  },
-  audio: {
-    title: 'Stories Audio Catalog',
-    group: 'Ecosystem',
-    subtitle: 'Manage verified audio tracks available in Stories 2.0 across web and Android',
+    subtitle: 'Inspect published posts and videos with archive, restore, or removal actions',
   },
   reports: {
     title: 'Safety Reports',
     group: 'Content & Safety',
     subtitle: 'Investigate community violation reports and take enforcement actions',
   },
+  support: {
+    title: 'Support & Grievance Desk',
+    group: 'Content & Safety',
+    subtitle: 'Triage user tickets, manage priorities, and reply directly to user threads',
+  },
+  appeals: {
+    title: 'Moderation Appeals',
+    group: 'Content & Safety',
+    subtitle: 'Review account and content appeals with instant restore or rejection workflow',
+  },
+  experiences: {
+    title: 'Experiences Moderation',
+    group: 'Ecosystem',
+    subtitle: 'Manage active Unload rooms, What Next polls, Double Takes, Capsules & Stories',
+  },
+  circles: {
+    title: 'Circles Moderation',
+    group: 'Ecosystem',
+    subtitle: 'Oversee Growth Circles verification, archives, and community safety reports',
+  },
+  grow: {
+    title: 'GROW 2.0 Moderation',
+    group: 'Ecosystem',
+    subtitle: 'Moderate Growth Programs, showcase projects, opportunities, and reports',
+  },
+  audio: {
+    title: 'Stories Audio Catalog',
+    group: 'Ecosystem',
+    subtitle: 'Manage verified audio tracks available in Stories 2.0 across web and Android',
+  },
   broadcast: {
-    title: 'Push Broadcasts',
+    title: 'Push Broadcasts & Campaigns',
     group: 'Communication',
-    subtitle: 'Send platform-wide announcements across active web and Android sessions',
+    subtitle: 'Send targeted or platform-wide announcements and audit campaign delivery',
   },
   audit: {
     title: 'Audit Logs',
@@ -121,6 +145,6 @@ export const ADMIN_SECTION_META: Record<AdminSectionId, SectionMetadata> = {
   settings: {
     title: 'Platform Controls',
     group: 'System',
-    subtitle: 'Experience feature flags and live environment diagnostics',
+    subtitle: 'Live feature flags, maintenance mode, banners, Android versioning & limits',
   },
 };

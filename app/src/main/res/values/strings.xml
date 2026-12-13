@@ -7,5 +7,22 @@
     <string name="project_id" translatable="false">vybe-1c966</string>
     <string name="default_web_client_id" translatable="false">675799521050-vybe.apps.googleusercontent.com</string>
     <string name="google_api_key" translatable="false">AIzaSyAx9TH2g8SaMMvsDyozinT_w1jHQIskAmU</string>
+
+    <!-- VYBE Command Center & Platform Enforcement -->
+    <string name="maintenance_title">Scheduled Maintenance</string>
+    <string name="maintenance_refresh_cta">Refresh Status</string>
+    <string name="maintenance_sign_out_cta">Sign Out</string>
+    <string name="force_update_title">Update Required</string>
+    <string name="force_update_body">A newer version of VYBE is required to keep your account and experiences secure.</string>
+    <string name="force_update_cta">Update VYBE</string>
+    <string name="announcement_banner_tag">ANNOUNCEMENT</string>
+    <string name="support_tab_tickets">Tickets</string>
+    <string name="support_tab_appeals">Appeals</string>
+    <string name="appeal_submit_cta">Submit Appeal</string>
+    <string name="admin_overview_tab">Overview</string>
+    <string name="admin_support_tab">Support &amp; Appeals</string>
+    <string name="admin_controls_tab">Controls</string>
+    <string name="registration_closed_notice">New account registrations are currently paused by VYBE Administration.</string>
+    <string name="registration_invite_notice">VYBE is currently in Invite-Only registration mode.</string>
 </resources>
 

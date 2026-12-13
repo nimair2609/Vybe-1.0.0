@@ -81,7 +81,7 @@ const val PUBLIC_PROFILE_SELECT_COLUMNS =
   "id,username,display_name,first_name,last_name,bio,avatar_url,cover_url,is_email_verified,is_phone_verified,role,is_verified,is_vip,is_verified_public_figure,is_verified_business,is_worker,worker_badge_mandatory,vip_expires_at,badge_approval_status,badge_display_status,badge_type,is_deactivated,is_private_account,message_privacy,followers_count,following_count,posts_count,live_pulse,last_seen_at,created_at"
 
 const val EXTENDED_PUBLIC_PROFILE_SELECT_COLUMNS =
-  "$PUBLIC_PROFILE_SELECT_COLUMNS,location,website,interest_tags,pinned_post_ids,profile_views_count"
+  "$PUBLIC_PROFILE_SELECT_COLUMNS,location,website,interest_tags,pinned_post_ids,profile_views_count,is_suspended,is_banned,suspended_until"
 
 interface SupabaseRestApi {
   // --- PROFILES & SECURE IDENTIFIER RESOLUTION ---
@@ -1321,4 +1321,149 @@ interface SupabaseRestApi {
     @Query("order") order: String = "created_at.desc",
     @Query("limit") limit: Int = 50
   ): Response<List<SupabaseAuditLogDto>>
+
+  // --- VYBE COMMAND CENTER: PLATFORM CONFIG, RBAC, SUPPORT & APPEALS ---
+  @GET("platform_config")
+  suspend fun getPlatformConfig(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String? = null,
+    @Query("id") idFilter: String = "eq.1",
+    @Query("select") select: String = "id,feature_flags,maintenance_mode,maintenance_message,announcement_banner,announcement_active,announcement_link,community_guidelines_url,min_android_version_code,latest_android_version_code,force_update_url,registration_mode,safety_limits",
+    @Query("limit") limit: Int = 1
+  ): Response<List<SupabasePlatformConfigDto>>
+
+  @POST("platform_config")
+  suspend fun upsertPlatformConfig(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=representation",
+    @Query("on_conflict") onConflict: String = "id",
+    @Body body: SupabasePlatformConfigUpsertDto
+  ): Response<List<SupabasePlatformConfigDto>>
+
+  @POST("rpc/get_my_admin_role")
+  suspend fun getMyAdminRoleRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body empty: Map<String, String> = emptyMap()
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @POST("rpc/get_admin_dashboard_metrics")
+  suspend fun getAdminDashboardMetricsRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body empty: Map<String, String> = emptyMap()
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @GET("reports")
+  suspend fun getAdminReports(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Query("select") select: String = "id,reporter_id,target_type,target_id,reason,status,admin_notes,created_at,profiles:reporter_id($PUBLIC_PROFILE_SELECT_COLUMNS)",
+    @Query("order") order: String = "created_at.desc",
+    @Query("limit") limit: Int = 100
+  ): Response<List<SupabaseAdminReportRowDto>>
+
+  @GET("business_profiles")
+  suspend fun getAdminBusinessProfiles(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Query("select") select: String = "id,owner_id,business_name,category,gstin_or_registration_number,description,city,full_address,contact_phone,contact_email,verification_status,verification_notes,created_at",
+    @Query("order") order: String = "created_at.desc",
+    @Query("limit") limit: Int = 100
+  ): Response<List<SupabaseAdminBusinessProfileRowDto>>
+
+  @GET("support_tickets")
+  suspend fun getSupportTickets(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Query("user_id") userIdFilter: String? = null,
+    @Query("select") select: String = "id,user_id,category,priority,subject,description,status,assigned_to,resolution_notes,created_at,updated_at,user:user_id($PUBLIC_PROFILE_SELECT_COLUMNS),messages:support_ticket_messages(id,ticket_id,sender_id,is_staff_reply,message,created_at)",
+    @Query("order") order: String = "created_at.desc",
+    @Query("limit") limit: Int = 100
+  ): Response<List<SupabaseSupportTicketDto>>
+
+  @POST("support_tickets")
+  suspend fun insertSupportTicket(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Header("Prefer") prefer: String = "return=representation",
+    @Body body: SupabaseSupportTicketInsertDto
+  ): Response<List<SupabaseSupportTicketDto>>
+
+  @PATCH("support_tickets")
+  suspend fun patchSupportTicket(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Query("id") idFilter: String,
+    @Body patch: SupabaseSupportTicketPatchDto
+  ): Response<Unit>
+
+  @POST("support_ticket_messages")
+  suspend fun insertSupportTicketMessage(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Header("Prefer") prefer: String = "return=representation",
+    @Body body: SupabaseSupportTicketMessageInsertDto
+  ): Response<List<SupabaseSupportTicketMessageDto>>
+
+  @GET("moderation_appeals")
+  suspend fun getModerationAppeals(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Query("user_id") userIdFilter: String? = null,
+    @Query("select") select: String = "id,user_id,target_type,target_id,reason,evidence_url,status,decision_notes,reviewed_by,reviewed_at,created_at,user:user_id($EXTENDED_PUBLIC_PROFILE_SELECT_COLUMNS)",
+    @Query("order") order: String = "created_at.desc",
+    @Query("limit") limit: Int = 100
+  ): Response<List<SupabaseModerationAppealDto>>
+
+  @POST("moderation_appeals")
+  suspend fun insertModerationAppeal(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Header("Prefer") prefer: String = "return=representation",
+    @Body body: SupabaseModerationAppealInsertDto
+  ): Response<List<SupabaseModerationAppealDto>>
+
+  @POST("rpc/admin_set_user_status")
+  suspend fun adminSetUserStatusRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body request: SupabaseRpcAdminSetUserStatusRequest
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @POST("rpc/admin_moderate_content")
+  suspend fun adminModerateContentRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body request: SupabaseRpcAdminModerateContentRequest
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @POST("rpc/admin_resolve_report")
+  suspend fun adminResolveReportRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body request: SupabaseRpcAdminResolveReportRequest
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @POST("rpc/admin_review_appeal")
+  suspend fun adminReviewAppealRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body request: SupabaseRpcAdminReviewAppealRequest
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @POST("rpc/admin_review_business_application")
+  suspend fun adminReviewBusinessApplicationRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body request: SupabaseRpcAdminReviewBusinessRequest
+  ): Response<Map<String, @JvmSuppressWildcards Any?>>
+
+  @POST("rpc/write_admin_audit_log")
+  suspend fun writeAdminAuditLogRpc(
+    @Header("apikey") apiKey: String,
+    @Header("Authorization") authHeader: String,
+    @Body request: SupabaseRpcWriteAuditLogRequest
+  ): Response<Any?>
 }

@@ -148,6 +148,9 @@ fun AuthScreen(viewModel: VybeViewModel) {
 
   var statusMessage by remember { mutableStateOf<String?>(null) }
   val globalBanner by viewModel.uiBannerMessage.collectAsState()
+  val platformConfig by viewModel.platformConfig.collectAsState()
+  val isRegistrationClosed = platformConfig.registrationMode.equals("CLOSED", ignoreCase = true)
+  val isRegistrationInviteOnly = platformConfig.registrationMode.equals("INVITE_ONLY", ignoreCase = true)
 
   LaunchedEffect(globalBanner) {
     if (!globalBanner.isNullOrBlank()) {
@@ -306,6 +309,29 @@ fun AuthScreen(viewModel: VybeViewModel) {
             text = statusMessage ?: "",
             color = VybeOnlineGreen,
             style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(10.dp)
+          )
+        }
+      }
+
+      if (isRegisterMode && (isRegistrationClosed || isRegistrationInviteOnly)) {
+        Surface(
+          color = if (isRegistrationClosed) VybeDanger.copy(alpha = 0.16f) else VybeVerifiedGold.copy(alpha = 0.15f),
+          shape = RoundedCornerShape(8.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .testTag("auth_registration_gate_banner")
+        ) {
+          Text(
+            text = if (isRegistrationClosed) {
+              "New account registrations are currently paused by VYBE Administration. Existing members can still sign in."
+            } else {
+              "VYBE is currently in Invite-Only registration mode."
+            },
+            color = if (isRegistrationClosed) VybeDanger else VybeVerifiedGold,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(10.dp)
           )
         }
@@ -948,10 +974,15 @@ fun AuthScreen(viewModel: VybeViewModel) {
             Spacer(modifier = Modifier.height(18.dp))
 
             VybeGradientButton(
-              text = if (isLoading) "Creating Account..." else "Create Account & Join VYBE",
+              text = when {
+                isRegistrationClosed -> "Registrations Paused"
+                isLoading -> "Creating Account..."
+                else -> "Create Account & Join VYBE"
+              },
               isLoading = isLoading,
+              enabled = !isRegistrationClosed && !isLoading,
               onClick = {
-                if (isLoading) return@VybeGradientButton
+                if (isLoading || isRegistrationClosed) return@VybeGradientButton
                 attemptedRegisterSubmit = true
                 errorMessage = null
                 statusMessage = null

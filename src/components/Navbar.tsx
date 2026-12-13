@@ -17,8 +17,15 @@ export const Navbar: React.FC = () => {
     togglePlayAudio, themeMode, toggleThemeMode,
     appMode, setAppMode,
     selectedTab, setSelectedTab,
-    conversations, notifications
+    conversations, notifications,
+    platformConfig
   } = useVybe();
+
+  React.useEffect(() => {
+    if (!platformConfig.growEnabled && appMode === 'GROW') {
+      setAppMode('SOCIAL');
+    }
+  }, [platformConfig.growEnabled, appMode, setAppMode]);
 
   const [showMoodMenu, setShowMoodMenu] = useState(false);
   const moodMenuRef = useRef<HTMLDivElement | null>(null);
@@ -59,9 +66,11 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Center: Mode Switch (Social / Grow) matching Android VybeModeSwitch */}
-        <div className="flex items-center justify-center">
-          <VybeModeSwitch mode={appMode} onChange={setAppMode} compact />
-        </div>
+        {platformConfig.growEnabled && (
+          <div className="flex items-center justify-center">
+            <VybeModeSwitch mode={appMode} onChange={setAppMode} compact />
+          </div>
+        )}
 
         {/* Right: Search, Notifications Bell & Profile Avatar (+ subtle desktop utilities) */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -129,15 +138,17 @@ export const Navbar: React.FC = () => {
           )}
 
           {/* Spiritual Sanctuary (desktop only) */}
-          <button
-            type="button"
-            onClick={() => openModal('SPIRITUAL_MODE')}
-            aria-label="Spiritual Sanctuary"
-            title="Spiritual Sanctuary"
-            className="hidden md:flex w-9 h-9 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] items-center justify-center transition-colors"
-          >
-            <Feather className="w-4 h-4" />
-          </button>
+          {platformConfig.spiritualModeEnabled && (
+            <button
+              type="button"
+              onClick={() => openModal('SPIRITUAL_MODE')}
+              aria-label="Spiritual Sanctuary"
+              title="Spiritual Sanctuary"
+              className="hidden md:flex w-9 h-9 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] items-center justify-center transition-colors"
+            >
+              <Feather className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Theme Mode Toggle (desktop only) */}
           <button

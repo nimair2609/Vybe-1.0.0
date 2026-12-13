@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
   fetchLiveProfiles,
   fetchLivePosts,
   adminSignInWithPassword,
@@ -15,21 +13,44 @@ import {
   suspendUserInSupabase,
   recordAdminAuditLogToSupabase,
   fetchLiveAuditLogs,
+  fetchPlatformConfigPublic,
   LiveReportItem
 } from '../services/supabaseService';
 import {
+  assignAdminBadgeGateway,
+  downloadAdminCsvExport,
+  fetchAdminAnalyticsTimeseries,
+  fetchAdminBroadcastHistory,
+  fetchAdminBusinessApplications,
   fetchAdminIdentity,
-  fetchAdminOverviewStats
+  fetchAdminModerationAppeals,
+  fetchAdminOverviewStats,
+  fetchAdminSupportTickets,
+  saveAdminPlatformConfig,
+  sendAdminBroadcastCampaign
 } from '../services/adminExtendedService';
 import { vybeDiagnostics, DiagnosticsSummary } from '../utils/performanceDiagnostics';
-import { AdminDashboardMetrics, OfficialVybeBadge, Post, User } from '../types';
+import {
+  AdminAnalyticsPoint,
+  AdminCapabilities,
+  AdminDashboardMetrics,
+  CampaignAudienceType,
+  DEFAULT_ADMIN_CAPABILITIES,
+  DEFAULT_PLATFORM_CONFIG,
+  NotificationCampaignItem,
+  OfficialVybeBadge,
+  PlatformConfigState,
+  Post,
+  User
+} from '../types';
 import { VybeConfirmDialog, VybeToast } from '../components/VybeDesignSystem';
 import { AdminLoginScreen } from './AdminLoginScreen';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopBar } from './AdminTopBar';
 import { AdminManagementViews } from './AdminManagementViews';
-import { AdminFeatureFlagsState, AdminSystemViews } from './AdminSystemViews';
+import { AdminSystemViews } from './AdminSystemViews';
 import { AdminCommandSections } from './AdminCommandSections';
+import { AdminOperationsViews } from './AdminOperationsViews';
 import {
   AdminConfirmRequest,
   AdminSectionId,
@@ -87,18 +108,12 @@ export const AdminApp: React.FC = () => {
   const [configApiAvailable, setConfigApiAvailable] = useState<boolean>(false);
   const [adminRole, setAdminRole] = useState<string>('ADMIN');
   const [isOwnerAdmin, setIsOwnerAdmin] = useState<boolean>(false);
+  const [permissions, setPermissions] = useState<AdminCapabilities>({ ...DEFAULT_ADMIN_CAPABILITIES });
   const [overviewStats, setOverviewStats] = useState<AdminDashboardMetrics | null>(null);
-
-  const [featureFlags, setFeatureFlags] = useState<AdminFeatureFlagsState>({
-    unloadRooms: true,
-    crossedPaths: true,
-    timeCapsules: true,
-    spiritualMode: true,
-    growEcosystem: true,
-    growthCircles: true,
-    stories2: true,
-    maintenanceMode: false,
-  });
+  const [analyticsSeries, setAnalyticsSeries] = useState<AdminAnalyticsPoint[]>([]);
+  const [broadcastCampaigns, setBroadcastCampaigns] = useState<NotificationCampaignItem[]>([]);
+  const [platformConfig, setPlatformConfig] = useState<PlatformConfigState>({ ...DEFAULT_PLATFORM_CONFIG });
+  const [queueCounts, setQueueCounts] = useState({ businesses: 0, support: 0, appeals: 0 });
 
   // Feedback Toast & Confirm Dialog State
   const [toast, setToast] = useState<AdminToastState | null>(null);
@@ -145,30 +160,57 @@ export const AdminApp: React.FC = () => {
     [adminEmail]
   );
 
+  const refreshQueueCounts = useCallback(async () => {
+    try {
+      const [bizApps, tix, app] = await Promise.all([
+        fetchAdminBusinessApplications(),
+        fetchAdminSupportTickets(),
+        fetchAdminModerationAppeals(),
+      ]);
+      setQueueCounts({
+        businesses: bizApps.filter(b => b.verificationStatus === 'PENDING' || b.verificationStatus === 'MORE_INFO_REQUIRED').length,
+        support: tix.filter(t => t.status === 'OPEN' || t.status === 'IN_PROGRESS' || t.status === 'WAITING_USER').length,
+        appeals: app.filter(a => a.status === 'PENDING' || a.status === 'UNDER_REVIEW').length,
+      });
+    } catch {
+      // ignore background queue refresh errors
+    }
+  }, []);
+
   const loadPlatformData = useCallback(async (forceRefresh: boolean = false) => {
     setIsLoadingData(true);
     try {
-      const token = localStorage.getItem('vybe_admin_jwt') || '';
-      const [liveUsers, livePosts, liveVerifs, liveReports, liveAudits, healthOk, configRes, identity, metrics] =
-        await Promise.all([
-          fetchLiveProfiles({ forceRefresh }),
-          fetchLivePosts(undefined, { limit: 50, forceRefresh }),
-          fetchLiveVerificationRequests(),
-          fetchLiveReports(),
-          fetchLiveAuditLogs(),
-          fetch('/api/v1/health')
-            .then(r => r.ok)
-            .catch(() => false),
-          token
-            ? fetch('/api/v1/admin/platform-config', {
-                headers: { Authorization: `Bearer ${token}` },
-              })
-                .then(r => (r.ok ? r.json() : null))
-                .catch(() => null)
-            : Promise.resolve(null),
-          fetchAdminIdentity(),
-          fetchAdminOverviewStats(),
-        ]);
+      const [
+        liveUsers,
+        livePosts,
+        liveVerifs,
+        liveReports,
+        liveAudits,
+        healthOk,
+        liveConfig,
+        identity,
+        metrics,
+        series,
+        campaigns,
+        bizApps,
+        ticketsList,
+        appealsList,
+      ] = await Promise.all([
+        fetchLiveProfiles({ forceRefresh }),
+        fetchLivePosts(undefined, { limit: 50, forceRefresh }),
+        fetchLiveVerificationRequests(),
+        fetchLiveReports(),
+        fetchLiveAuditLogs(),
+        fetch('/api/v1/health').then(r => r.ok).catch(() => false),
+        fetchPlatformConfigPublic(),
+        fetchAdminIdentity(),
+        fetchAdminOverviewStats(),
+        fetchAdminAnalyticsTimeseries(14),
+        fetchAdminBroadcastHistory(),
+        fetchAdminBusinessApplications(),
+        fetchAdminSupportTickets(),
+        fetchAdminModerationAppeals(),
+      ]);
 
       setUsers(liveUsers || []);
       setPosts(livePosts || []);
@@ -199,26 +241,23 @@ export const AdminApp: React.FC = () => {
         }))
       );
       setApiHealthOk(Boolean(healthOk));
-      if (identity) {
+      setConfigApiAvailable(Boolean(healthOk));
+      if (liveConfig) {
+        setPlatformConfig(liveConfig);
+      }
+      if (identity && identity.ok) {
         setAdminRole(identity.role || 'ADMIN');
         setIsOwnerAdmin(Boolean(identity.isOwner));
+        setPermissions(identity.permissions);
       }
       setOverviewStats(metrics);
-      setConfigApiAvailable(Boolean(configRes?.featureFlags));
-      if (configRes?.featureFlags) {
-        const ff = configRes.featureFlags;
-        setFeatureFlags(prev => ({
-          ...prev,
-          unloadRooms: ff.unloadRooms ?? ff.unload ?? prev.unloadRooms,
-          crossedPaths: ff.crossedPaths ?? ff.crossed_paths ?? prev.crossedPaths,
-          timeCapsules: ff.timeCapsules ?? ff.time_capsule ?? prev.timeCapsules,
-          spiritualMode: ff.spiritualMode ?? prev.spiritualMode,
-          growEcosystem: ff.growEcosystem ?? prev.growEcosystem,
-          growthCircles: ff.growthCircles ?? prev.growthCircles,
-          stories2: ff.stories2 ?? prev.stories2,
-          maintenanceMode: configRes.config?.maintenanceMode ?? prev.maintenanceMode,
-        }));
-      }
+      setAnalyticsSeries(series || []);
+      setBroadcastCampaigns(campaigns || []);
+      setQueueCounts({
+        businesses: (bizApps || []).filter(b => b.verificationStatus === 'PENDING' || b.verificationStatus === 'MORE_INFO_REQUIRED').length,
+        support: (ticketsList || []).filter(t => t.status === 'OPEN' || t.status === 'IN_PROGRESS' || t.status === 'WAITING_USER').length,
+        appeals: (appealsList || []).filter(a => a.status === 'PENDING' || a.status === 'UNDER_REVIEW').length,
+      });
       setDiagnostics(vybeDiagnostics.getSummary());
     } catch (err) {
       console.warn('Admin data load notice:', err);
@@ -261,13 +300,8 @@ export const AdminApp: React.FC = () => {
     }
   };
 
-  const handleToggleBadge = async (userId: string, badge: OfficialVybeBadge) => {
-    const token = localStorage.getItem('vybe_admin_jwt') || '';
+  const handleToggleBadge = async (userId: string, badge: OfficialVybeBadge, vipExpiresAt?: string | null) => {
     const adminUserId = localStorage.getItem('vybe_admin_user_id') || '';
-    if (!token || !token.startsWith('eyJ')) {
-      showToast('Administrator session expired. Please sign in again.', 'error');
-      return;
-    }
     if (adminUserId && adminUserId.toLowerCase() === userId.toLowerCase()) {
       showToast('Self-assignment or revocation of badges is prohibited.', 'error');
       return;
@@ -278,68 +312,49 @@ export const AdminApp: React.FC = () => {
     const hasBadge = targetUser.badges.includes(badge);
     const nextGrant = !hasBadge;
 
-    const categoryMap: Record<OfficialVybeBadge, string> = {
-      VERIFIED_BLUE: 'VERIFIED',
-      VIP_GOLD: 'VIP',
-      WORKER_GREEN: 'WORKER',
-      SHOP_GOLD: 'SHOP',
-    };
+    const res = await assignAdminBadgeGateway({
+      userId,
+      badge,
+      grant: nextGrant,
+      vipExpiresAt: badge === 'VIP_GOLD' && nextGrant ? vipExpiresAt || null : null,
+      reason: 'Command Center badge update',
+    });
 
-    try {
-      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_assign_badge`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          p_target_user_id: userId,
-          p_badge_category: categoryMap[badge],
-          p_is_grant: nextGrant,
-          p_admin_id: adminUserId || null,
-          p_vip_expires_at: null,
-          p_reason: 'Admin portal badge update',
-          p_require_acceptance: false,
-          p_worker_mandatory: badge === 'WORKER_GREEN',
-        }),
-      });
-
-      if (!resp.ok) {
-        const errPayload = await resp.json().catch(() => ({}));
-        showToast(errPayload.message || errPayload.error || `Badge update rejected (${resp.status}).`, 'error');
-        return;
-      }
-
-      setUsers(prev =>
-        prev.map(u => {
-          if (u.id !== userId) return u;
-          const nextBadges = nextGrant
-            ? Array.from(new Set([...u.badges, badge]))
-            : u.badges.filter(b => b !== badge);
-          return {
-            ...u,
-            badges: nextBadges,
-            isVerified: badge === 'VERIFIED_BLUE' ? nextGrant : u.isVerified,
-            isVip: badge === 'VIP_GOLD' ? nextGrant : u.isVip,
-            isWorker: badge === 'WORKER_GREEN' ? nextGrant : u.isWorker,
-            isVerifiedBusiness: badge === 'SHOP_GOLD' ? nextGrant : u.isVerifiedBusiness,
-          };
-        })
-      );
-
-      recordAudit('BADGE_TOGGLE', userId, `${nextGrant ? 'Granted' : 'Revoked'} badge ${badge}`);
-      showToast(`${nextGrant ? 'Granted' : 'Revoked'} ${badge} for @${targetUser.username}.`, 'success');
-    } catch (err: any) {
-      showToast(err?.message || 'Network error updating badge.', 'error');
+    if (!res.ok) {
+      showToast(res.error || 'Badge update rejected.', 'error');
+      return;
     }
+
+    setUsers(prev =>
+      prev.map(u => {
+        if (u.id !== userId) return u;
+        const nextBadges = nextGrant
+          ? Array.from(new Set([...u.badges, badge]))
+          : u.badges.filter(b => b !== badge);
+        return {
+          ...u,
+          badges: nextBadges,
+          isVerified: badge === 'VERIFIED_BLUE' ? nextGrant : u.isVerified,
+          isVip: badge === 'VIP_GOLD' ? nextGrant : u.isVip,
+          isWorker: badge === 'WORKER_GREEN' ? nextGrant : u.isWorker,
+          isVerifiedBusiness: badge === 'SHOP_GOLD' ? nextGrant : u.isVerifiedBusiness,
+        };
+      })
+    );
+
+    recordAudit(
+      'BADGE_TOGGLE',
+      userId,
+      `${nextGrant ? 'Granted' : 'Revoked'} badge ${badge}${vipExpiresAt ? ` (expires ${vipExpiresAt})` : ''}`
+    );
+    showToast(`${nextGrant ? 'Granted' : 'Revoked'} ${badge} for @${targetUser.username}.`, 'success');
   };
 
   const handleModerateUser = async (user: User, action: 'SUSPEND' | 'BAN' | 'RESTORE') => {
     const res = await suspendUserInSupabase({
       userId: user.id,
       action,
-      reason: `Moderation action (${action}) via Admin Command Center`,
+      reason: `Moderation action (${action}) via Command Center`,
       durationHours: action === 'SUSPEND' ? 72 : undefined,
     });
     if (!res.ok) {
@@ -354,7 +369,7 @@ export const AdminApp: React.FC = () => {
     const res = await reviewVerificationRequestInSupabase({
       requestId: app.id,
       decision: 'APPROVED',
-      notes: `Approved ${app.badge} via VYBE Admin Command Center`,
+      notes: `Approved ${app.badge} via VYBE Command Center`,
     });
     if (!res.ok) {
       showToast(res.error || 'Failed approving verification request.', 'error');
@@ -444,71 +459,49 @@ export const AdminApp: React.FC = () => {
     showToast(`Account ${rep.targetId} suspended for 72h.`, 'success');
   };
 
-  const handleSendBroadcast = async (title: string, message: string): Promise<boolean> => {
-    const token = localStorage.getItem('vybe_admin_jwt') || '';
-    if (!token || !token.startsWith('eyJ')) {
-      showToast('Administrator session expired. Please sign in again.', 'error');
+  const handleSendCampaign = async (payload: {
+    title: string;
+    body: string;
+    audienceType: CampaignAudienceType;
+    targetUserId?: string;
+    destination?: string;
+  }): Promise<boolean> => {
+    const res = await sendAdminBroadcastCampaign(payload);
+    if (!res.ok) {
+      showToast(res.error || 'Push campaign failed.', 'error');
       return false;
     }
-    try {
-      const resp = await fetch('/api/v1/admin/broadcast-push', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ title, message }),
-      });
-      const payload = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        showToast(payload?.error || `Broadcast rejected (${resp.status}).`, 'error');
-        return false;
-      }
-      recordAudit('BROADCAST_SENT', 'ALL_USERS', `Title: "${title}"`);
-      showToast('System announcement dispatched.', 'success');
-      return true;
-    } catch (err: any) {
-      showToast(err?.message || 'Failed dispatching system broadcast.', 'error');
-      return false;
-    }
+    recordAudit('BROADCAST_SENT', payload.audienceType, `Title: "${payload.title}" → ${res.delivered ?? 0}/${res.totalDevices ?? 0} devices`);
+    showToast(`Campaign sent (${res.delivered ?? 0}/${res.totalDevices ?? 0} devices).`, 'success');
+    const history = await fetchAdminBroadcastHistory();
+    setBroadcastCampaigns(history);
+    return true;
   };
 
-  const handleToggleFeatureFlag = async (
-    key: keyof typeof featureFlags,
-    label: string,
-    nextEnabled: boolean
-  ) => {
-    const token = localStorage.getItem('vybe_admin_jwt') || '';
-    if (!token || !token.startsWith('eyJ')) {
-      showToast('Administrator session expired. Please sign in again.', 'error');
+  const handleSavePlatformConfig = async (nextConfig: PlatformConfigState): Promise<boolean> => {
+    const res = await saveAdminPlatformConfig(nextConfig);
+    if (!res.ok) {
+      showToast(res.error || 'Could not save platform controls.', 'error');
+      return false;
+    }
+    setPlatformConfig(nextConfig);
+    recordAudit(
+      'PLATFORM_CONFIG_UPDATED',
+      'platform_config',
+      `Updated controls (maintenance=${nextConfig.maintenanceMode}, reg=${nextConfig.registrationMode})`
+    );
+    showToast('Platform controls saved & synced.', 'success');
+    return true;
+  };
+
+  const handleExportCsv = async (type: 'users' | 'reports' | 'support-tickets' | 'audit-logs') => {
+    const res = await downloadAdminCsvExport(type);
+    if (!res.ok) {
+      showToast(res.error || `Failed exporting ${type} CSV.`, 'error');
       return;
     }
-    try {
-      const resp = await fetch('/api/v1/admin/experiences/toggle', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ experienceKey: key, enabled: nextEnabled }),
-      });
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        showToast(
-          err?.error ||
-            (resp.status === 404
-              ? 'Config toggle endpoint is unavailable on static Netlify Functions deploy.'
-              : `Feature toggle rejected (${resp.status}).`),
-          'error'
-        );
-        return;
-      }
-      setFeatureFlags(prev => ({ ...prev, [key]: nextEnabled }));
-      recordAudit('FLAG_TOGGLE', key, `Toggled ${label} to ${nextEnabled}`);
-      showToast(`Updated ${label}.`, 'success');
-    } catch (err: any) {
-      showToast(err?.message || 'Network error toggling feature flag.', 'error');
-    }
+    recordAudit('DATA_EXPORT_CSV', type, `Exported ${type} CSV snapshot`);
+    showToast(`Downloaded ${type} CSV.`, 'success');
   };
 
   if (!isAuthenticated) {
@@ -522,7 +515,8 @@ export const AdminApp: React.FC = () => {
     );
   }
 
-  const pendingQueueCount = verificationQueue.length + reports.length;
+  const pendingQueueCount =
+    verificationQueue.length + reports.length + queueCounts.businesses + queueCounts.support + queueCounts.appeals;
   const isManagementSection =
     activeSection === 'users' ||
     activeSection === 'verifications' ||
@@ -533,6 +527,11 @@ export const AdminApp: React.FC = () => {
     activeSection === 'circles' ||
     activeSection === 'grow' ||
     activeSection === 'audio';
+  const isOperationsSection =
+    activeSection === 'businesses' ||
+    activeSection === 'support' ||
+    activeSection === 'appeals' ||
+    activeSection === 'experiences';
 
   return (
     <div className="vybe-app-shell min-h-screen flex">
@@ -545,9 +544,13 @@ export const AdminApp: React.FC = () => {
         counts={{
           users: users.length,
           verifications: verificationQueue.length,
+          businesses: queueCounts.businesses,
           posts: posts.length,
           reports: reports.length,
+          support: queueCounts.support,
+          appeals: queueCounts.appeals,
         }}
+        permissions={permissions}
         adminEmail={adminEmail}
         adminRole={adminRole}
         isOwnerAdmin={isOwnerAdmin}
@@ -568,7 +571,17 @@ export const AdminApp: React.FC = () => {
           onToggleTheme={toggleTheme}
           pendingCount={pendingQueueCount}
           onJumpToPending={() =>
-            setActiveSection(verificationQueue.length > 0 ? 'verifications' : 'reports')
+            setActiveSection(
+              verificationQueue.length > 0
+                ? 'verifications'
+                : queueCounts.businesses > 0
+                  ? 'businesses'
+                  : reports.length > 0
+                    ? 'reports'
+                    : queueCounts.support > 0
+                      ? 'support'
+                      : 'appeals'
+            )
           }
         />
 
@@ -578,6 +591,7 @@ export const AdminApp: React.FC = () => {
               section={activeSection}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
+              permissions={permissions}
               users={users}
               posts={posts}
               verificationQueue={verificationQueue}
@@ -585,7 +599,7 @@ export const AdminApp: React.FC = () => {
               onToggleBadge={handleToggleBadge}
               onModerateUser={handleModerateUser}
               onInspectUser={(u) =>
-                recordAudit('USER_INSPECT', u.username, 'Inspected profile details')
+                recordAudit('USER_INSPECT', u.username, 'Inspected profile & safety history')
               }
               onApproveVerification={handleApproveVerification}
               onRejectVerification={handleRejectVerification}
@@ -600,16 +614,28 @@ export const AdminApp: React.FC = () => {
               section={activeSection}
               searchQuery={searchQuery}
               users={users}
+              permissions={permissions}
               isOwnerAdmin={isOwnerAdmin}
               adminRole={adminRole}
               onShowToast={showToast}
               onRecordAudit={recordAudit}
               requestConfirm={setConfirmState}
             />
+          ) : isOperationsSection ? (
+            <AdminOperationsViews
+              section={activeSection}
+              searchQuery={searchQuery}
+              permissions={permissions}
+              onShowToast={showToast}
+              onRecordAudit={recordAudit}
+              requestConfirm={setConfirmState}
+              onQueueCountsChanged={refreshQueueCounts}
+            />
           ) : (
             <AdminSystemViews
               section={activeSection as Extract<AdminSectionId, 'overview' | 'broadcast' | 'diagnostics' | 'audit' | 'settings'>}
               searchQuery={searchQuery}
+              permissions={permissions}
               users={users}
               posts={posts}
               verificationQueue={verificationQueue}
@@ -618,7 +644,9 @@ export const AdminApp: React.FC = () => {
               diagnostics={diagnostics}
               apiHealthOk={apiHealthOk}
               configApiAvailable={configApiAvailable}
-              featureFlags={featureFlags}
+              platformConfig={platformConfig}
+              analyticsSeries={analyticsSeries}
+              broadcastCampaigns={broadcastCampaigns}
               overviewStats={overviewStats}
               isOwnerAdmin={isOwnerAdmin}
               adminRole={adminRole}
@@ -629,8 +657,9 @@ export const AdminApp: React.FC = () => {
                 setDiagnostics(vybeDiagnostics.getSummary());
                 showToast('Diagnostics counters reset.', 'info');
               }}
-              onSendBroadcast={handleSendBroadcast}
-              onToggleFeatureFlag={handleToggleFeatureFlag}
+              onSendCampaign={handleSendCampaign}
+              onSavePlatformConfig={handleSavePlatformConfig}
+              onExportCsv={handleExportCsv}
               requestConfirm={setConfirmState}
             />
           )}

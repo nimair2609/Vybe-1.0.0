@@ -1,0 +1,38 @@
+{
+  "featureFlags": {
+    "unload": true,
+    "unfiltered": true,
+    "what_next": true,
+    "time_capsule": true,
+    "double_take": true,
+    "crossed_paths": true,
+    "live_stream": true,
+    "voice_calls": true,
+    "growEcosystem": true,
+    "growthCircles": true,
+    "stories2": true,
+    "unloadRooms": true,
+    "crossedPaths": true,
+    "timeCapsules": true,
+    "spiritualMode": true
+  },
+  "platformConfig": {
+    "maintenanceMode": false,
+    "maintenanceMessage": "VYBE is undergoing scheduled performance upgrades. We'll be back shortly!",
+    "announcementBanner": "Welcome to VYBE 2.0 — Meaningful connections, Circles & GROW.",
+    "announcementActive": false,
+    "announcementLink": "",
+    "communityGuidelinesUrl": "https://vybeonline.netlify.app/community-guidelines",
+    "minAndroidVersionCode": 12,
+    "latestAndroidVersionCode": 15,
+    "forceUpdateUrl": "",
+    "registrationMode": "OPEN",
+    "safetyLimits": {
+      "maxPostLength": 2000,
+      "maxMediaPerPost": 10,
+      "maxReportsBeforeAutoHide": 5,
+      "newAccountCooldownMinutes": 0,
+      "maxPostsPerHour": 20
+    }
+  }
+}

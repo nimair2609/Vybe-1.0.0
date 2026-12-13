@@ -2,10 +2,11 @@ import React, { useMemo, useState, useEffect } from 'react';
 import {
   Users, Award, FileText, AlertTriangle, Search, CheckCircle2, Check, X,
   Trash2, Archive, Eye, Ban, ShieldAlert, RotateCcw, ChevronLeft, ChevronRight,
-  MapPin, Calendar
+  MapPin, Calendar, History, Loader2, Lock
 } from 'lucide-react';
-import { OfficialVybeBadge, Post, User } from '../types';
+import { AdminCapabilities, AdminUserHistory, OfficialVybeBadge, Post, User } from '../types';
 import { LiveReportItem } from '../services/supabaseService';
+import { fetchAdminUserHistory } from '../services/adminExtendedService';
 import { OfficialBadge } from '../components/Badges';
 import { VybeAvatar } from '../components/OptimizedImage';
 import {
@@ -17,11 +18,12 @@ interface AdminManagementViewsProps {
   section: Extract<AdminSectionId, 'users' | 'verifications' | 'content' | 'reports'>;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  permissions: AdminCapabilities;
   users: User[];
   posts: Post[];
   verificationQueue: VerificationApp[];
   reports: LiveReportItem[];
-  onToggleBadge: (userId: string, badge: OfficialVybeBadge) => Promise<void> | void;
+  onToggleBadge: (userId: string, badge: OfficialVybeBadge, vipExpiresAt?: string | null) => Promise<void> | void;
   onModerateUser: (user: User, action: 'SUSPEND' | 'BAN' | 'RESTORE') => Promise<void> | void;
   onInspectUser: (user: User) => void;
   onApproveVerification: (app: VerificationApp) => Promise<void> | void;
@@ -37,6 +39,7 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
   section,
   searchQuery,
   onSearchChange,
+  permissions,
   users,
   posts,
   verificationQueue,
@@ -58,6 +61,11 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
   const [userPage, setUserPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [inspectedUser, setInspectedUser] = useState<User | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'PROFILE' | 'HISTORY'>('PROFILE');
+  const [userHistory, setUserHistory] = useState<AdminUserHistory | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [vipDurationDays, setVipDurationDays] = useState<string>('365');
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   // Verification / Content / Reports filters
   const [verifBadgeFilter, setVerifBadgeFilter] = useState<string>('ALL');
@@ -94,6 +102,26 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
     const start = (userPage - 1) * pageSize;
     return filteredUsers.slice(start, start + pageSize);
   }, [filteredUsers, userPage, pageSize]);
+
+  useEffect(() => {
+    if (!inspectedUser) {
+      setUserHistory(null);
+      setInspectorTab('PROFILE');
+      return;
+    }
+    let cancelled = false;
+    setLoadingHistory(true);
+    fetchAdminUserHistory(inspectedUser.id)
+      .then(hist => {
+        if (!cancelled) setUserHistory(hist);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingHistory(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inspectedUser]);
 
   const filteredVerifications = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -152,6 +180,26 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
     SHOP_GOLD: 'Shop Gold',
   };
 
+  const computeVipExpiryIso = (): string | null => {
+    const days = Number(vipDurationDays);
+    if (!Number.isFinite(days) || days <= 0) return null;
+    return new Date(Date.now() + days * 86400 * 1000).toISOString();
+  };
+
+  const toggleSelectUser = (userId: string) => {
+    setSelectedUserIds(prev => (prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]));
+  };
+
+  const toggleSelectAllOnPage = () => {
+    const pageIds = pagedUsers.map(u => u.id);
+    const allSelected = pageIds.length > 0 && pageIds.every(id => selectedUserIds.includes(id));
+    if (allSelected) {
+      setSelectedUserIds(prev => prev.filter(id => !pageIds.includes(id)));
+    } else {
+      setSelectedUserIds(prev => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
   if (section === 'users') {
     return (
       <div className="space-y-4 animate-fade-in">
@@ -186,6 +234,19 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
               />
             </div>
 
+            {permissions.grantBadges && (
+              <VybeSelect
+                aria-label="VIP Gold Duration"
+                value={vipDurationDays}
+                onChange={(e) => setVipDurationDays(e.target.value)}
+              >
+                <option value="30">VIP Grant: 30 Days</option>
+                <option value="90">VIP Grant: 90 Days</option>
+                <option value="365">VIP Grant: 1 Year</option>
+                <option value="0">VIP Grant: Lifetime</option>
+              </VybeSelect>
+            )}
+
             <VybeSelect
               aria-label="Sort users"
               value={userSort}
@@ -208,12 +269,81 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
           </div>
         </VybeCard>
 
+        {/* Bulk Moderation Bar */}
+        {permissions.suspendUsers && selectedUserIds.length > 0 && (
+          <div className="p-3 rounded-2xl bg-[var(--vybe-accent-soft)] border border-[var(--vybe-accent)]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-[var(--vybe-text)]">
+              {selectedUserIds.length} user{selectedUserIds.length === 1 ? '' : 's'} selected
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <VybeButton
+                variant="danger"
+                size="sm"
+                icon={ShieldAlert}
+                onClick={() =>
+                  requestConfirm({
+                    title: `Bulk Suspend ${selectedUserIds.length} Account(s)`,
+                    description: `Suspend ${selectedUserIds.length} selected account(s) for 72 hours?`,
+                    confirmLabel: 'Suspend Selected',
+                    tone: 'danger',
+                    onConfirm: async () => {
+                      const targets = users.filter(u => selectedUserIds.includes(u.id));
+                      for (const u of targets) {
+                        await onModerateUser(u, 'SUSPEND');
+                      }
+                      setSelectedUserIds([]);
+                    },
+                  })
+                }
+              >
+                Bulk Suspend 72h
+              </VybeButton>
+              <VybeButton
+                variant="success"
+                size="sm"
+                icon={RotateCcw}
+                onClick={() =>
+                  requestConfirm({
+                    title: `Bulk Restore ${selectedUserIds.length} Account(s)`,
+                    description: `Restore active status for ${selectedUserIds.length} selected account(s)?`,
+                    confirmLabel: 'Restore Selected',
+                    tone: 'primary',
+                    onConfirm: async () => {
+                      const targets = users.filter(u => selectedUserIds.includes(u.id));
+                      for (const u of targets) {
+                        await onModerateUser(u, 'RESTORE');
+                      }
+                      setSelectedUserIds([]);
+                    },
+                  })
+                }
+              >
+                Bulk Restore
+              </VybeButton>
+              <VybeButton variant="ghost" size="sm" onClick={() => setSelectedUserIds([])}>
+                Clear
+              </VybeButton>
+            </div>
+          </div>
+        )}
+
         {/* Table (Desktop) */}
         <VybeCard padding="none" className="overflow-hidden hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] font-semibold uppercase tracking-wider text-[10px] border-b border-[var(--vybe-border)]">
                 <tr>
+                  {permissions.suspendUsers && (
+                    <th className="py-3 pl-4 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all users on page"
+                        checked={pagedUsers.length > 0 && pagedUsers.every(u => selectedUserIds.includes(u.id))}
+                        onChange={toggleSelectAllOnPage}
+                        className="accent-[var(--vybe-accent)]"
+                      />
+                    </th>
+                  )}
                   <th className="py-3 px-4">Profile</th>
                   <th className="py-3 px-4">VYBE ID</th>
                   <th className="py-3 px-4">Presence & Pulse</th>
@@ -225,7 +355,7 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
               <tbody className="divide-y divide-[var(--vybe-border)]">
                 {pagedUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 px-4 text-center text-[var(--vybe-text-secondary)]">
+                    <td colSpan={permissions.suspendUsers ? 7 : 6} className="py-10 px-4 text-center text-[var(--vybe-text-secondary)]">
                       No profiles match the current filters.
                     </td>
                   </tr>
@@ -235,6 +365,17 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
                       key={u.id}
                       className="hover:bg-[var(--vybe-elevated)]/60 transition-colors"
                     >
+                      {permissions.suspendUsers && (
+                        <td className="py-3 pl-4 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select @${u.username}`}
+                            checked={selectedUserIds.includes(u.id)}
+                            onChange={() => toggleSelectUser(u.id)}
+                            className="accent-[var(--vybe-accent)]"
+                          />
+                        </td>
+                      )}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <VybeAvatar
@@ -272,20 +413,24 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
                         <div className="flex flex-wrap gap-1">
                           {(['VERIFIED_BLUE', 'VIP_GOLD', 'WORKER_GREEN', 'SHOP_GOLD'] as OfficialVybeBadge[]).map(b => {
                             const has = u.badges.includes(b);
+                            const canToggleThis =
+                              permissions.grantBadges && (b !== 'WORKER_GREEN' || permissions.grantWorkerBadge);
+                            const vipIso = b === 'VIP_GOLD' && !has ? computeVipExpiryIso() : null;
                             return (
                               <button
                                 key={b}
                                 type="button"
+                                disabled={!canToggleThis}
                                 onClick={() =>
                                   requestConfirm({
                                     title: `${has ? 'Revoke' : 'Grant'} ${badgeLabels[b]}`,
-                                    description: `Are you sure you want to ${has ? 'revoke' : 'grant'} the ${badgeLabels[b]} badge for @${u.username}? This invokes the audited admin_assign_badge RPC.`,
+                                    description: `Are you sure you want to ${has ? 'revoke' : 'grant'} the ${badgeLabels[b]} badge for @${u.username}${vipIso ? ` (expires ${new Date(vipIso).toLocaleDateString()})` : ''}?`,
                                     confirmLabel: has ? 'Revoke Badge' : 'Grant Badge',
                                     tone: has ? 'danger' : 'primary',
-                                    onConfirm: () => onToggleBadge(u.id, b),
+                                    onConfirm: () => onToggleBadge(u.id, b, vipIso),
                                   })
                                 }
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-colors border ${
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-colors border disabled:opacity-40 ${
                                   has
                                     ? 'bg-[var(--vybe-accent-soft)] text-[var(--vybe-accent)] border-[var(--vybe-accent)]/40'
                                     : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-muted)] border-[var(--vybe-border)] hover:text-[var(--vybe-text)]'
@@ -394,134 +539,239 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
           </div>
         </div>
 
-        {/* Profile Details Inspector Modal */}
+        {/* Profile Details + Safety History Inspector Modal */}
         <VybeModal
           open={Boolean(activeInspectedUser)}
           onClose={() => setInspectedUser(null)}
           title={activeInspectedUser ? `${activeInspectedUser.displayName}` : 'Profile Details'}
           subtitle={activeInspectedUser ? `@${activeInspectedUser.username} · ${activeInspectedUser.publicVybeId}` : ''}
-          maxWidthClass="max-w-lg"
+          maxWidthClass="max-w-xl"
         >
           {activeInspectedUser && (
             <div className="space-y-4 text-xs">
-              <div className="flex items-center gap-3.5">
-                <VybeAvatar
-                  src={activeInspectedUser.avatarUrl}
-                  name={activeInspectedUser.displayName}
-                  username={activeInspectedUser.username}
-                  size={64}
-                  className="w-16 h-16 rounded-2xl border border-[var(--vybe-border)]"
-                />
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {activeInspectedUser.badges.length > 0 ? (
-                      activeInspectedUser.badges.map(b => <OfficialBadge key={b} badge={b} size="md" />)
-                    ) : (
-                      <VybeStatusChip>Standard Member</VybeStatusChip>
-                    )}
-                    <VybeStatusChip tone={activeInspectedUser.isOnline ? 'success' : 'neutral'}>
-                      {activeInspectedUser.isOnline ? 'Online' : 'Offline'}
-                    </VybeStatusChip>
-                  </div>
-                  <p className="text-[var(--vybe-text-secondary)] font-mono text-[11px] break-all">
-                    UUID: {activeInspectedUser.id}
-                  </p>
-                </div>
+              <div className="flex gap-2 p-1 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('PROFILE')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                    inspectorTab === 'PROFILE'
+                      ? 'bg-[var(--vybe-accent)] text-white keep-white'
+                      : 'text-[var(--vybe-text-secondary)]'
+                  }`}
+                >
+                  Profile & Actions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('HISTORY')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    inspectorTab === 'HISTORY'
+                      ? 'bg-[var(--vybe-accent)] text-white keep-white'
+                      : 'text-[var(--vybe-text-secondary)]'
+                  }`}
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Safety History</span>
+                </button>
               </div>
 
-              {activeInspectedUser.bio && (
-                <div className="p-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]">
-                  {activeInspectedUser.bio}
+              {inspectorTab === 'PROFILE' ? (
+                <>
+                  <div className="flex items-center gap-3.5">
+                    <VybeAvatar
+                      src={activeInspectedUser.avatarUrl}
+                      name={activeInspectedUser.displayName}
+                      username={activeInspectedUser.username}
+                      size={64}
+                      className="w-16 h-16 rounded-2xl border border-[var(--vybe-border)]"
+                    />
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {activeInspectedUser.badges.length > 0 ? (
+                          activeInspectedUser.badges.map(b => <OfficialBadge key={b} badge={b} size="md" />)
+                        ) : (
+                          <VybeStatusChip>Standard Member</VybeStatusChip>
+                        )}
+                        <VybeStatusChip tone={activeInspectedUser.isOnline ? 'success' : 'neutral'}>
+                          {activeInspectedUser.isOnline ? 'Online' : 'Offline'}
+                        </VybeStatusChip>
+                      </div>
+                      <p className="text-[var(--vybe-text-secondary)] font-mono text-[11px] break-all">
+                        UUID: {activeInspectedUser.id}
+                      </p>
+                    </div>
+                  </div>
+
+                  {activeInspectedUser.bio && (
+                    <div className="p-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]">
+                      {activeInspectedUser.bio}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                      <div className="font-bold text-sm text-[var(--vybe-text)]">
+                        {activeInspectedUser.followersCount.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-[var(--vybe-text-secondary)]">LINKUPS</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                      <div className="font-bold text-sm text-[var(--vybe-text)]">
+                        {activeInspectedUser.followingCount.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-[var(--vybe-text-secondary)]">LINKED</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                      <div className="font-bold text-sm text-[var(--vybe-text)]">{activeInspectedUser.postsCount}</div>
+                      <div className="text-[10px] text-[var(--vybe-text-secondary)]">Posts</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 text-[11px] text-[var(--vybe-text-secondary)]">
+                    {activeInspectedUser.location && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
+                        {activeInspectedUser.location}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" />
+                      Joined {activeInspectedUser.joinedDate}
+                    </span>
+                  </div>
+
+                  {(permissions.suspendUsers || permissions.banUsers) && (
+                    <div className="pt-3 border-t border-[var(--vybe-border)] space-y-2">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--vybe-text-muted)]">
+                        Account Safety Enforcement
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {permissions.suspendUsers && (
+                          <VybeButton
+                            variant="secondary"
+                            size="sm"
+                            icon={ShieldAlert}
+                            onClick={() =>
+                              requestConfirm({
+                                title: `Suspend @${activeInspectedUser.username} (72h)`,
+                                description: `Suspend this account for 72 hours? All actions are recorded in Supabase user_moderation_actions and admin_audit_logs.`,
+                                confirmLabel: 'Suspend 72h',
+                                tone: 'danger',
+                                onConfirm: () => onModerateUser(activeInspectedUser, 'SUSPEND'),
+                              })
+                            }
+                          >
+                            Suspend 72h
+                          </VybeButton>
+                        )}
+                        {permissions.banUsers && (
+                          <VybeButton
+                            variant="danger"
+                            size="sm"
+                            icon={Ban}
+                            onClick={() =>
+                              requestConfirm({
+                                title: `Ban @${activeInspectedUser.username}`,
+                                description: `Permanently restrict access for @${activeInspectedUser.username}? You can restore access later if needed.`,
+                                confirmLabel: 'Ban Account',
+                                tone: 'danger',
+                                onConfirm: () => onModerateUser(activeInspectedUser, 'BAN'),
+                              })
+                            }
+                          >
+                            Ban Account
+                          </VybeButton>
+                        )}
+                        {permissions.suspendUsers && (
+                          <VybeButton
+                            variant="success"
+                            size="sm"
+                            icon={RotateCcw}
+                            onClick={() =>
+                              requestConfirm({
+                                title: `Restore @${activeInspectedUser.username}`,
+                                description: `Clear any active ban or suspension on @${activeInspectedUser.username}?`,
+                                confirmLabel: 'Restore Access',
+                                tone: 'primary',
+                                onConfirm: () => onModerateUser(activeInspectedUser, 'RESTORE'),
+                              })
+                            }
+                          >
+                            Restore Access
+                          </VybeButton>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : loadingHistory ? (
+                <div className="py-10 text-center space-y-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-[var(--vybe-accent)] mx-auto" />
+                  <p className="text-[var(--vybe-text-secondary)]">Loading moderation history, appeals & tickets...</p>
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-[55vh] overflow-y-auto no-scrollbar">
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--vybe-text-muted)] block">
+                      Moderation Actions ({userHistory?.moderationActions.length ?? 0})
+                    </span>
+                    {!userHistory || userHistory.moderationActions.length === 0 ? (
+                      <p className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] text-[var(--vybe-text-muted)]">No moderation actions recorded.</p>
+                    ) : (
+                      userHistory.moderationActions.map(m => (
+                        <div key={m.id} className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] space-y-0.5">
+                          <div className="flex justify-between font-bold text-[var(--vybe-text)]">
+                            <span>{m.action_type}</span>
+                            <span className="font-mono text-[10px] text-[var(--vybe-text-muted)]">{new Date(m.created_at).toLocaleString()}</span>
+                          </div>
+                          {m.reason && <p className="text-[var(--vybe-text-secondary)]">{m.reason}</p>}
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--vybe-text-muted)] block">
+                      Reports Against User ({userHistory?.reportsAgainst.length ?? 0})
+                    </span>
+                    {!userHistory || userHistory.reportsAgainst.length === 0 ? (
+                      <p className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] text-[var(--vybe-text-muted)]">No safety reports against this account.</p>
+                    ) : (
+                      userHistory.reportsAgainst.map(r => (
+                        <div key={r.id} className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                          <div className="flex justify-between font-bold">
+                            <span>{r.status}</span>
+                            <span className="font-mono text-[10px] text-[var(--vybe-text-muted)]">{new Date(r.created_at).toLocaleDateString()}</span>
+                          </div>
+                          <p className="text-[var(--vybe-text-secondary)]">{r.reason}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--vybe-text-muted)] block">
+                      Appeals ({userHistory?.appeals.length ?? 0}) · Support Tickets ({userHistory?.tickets.length ?? 0})
+                    </span>
+                    {(!userHistory || (userHistory.appeals.length === 0 && userHistory.tickets.length === 0)) ? (
+                      <p className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] text-[var(--vybe-text-muted)]">No appeals or support tickets submitted.</p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {userHistory.appeals.map(a => (
+                          <div key={a.id} className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                            <span className="font-bold text-[var(--vybe-accent)]">Appeal ({a.status}):</span> {a.reason}
+                          </div>
+                        ))}
+                        {userHistory.tickets.map(t => (
+                          <div key={t.id} className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                            <span className="font-bold text-[var(--vybe-text)]">Ticket ({t.status}):</span> {t.subject}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
-
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
-                  <div className="font-bold text-sm text-[var(--vybe-text)]">
-                    {activeInspectedUser.followersCount.toLocaleString()}
-                  </div>
-                  <div className="text-[10px] text-[var(--vybe-text-secondary)]">LINKUPS</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
-                  <div className="font-bold text-sm text-[var(--vybe-text)]">
-                    {activeInspectedUser.followingCount.toLocaleString()}
-                  </div>
-                  <div className="text-[10px] text-[var(--vybe-text-secondary)]">LINKED</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
-                  <div className="font-bold text-sm text-[var(--vybe-text)]">{activeInspectedUser.postsCount}</div>
-                  <div className="text-[10px] text-[var(--vybe-text-secondary)]">Posts</div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 text-[11px] text-[var(--vybe-text-secondary)]">
-                {activeInspectedUser.location && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-[var(--vybe-accent)]" />
-                    {activeInspectedUser.location}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" />
-                  Joined {activeInspectedUser.joinedDate}
-                </span>
-              </div>
-
-              <div className="pt-3 border-t border-[var(--vybe-border)] space-y-2">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--vybe-text-muted)]">
-                  Account Safety Enforcement
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <VybeButton
-                    variant="secondary"
-                    size="sm"
-                    icon={ShieldAlert}
-                    onClick={() =>
-                      requestConfirm({
-                        title: `Suspend @${activeInspectedUser.username} (72h)`,
-                        description: `Suspend this account for 72 hours? All actions are recorded in Supabase user_moderation_actions and admin_audit_logs.`,
-                        confirmLabel: 'Suspend 72h',
-                        tone: 'danger',
-                        onConfirm: () => onModerateUser(activeInspectedUser, 'SUSPEND'),
-                      })
-                    }
-                  >
-                    Suspend 72h
-                  </VybeButton>
-                  <VybeButton
-                    variant="danger"
-                    size="sm"
-                    icon={Ban}
-                    onClick={() =>
-                      requestConfirm({
-                        title: `Ban @${activeInspectedUser.username}`,
-                        description: `Permanently restrict access for @${activeInspectedUser.username}? You can restore access later if needed.`,
-                        confirmLabel: 'Ban Account',
-                        tone: 'danger',
-                        onConfirm: () => onModerateUser(activeInspectedUser, 'BAN'),
-                      })
-                    }
-                  >
-                    Ban Account
-                  </VybeButton>
-                  <VybeButton
-                    variant="success"
-                    size="sm"
-                    icon={RotateCcw}
-                    onClick={() =>
-                      requestConfirm({
-                        title: `Restore @${activeInspectedUser.username}`,
-                        description: `Clear any active ban or suspension on @${activeInspectedUser.username}?`,
-                        confirmLabel: 'Restore Access',
-                        tone: 'primary',
-                        onConfirm: () => onModerateUser(activeInspectedUser, 'RESTORE'),
-                      })
-                    }
-                  >
-                    Restore Access
-                  </VybeButton>
-                </div>
-              </div>
             </div>
           )}
         </VybeModal>
@@ -530,6 +780,15 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
   }
 
   if (section === 'verifications') {
+    if (!permissions.manageVerifications) {
+      return (
+        <VybeEmptyState
+          icon={Lock}
+          title="Verification Queue Restricted"
+          subtitle="Your administrator role does not include badge verification review permissions."
+        />
+      );
+    }
     return (
       <div className="space-y-4 animate-fade-in">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -628,6 +887,16 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
   }
 
   if (section === 'content') {
+    if (!permissions.moderateContent) {
+      return (
+        <VybeEmptyState
+          icon={Lock}
+          title="Content Moderation Restricted"
+          subtitle="Your staff role does not include content moderation permissions."
+        />
+      );
+    }
+
     return (
       <div className="space-y-4 animate-fade-in">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -760,6 +1029,16 @@ export const AdminManagementViews: React.FC<AdminManagementViewsProps> = ({
   }
 
   // section === 'reports'
+  if (!permissions.resolveReports) {
+    return (
+      <VybeEmptyState
+        icon={Lock}
+        title="Safety Reports Restricted"
+        subtitle="Your staff role does not include safety report resolution permissions."
+      />
+    );
+  }
+
   return (
     <div className="space-y-4 animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
