@@ -1105,7 +1105,7 @@ class VybeViewModel : ViewModel() {
 
   // --- Posts, Comments & Reactions ---
   fun toggleLike(postId: String) = repository.toggleLikePost(postId)
-  fun ensurePostLoved(postId: String) = repository.ensurePostReacted(postId, VybeReaction.LOVE)
+  fun ensurePostLoved(postId: String) = repository.ensurePostReacted(postId, VybeReaction.VYBE)
   fun toggleSave(postId: String) = repository.toggleSavePost(postId)
   fun archivePost(postId: String) = repository.archivePost(postId)
   fun restoreArchivedPost(postId: String) = repository.restoreArchivedPost(postId)

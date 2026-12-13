@@ -61,7 +61,17 @@ data class VybePalette(
   val accentSecondary: Color,
   val success: Color,
   val warning: Color,
-  val danger: Color
+  val danger: Color,
+  val activeAccent: Color = if (isDark) VybeActiveVioletDark else VybeActiveVioletLight,
+  val navBg: Color = card,
+  val navBorder: Color = border,
+  val navDivider: Color = border,
+  val reactionPillBg: Color = if (isDark) VybeReactionSoftBgDark else VybeReactionSoftBgLight,
+  val reactionPillBorder: Color = if (isDark) VybeReactionSoftBorderDark else VybeReactionSoftBorderLight,
+  val reactionSelectorBg: Color = if (isDark) Color(0xFF14151E) else Color(0xFFFFFFFF),
+  val reactionChipBg: Color = if (isDark) Color(0xFF1E202E) else Color(0xFFF3F4F8),
+  val reactionSelectedBorder: Color = if (isDark) VybeActiveVioletDark else VybeActiveVioletLight,
+  val shareMedallionBg: Color = VybeShareMedallionDark
 )
 
 val SocialDarkPalette = VybePalette(
@@ -79,7 +89,17 @@ val SocialDarkPalette = VybePalette(
   accentSecondary = VybeNeutralSilver,
   success = VybeOnlineGreen,
   warning = VybeWarningAmber,
-  danger = VybeDanger
+  danger = VybeDanger,
+  activeAccent = VybeActiveVioletDark,
+  navBg = Color(0xFF11121A),
+  navBorder = Color(0xFF252738),
+  navDivider = Color(0xFF232535),
+  reactionPillBg = VybeReactionSoftBgDark,
+  reactionPillBorder = VybeReactionSoftBorderDark,
+  reactionSelectorBg = Color(0xFF14151E),
+  reactionChipBg = Color(0xFF1E202E),
+  reactionSelectedBorder = VybeActiveVioletDark,
+  shareMedallionBg = VybeShareMedallionDark
 )
 
 val SocialLightPalette = VybePalette(
@@ -97,7 +117,17 @@ val SocialLightPalette = VybePalette(
   accentSecondary = Color(0xFF525252),
   success = Color(0xFF16A34A),
   warning = Color(0xFFD97706),
-  danger = Color(0xFFDC2626)
+  danger = Color(0xFFDC2626),
+  activeAccent = VybeActiveVioletLight,
+  navBg = Color(0xFFFFFFFF),
+  navBorder = Color(0xFFE6E8F0),
+  navDivider = Color(0xFFEAECEF),
+  reactionPillBg = VybeReactionSoftBgLight,
+  reactionPillBorder = VybeReactionSoftBorderLight,
+  reactionSelectorBg = Color(0xFFFFFFFF),
+  reactionChipBg = Color(0xFFF3F4F8),
+  reactionSelectedBorder = VybeActiveVioletLight,
+  shareMedallionBg = VybeShareMedallionDark
 )
 
 val GrowLightPalette = VybePalette(
@@ -115,7 +145,11 @@ val GrowLightPalette = VybePalette(
   accentSecondary = Color(0xFF525252),
   success = Color(0xFF16A34A),
   warning = Color(0xFFD97706),
-  danger = Color(0xFFDC2626)
+  danger = Color(0xFFDC2626),
+  activeAccent = VybeActiveVioletLight,
+  navBg = Color(0xFFFFFFFF),
+  navBorder = Color(0xFFE6E8F0),
+  navDivider = Color(0xFFEAECEF)
 )
 
 val GrowDarkPalette = VybePalette(
@@ -133,7 +167,11 @@ val GrowDarkPalette = VybePalette(
   accentSecondary = VybeNeutralSilver,
   success = VybeOnlineGreen,
   warning = VybeWarningAmber,
-  danger = VybeDanger
+  danger = VybeDanger,
+  activeAccent = VybeActiveVioletDark,
+  navBg = Color(0xFF11121A),
+  navBorder = Color(0xFF252738),
+  navDivider = Color(0xFF232535)
 )
 
 val LocalIsDarkTheme = staticCompositionLocalOf { true }

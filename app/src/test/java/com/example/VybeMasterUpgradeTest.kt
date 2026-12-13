@@ -116,7 +116,7 @@ class VybeMasterUpgradeTest {
     assertFalse("VYBE reaction must unlike cleanly on second single tap", isLiked)
     composeTestRule.onNodeWithText("24").assertIsDisplayed()
 
-    // Verify double-tap ensurePostReacted adds LOVE once and NEVER unlikes on subsequent double-taps
+    // Verify double-tap ensurePostReacted adds VYBE once and NEVER unlikes on subsequent double-taps
     val me = User(id = "u_dt_1", username = "aria", displayName = "Aria")
     val seededPost = Post(
       id = "post_dt_101",
@@ -128,14 +128,14 @@ class VybeMasterUpgradeTest {
     )
     seedAuthenticatedState(user = me, posts = listOf(seededPost))
 
-    repository.ensurePostReacted(seededPost.id, VybeReaction.LOVE)
+    repository.ensurePostReacted(seededPost.id, VybeReaction.VYBE)
     val afterFirstDoubleTap = repository.posts.value.first { it.id == seededPost.id }
     assertTrue("First double-tap must activate VYBE reaction", afterFirstDoubleTap.isLiked)
-    assertEquals(VybeReaction.LOVE, afterFirstDoubleTap.userReaction)
+    assertEquals(VybeReaction.VYBE, afterFirstDoubleTap.userReaction)
     assertEquals(1, afterFirstDoubleTap.likesCount)
 
     // Second double-tap on already-liked post must NOT unlike or duplicate count
-    repository.ensurePostReacted(seededPost.id, VybeReaction.LOVE)
+    repository.ensurePostReacted(seededPost.id, VybeReaction.VYBE)
     val afterSecondDoubleTap = repository.posts.value.first { it.id == seededPost.id }
     assertTrue("Repeated double-tap must NEVER unlike an already-liked post", afterSecondDoubleTap.isLiked)
     assertEquals(1, afterSecondDoubleTap.likesCount)
@@ -414,8 +414,11 @@ class VybeMasterUpgradeTest {
 
   @Test
   fun `VybeUniversalReaction supports scroll cancellation press hold drag release selector and universal deduplicated reactions`() {
+    assertEquals("VYBE", VybeReaction.VYBE.label)
     assertEquals("Love", VybeReaction.LOVE.label)
-    assertEquals(VybeReaction.LOVE, VybeReaction.fromWire("VYBE_PULSE"))
+    assertEquals("100", VybeReaction.HUNDRED.label)
+    assertEquals(VybeReaction.VYBE, VybeReaction.fromWire("VYBE_PULSE"))
+    assertEquals(VybeReaction.VYBE, VybeReaction.fromWire("PULSE"))
 
     var currentReaction by mutableStateOf<VybeReaction?>(null)
     var count by mutableIntStateOf(10)
@@ -428,7 +431,7 @@ class VybeMasterUpgradeTest {
           count = count,
           onClick = {
             if (currentReaction == null) {
-              currentReaction = VybeReaction.LOVE
+              currentReaction = VybeReaction.VYBE
               count += 1
             } else {
               currentReaction = null
@@ -459,7 +462,7 @@ class VybeMasterUpgradeTest {
     assertNull("Vertical scroll gesture must NOT trigger accidental reaction", currentReaction)
     assertEquals(10, count)
 
-    // 2. Press-and-hold opens floating 5-reaction selector; drag horizontally & release selects FLAME
+    // 2. Press-and-hold opens floating 6-reaction selector; drag horizontally & release selects LOVE
     composeTestRule.onNodeWithTag("vybe_universal_rx_btn").performTouchInput {
       down(center)
     }
@@ -467,7 +470,9 @@ class VybeMasterUpgradeTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("vybe_universal_rx_btn_selector").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("universal_reaction_option_FLAME").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("universal_reaction_option_VYBE").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("universal_reaction_option_FIRE").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("universal_reaction_option_HUNDRED").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("vybe_universal_rx_btn").performTouchInput {
       moveTo(Offset(64.dp.toPx(), center.y))
@@ -475,7 +480,7 @@ class VybeMasterUpgradeTest {
     }
     composeTestRule.waitForIdle()
 
-    assertEquals("Press-hold-drag-release onto second slot must select CLAP", VybeReaction.CLAP, currentReaction)
+    assertEquals("Press-hold-drag-release onto second slot must select LOVE", VybeReaction.LOVE, currentReaction)
     assertEquals(11, count)
 
     // 3. Backend deduplication & switching across Posts, Comments, and Stories
@@ -511,32 +516,32 @@ class VybeMasterUpgradeTest {
     )
     seedAuthenticatedState(user = me, posts = listOf(post), stories = listOf(story))
 
-    // Switch post reaction LOVE -> FLAME -> FLAME (toggle off) without duplicate counts
-    repository.reactToPost(post.id, VybeReaction.LOVE)
+    // Switch post reaction VYBE -> FIRE -> FIRE (toggle off) without duplicate counts
+    repository.reactToPost(post.id, VybeReaction.VYBE)
     assertEquals(6, repository.posts.value.first { it.id == post.id }.likesCount)
-    repository.reactToPost(post.id, VybeReaction.FLAME)
+    repository.reactToPost(post.id, VybeReaction.FIRE)
     val switchedPost = repository.posts.value.first { it.id == post.id }
     assertEquals("Switching reaction on same post must NOT increment count twice", 6, switchedPost.likesCount)
-    assertEquals(VybeReaction.FLAME, switchedPost.userReaction)
-    repository.reactToPost(post.id, VybeReaction.FLAME)
+    assertEquals(VybeReaction.FIRE, switchedPost.userReaction)
+    repository.reactToPost(post.id, VybeReaction.FIRE)
     assertEquals(5, repository.posts.value.first { it.id == post.id }.likesCount)
 
     // Comment reaction apply, switch, and remove
-    repository.reactToComment(post.id, comment.id, VybeReaction.LOVE)
+    repository.reactToComment(post.id, comment.id, VybeReaction.VYBE)
     var updatedComment = repository.posts.value.first { it.id == post.id }.comments.first()
     assertEquals(3, updatedComment.likesCount)
-    assertEquals(VybeReaction.LOVE, updatedComment.userReaction)
-    repository.reactToComment(post.id, comment.id, VybeReaction.RESPECT)
+    assertEquals(VybeReaction.VYBE, updatedComment.userReaction)
+    repository.reactToComment(post.id, comment.id, VybeReaction.HUNDRED)
     updatedComment = repository.posts.value.first { it.id == post.id }.comments.first()
     assertEquals("Switching comment reaction must keep single user count", 3, updatedComment.likesCount)
-    assertEquals(VybeReaction.RESPECT, updatedComment.userReaction)
+    assertEquals(VybeReaction.HUNDRED, updatedComment.userReaction)
 
     // Story reaction apply, switch, and toggle off
-    repository.reactToStory(story.id, VybeReaction.LOVE)
-    assertEquals(VybeReaction.LOVE, repository.stories.value.first { it.id == story.id }.myReaction)
-    repository.reactToStory(story.id, VybeReaction.FLAME)
-    assertEquals(VybeReaction.FLAME, repository.stories.value.first { it.id == story.id }.myReaction)
-    repository.reactToStory(story.id, VybeReaction.FLAME)
+    repository.reactToStory(story.id, VybeReaction.VYBE)
+    assertEquals(VybeReaction.VYBE, repository.stories.value.first { it.id == story.id }.myReaction)
+    repository.reactToStory(story.id, VybeReaction.FIRE)
+    assertEquals(VybeReaction.FIRE, repository.stories.value.first { it.id == story.id }.myReaction)
+    repository.reactToStory(story.id, VybeReaction.FIRE)
     assertNull(repository.stories.value.first { it.id == story.id }.myReaction)
   }
 

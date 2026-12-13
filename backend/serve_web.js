@@ -2461,7 +2461,14 @@ const server = http.createServer(async (req, res) => {
 
   // Canonical Profile QR & Share Fallback Page (/profile/:id or /u/:id)
   if ((cleanUrl.startsWith('/profile/') || cleanUrl.startsWith('/u/')) && req.method === 'GET') {
-    const rawSegment = decodeURIComponent(cleanUrl.replace(/^\/(profile|u)\//, '').split('/')[0] || '').trim();
+    let rawSegment = '';
+    try {
+      rawSegment = decodeURIComponent(cleanUrl.replace(/^\/(profile|u)\//, '').split('/')[0] || '').trim();
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad Request: Malformed URI encoding');
+      return;
+    }
     const parsedUrl = new URL(req.url || '/', 'http://localhost');
     const uHint = (parsedUrl.searchParams.get('u') || parsedUrl.searchParams.get('username') || '').replace(/^@/, '').trim();
     let profileRow = null;
@@ -2510,7 +2517,14 @@ const server = http.createServer(async (req, res) => {
 
   // Canonical Shared Post Fallback Page (/post/:id or /p/:id)
   if ((cleanUrl.startsWith('/post/') || cleanUrl.startsWith('/p/')) && req.method === 'GET') {
-    const postId = decodeURIComponent(cleanUrl.replace(/^\/(post|p)\//, '').split('/')[0] || '').trim();
+    let postId = '';
+    try {
+      postId = decodeURIComponent(cleanUrl.replace(/^\/(post|p)\//, '').split('/')[0] || '').trim();
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad Request: Malformed URI encoding');
+      return;
+    }
     const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let postRow = null;
     try {
@@ -2681,6 +2695,14 @@ const server = http.createServer(async (req, res) => {
 
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Not Found');
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[ServeWeb] Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[ServeWeb] Uncaught Exception:', err);
 });
 
 if (require.main === module) {

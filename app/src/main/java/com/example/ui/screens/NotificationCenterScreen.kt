@@ -363,7 +363,7 @@ fun NotificationCard(
 ) {
   val palette = LocalVybePalette.current
   val (icon, iconTint) = when (item.type) {
-    NotificationType.LIKE -> Pair(Icons.Outlined.FavoriteBorder, reactionColor(VybeReaction.LOVE))
+    NotificationType.LIKE -> Pair(Icons.Outlined.FavoriteBorder, reactionColor(VybeReaction.VYBE, isLightSurface = !palette.isDark))
     NotificationType.COMMENT_OR_REPLY -> Pair(Icons.Outlined.ChatBubbleOutline, palette.accent)
     NotificationType.FOLLOW -> Pair(Icons.Outlined.PersonAdd, palette.accent)
     NotificationType.DIRECT_MESSAGE, NotificationType.GROUP_MESSAGE -> Pair(Icons.Outlined.Forum, palette.success)

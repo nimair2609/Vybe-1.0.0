@@ -20,6 +20,16 @@
   --vybe-accent-secondary: #A1A1A1;
   --vybe-accent-tint: rgba(255, 255, 255, 0.10);
   --vybe-nav-bg: rgba(0, 0, 0, 0.94);
+  --vybe-nav-pill-bg: #11121A;
+  --vybe-nav-pill-border: #252738;
+  --vybe-nav-divider: #232535;
+  --vybe-active-violet: #6E60FF;
+  --vybe-active-violet-deep: #4338CA;
+  --vybe-reaction-pill-bg: #171828;
+  --vybe-reaction-pill-border: #2D2F4A;
+  --vybe-reaction-selector-bg: #14151E;
+  --vybe-reaction-chip-bg: #1E202E;
+  --vybe-reaction-selected-border: #6E60FF;
   --vybe-hero-start: #101010;
   --vybe-hero-end: #000000;
 }
@@ -39,6 +49,16 @@ html[data-mode="social"][data-theme="light"] {
   --vybe-accent-secondary: #525252;
   --vybe-accent-tint: rgba(10, 10, 10, 0.08);
   --vybe-nav-bg: rgba(255, 255, 255, 0.96);
+  --vybe-nav-pill-bg: #FFFFFF;
+  --vybe-nav-pill-border: #E6E8F0;
+  --vybe-nav-divider: #EAECEF;
+  --vybe-active-violet: #5B4BFF;
+  --vybe-active-violet-deep: #4338CA;
+  --vybe-reaction-pill-bg: #EEF0FF;
+  --vybe-reaction-pill-border: #D6DAFF;
+  --vybe-reaction-selector-bg: #FFFFFF;
+  --vybe-reaction-chip-bg: #F3F4F8;
+  --vybe-reaction-selected-border: #5B4BFF;
   --vybe-hero-start: #F5F5F5;
   --vybe-hero-end: #FFFFFF;
 }
@@ -59,6 +79,16 @@ html[data-mode="grow"] {
   --vybe-accent-secondary: #A1A1A1;
   --vybe-accent-tint: rgba(255, 255, 255, 0.10);
   --vybe-nav-bg: rgba(0, 0, 0, 0.94);
+  --vybe-nav-pill-bg: #11121A;
+  --vybe-nav-pill-border: #252738;
+  --vybe-nav-divider: #232535;
+  --vybe-active-violet: #6E60FF;
+  --vybe-active-violet-deep: #4338CA;
+  --vybe-reaction-pill-bg: #171828;
+  --vybe-reaction-pill-border: #2D2F4A;
+  --vybe-reaction-selector-bg: #14151E;
+  --vybe-reaction-chip-bg: #1E202E;
+  --vybe-reaction-selected-border: #6E60FF;
   --vybe-hero-start: #101010;
   --vybe-hero-end: #000000;
 }
@@ -78,6 +108,16 @@ html[data-mode="grow"][data-theme="light"] {
   --vybe-accent-secondary: #525252;
   --vybe-accent-tint: rgba(10, 10, 10, 0.08);
   --vybe-nav-bg: rgba(255, 255, 255, 0.96);
+  --vybe-nav-pill-bg: #FFFFFF;
+  --vybe-nav-pill-border: #E6E8F0;
+  --vybe-nav-divider: #EAECEF;
+  --vybe-active-violet: #5B4BFF;
+  --vybe-active-violet-deep: #4338CA;
+  --vybe-reaction-pill-bg: #EEF0FF;
+  --vybe-reaction-pill-border: #D6DAFF;
+  --vybe-reaction-selector-bg: #FFFFFF;
+  --vybe-reaction-chip-bg: #F3F4F8;
+  --vybe-reaction-selected-border: #5B4BFF;
   --vybe-hero-start: #F5F5F5;
   --vybe-hero-end: #FFFFFF;
 }
@@ -98,6 +138,16 @@ html[data-mode="admin"][data-theme="dark"] {
   --vybe-accent-secondary: #A1A1A1;
   --vybe-accent-tint: rgba(255, 255, 255, 0.10);
   --vybe-nav-bg: rgba(0, 0, 0, 0.96);
+  --vybe-nav-pill-bg: #11121A;
+  --vybe-nav-pill-border: #252738;
+  --vybe-nav-divider: #232535;
+  --vybe-active-violet: #6E60FF;
+  --vybe-active-violet-deep: #4338CA;
+  --vybe-reaction-pill-bg: #171828;
+  --vybe-reaction-pill-border: #2D2F4A;
+  --vybe-reaction-selector-bg: #14151E;
+  --vybe-reaction-chip-bg: #1E202E;
+  --vybe-reaction-selected-border: #6E60FF;
 }
 
 html[data-mode="admin"][data-theme="light"] {
@@ -115,6 +165,16 @@ html[data-mode="admin"][data-theme="light"] {
   --vybe-accent-secondary: #525252;
   --vybe-accent-tint: rgba(10, 10, 10, 0.08);
   --vybe-nav-bg: rgba(255, 255, 255, 0.96);
+  --vybe-nav-pill-bg: #FFFFFF;
+  --vybe-nav-pill-border: #E6E8F0;
+  --vybe-nav-divider: #EAECEF;
+  --vybe-active-violet: #5B4BFF;
+  --vybe-active-violet-deep: #4338CA;
+  --vybe-reaction-pill-bg: #EEF0FF;
+  --vybe-reaction-pill-border: #D6DAFF;
+  --vybe-reaction-selector-bg: #FFFFFF;
+  --vybe-reaction-chip-bg: #F3F4F8;
+  --vybe-reaction-selected-border: #5B4BFF;
 }
 
 body {
@@ -301,5 +361,32 @@ html[data-theme="dark"] .vybe-app-shell .border-\[\#23293A\] {
   35% { opacity: 1; transform: translateY(0) scale(1); }
   80% { opacity: 1; transform: translateY(0) scale(1); }
   100% { opacity: 0; transform: translateY(-6px) scale(0.95); }
+}
+
+@keyframes vybePulseLogoPop {
+  0% { opacity: 0; transform: scale(0.55); }
+  28% { opacity: 1; transform: scale(1.18); }
+  58% { opacity: 1; transform: scale(1.0); }
+  82% { opacity: 1; transform: scale(1.0); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes vybePulseRingExpand {
+  0% { opacity: 0; transform: scale(0.45); }
+  22% { opacity: 0.85; transform: scale(0.75); }
+  100% { opacity: 0; transform: scale(1.95); }
+}
+
+@keyframes vybeReactionPopoverIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vybe-motion-safe,
+  .animate-fade-in {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 

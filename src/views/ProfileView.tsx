@@ -965,9 +965,11 @@ export const ProfileView: React.FC = () => {
 
                       <div className="absolute bottom-1.5 right-1.5 rounded-full bg-black/55 backdrop-blur-md px-1">
                         <FingerHeartReaction
-                          isLiked={p.isLiked}
+                          isLiked={p.isLiked || Boolean(p.userReaction)}
+                          userReaction={p.userReaction}
                           count={p.likesCount}
                           size={15}
+                          compact={true}
                           forceDarkOverlay={true}
                           onToggle={() => toggleLikePost(p.id)}
                           className="h-6 px-1"

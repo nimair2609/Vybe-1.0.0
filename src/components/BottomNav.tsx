@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Home, Compass, Plus, Film, MessageCircle, ArrowLeft } from 'lucide-react';
-import { useVybe, MainTab } from '../context/VybeContext';
+import { ArrowLeft } from 'lucide-react';
+import { useVybe } from '../context/VybeContext';
+import {
+  VybeFeedIcon,
+  VybeExploreIcon,
+  VybeInboxIcon,
+  VybeReelsIcon,
+  VybeLogoMark
+} from './VybeIcons';
 
 export const BottomNav: React.FC = () => {
   const {
@@ -15,7 +22,7 @@ export const BottomNav: React.FC = () => {
 
   const totalUnread = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 
-  // Inactivity timeout: 20 seconds (configurable between 15 and 30 seconds)
+  // Inactivity timeout: 20 seconds
   const INACTIVITY_TIMEOUT_MS = 20000;
   const [isCollapsed, setIsCollapsed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,73 +89,12 @@ export const BottomNav: React.FC = () => {
     );
   }
 
-  // Exact 5 destinations: HOME, EXPLORE, CREATE, VYBE, INBOX
-  const navItems: {
-    id: string;
-    label: string;
-    icon: React.FC<{ className?: string }>;
-    isSelected: boolean;
-    badge?: number;
-    onClick: () => void;
-  }[] = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: Home,
-      isSelected: selectedTab === 'FEED',
-      onClick: () => {
-        setSelectedTab('FEED');
-        resetTimer();
-      }
-    },
-    {
-      id: 'explore',
-      label: 'Explore',
-      icon: Compass,
-      isSelected: selectedTab === 'EXPLORE',
-      onClick: () => {
-        setSelectedTab('EXPLORE');
-        resetTimer();
-      }
-    },
-    {
-      id: 'create',
-      label: 'Create',
-      icon: Plus,
-      isSelected: false,
-      onClick: () => {
-        openModal('CREATE_POST');
-        resetTimer();
-      }
-    },
-    {
-      id: 'vybe',
-      label: 'Vybe',
-      icon: Film,
-      isSelected: selectedTab === 'REELS',
-      onClick: () => {
-        openReels();
-        resetTimer();
-      }
-    },
-    {
-      id: 'inbox',
-      label: 'Inbox',
-      icon: MessageCircle,
-      isSelected: selectedTab === 'INBOX',
-      badge: totalUnread,
-      onClick: () => {
-        setSelectedTab('INBOX');
-        resetTimer();
-      }
-    }
-  ];
-
-  const renderActiveIcon = () => {
-    if (selectedTab === 'EXPLORE') return <Compass className="w-5 h-5 text-white" />;
-    if (selectedTab === 'REELS') return <Film className="w-5 h-5 text-white" />;
-    if (selectedTab === 'INBOX') return <MessageCircle className="w-5 h-5 text-white" />;
-    return <Home className="w-5 h-5 text-white" />;
+  // Canonical 5 destinations: 1. Feed, 2. Explore, 3. Share (center V medallion), 4. Inbox, 5. Reels
+  const renderActiveCollapsedIcon = () => {
+    if (selectedTab === 'EXPLORE') return <VybeExploreIcon size={21} active className="text-[var(--vybe-active-violet)]" />;
+    if (selectedTab === 'INBOX') return <VybeInboxIcon size={21} active className="text-[var(--vybe-active-violet)]" />;
+    if (selectedTab === 'REELS') return <VybeReelsIcon size={21} active className="text-[var(--vybe-active-violet)]" />;
+    return <VybeFeedIcon size={21} active className="text-[var(--vybe-active-violet)]" />;
   };
 
   return (
@@ -156,8 +102,8 @@ export const BottomNav: React.FC = () => {
       data-testid="main_bottom_nav"
       className="fixed z-50 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
       style={{
-        bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
-        left: isCollapsed ? '1.25rem' : '50%',
+        bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+        left: isCollapsed ? '1.1rem' : '50%',
         transform: isCollapsed ? 'translateX(0)' : 'translateX(-50%)'
       }}
     >
@@ -168,45 +114,174 @@ export const BottomNav: React.FC = () => {
           data-testid="floating_nav_dot"
           aria-label="Expand navigation"
           title="Tap to expand navigation"
-          className="pointer-events-auto relative w-[52px] h-[52px] rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] shadow-2xl shadow-black flex items-center justify-center active:scale-90 hover:scale-105 transition-transform cursor-pointer"
+          className="pointer-events-auto relative w-[54px] h-[54px] rounded-full bg-[var(--vybe-nav-pill-bg)] border border-[var(--vybe-nav-pill-border)] shadow-xl flex items-center justify-center active:scale-90 hover:scale-105 transition-transform cursor-pointer"
         >
-          {renderActiveIcon()}
-          <span className="absolute bottom-1.5 w-1.5 h-1.5 rounded-full bg-[var(--vybe-text)] ring-2 ring-black" />
+          {renderActiveCollapsedIcon()}
+          <span className="absolute bottom-1.5 w-3.5 h-[2.5px] rounded-full bg-[var(--vybe-active-violet)]" />
           {totalUnread > 0 && selectedTab !== 'INBOX' && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-600 border-2 border-black" />
+            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[var(--vybe-nav-pill-bg)]" />
           )}
         </button>
       ) : (
         <nav
           aria-label="Main Navigation"
-          className="pointer-events-auto flex items-center justify-between w-[350px] max-w-[calc(100vw-2rem)] h-[56px] px-2 rounded-full bg-[var(--vybe-surface)]/95 backdrop-blur-xl border border-[var(--vybe-border)] shadow-2xl shadow-black transition-all"
+          className="pointer-events-auto relative flex items-center justify-between w-[388px] max-w-[calc(100vw-1.5rem)] h-[64px] px-2 rounded-full bg-[var(--vybe-nav-pill-bg)]/98 backdrop-blur-xl border border-[var(--vybe-nav-pill-border)] shadow-[0_12px_34px_rgba(15,23,42,0.16)] transition-all"
         >
-          {navItems.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                data-testid={`nav_tab_${item.id}`}
-                aria-label={item.label}
-                title={item.label}
-                style={{ animationDelay: `${idx * 40}ms` }}
-                className={`relative flex items-center justify-center w-11 h-11 min-w-[48px] min-h-[48px] rounded-full transition-all duration-200 active:scale-95 ${
-                  item.isSelected
-                    ? 'bg-[var(--vybe-elevated)] text-[var(--vybe-text)] shadow-inner font-bold'
-                    : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]/50'
-                }`}
-              >
-                <Icon className="w-[20px] h-[20px]" />
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-[var(--vybe-surface)]">
-                    {item.badge > 9 ? '9+' : item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {/* 1. Feed */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTab('FEED');
+              resetTimer();
+            }}
+            data-testid="nav_tab_home"
+            aria-label="Feed"
+            aria-current={selectedTab === 'FEED' ? 'page' : undefined}
+            className="relative flex-1 flex flex-col items-center justify-center min-w-[48px] min-h-[48px] h-full rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer"
+          >
+            <VybeFeedIcon
+              size={20}
+              active={selectedTab === 'FEED'}
+              className={selectedTab === 'FEED' ? 'text-[var(--vybe-active-violet)]' : 'text-[var(--vybe-text)]'}
+            />
+            <span
+              className={`mt-1 text-[10px] leading-none tracking-tight ${
+                selectedTab === 'FEED'
+                  ? 'font-bold text-[var(--vybe-active-violet)] dark:text-white'
+                  : 'font-medium text-[var(--vybe-text-secondary)]'
+              }`}
+            >
+              Feed
+            </span>
+            {selectedTab === 'FEED' && (
+              <span className="mt-1 w-6 h-[2.5px] rounded-full bg-gradient-to-r from-[var(--vybe-active-violet-deep)] to-[var(--vybe-active-violet)]" />
+            )}
+          </button>
+
+          <span aria-hidden="true" className="w-px h-7 bg-[var(--vybe-nav-divider)] shrink-0" />
+
+          {/* 2. Explore */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTab('EXPLORE');
+              resetTimer();
+            }}
+            data-testid="nav_tab_explore"
+            aria-label="Explore"
+            aria-current={selectedTab === 'EXPLORE' ? 'page' : undefined}
+            className="relative flex-1 flex flex-col items-center justify-center min-w-[48px] min-h-[48px] h-full rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer"
+          >
+            <VybeExploreIcon
+              size={20}
+              active={selectedTab === 'EXPLORE'}
+              className={selectedTab === 'EXPLORE' ? 'text-[var(--vybe-active-violet)]' : 'text-[var(--vybe-text)]'}
+            />
+            <span
+              className={`mt-1 text-[10px] leading-none tracking-tight ${
+                selectedTab === 'EXPLORE'
+                  ? 'font-bold text-[var(--vybe-active-violet)] dark:text-white'
+                  : 'font-medium text-[var(--vybe-text-secondary)]'
+              }`}
+            >
+              Explore
+            </span>
+            {selectedTab === 'EXPLORE' && (
+              <span className="mt-1 w-6 h-[2.5px] rounded-full bg-gradient-to-r from-[var(--vybe-active-violet-deep)] to-[var(--vybe-active-violet)]" />
+            )}
+          </button>
+
+          <span aria-hidden="true" className="w-px h-7 bg-[var(--vybe-nav-divider)] shrink-0" />
+
+          {/* 3. Share (Central elevated dark medallion housing original VYBE gradient V logo) */}
+          <div className="flex-1 flex items-center justify-center min-w-[54px]">
+            <button
+              type="button"
+              onClick={() => {
+                openModal('CREATE_POST');
+                resetTimer();
+              }}
+              data-testid="nav_tab_create"
+              aria-label="Share"
+              title="Share"
+              className="relative -translate-y-2 w-[54px] h-[54px] rounded-full p-[2px] bg-gradient-to-tr from-[#00D4FF]/60 via-[#5B4BFF]/85 to-[#D946EF]/60 shadow-[0_8px_22px_rgba(91,75,255,0.35)] hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+            >
+              <span className="w-full h-full rounded-full bg-[#0A0B14] border border-white/15 flex items-center justify-center">
+                <VybeLogoMark size={26} alt="Share" />
+              </span>
+            </button>
+          </div>
+
+          <span aria-hidden="true" className="w-px h-7 bg-[var(--vybe-nav-divider)] shrink-0" />
+
+          {/* 4. Inbox */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTab('INBOX');
+              resetTimer();
+            }}
+            data-testid="nav_tab_inbox"
+            aria-label="Inbox"
+            aria-current={selectedTab === 'INBOX' ? 'page' : undefined}
+            className="relative flex-1 flex flex-col items-center justify-center min-w-[48px] min-h-[48px] h-full rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer"
+          >
+            <div className="relative flex items-center justify-center">
+              <VybeInboxIcon
+                size={20}
+                active={selectedTab === 'INBOX'}
+                className={selectedTab === 'INBOX' ? 'text-[var(--vybe-active-violet)]' : 'text-[var(--vybe-text)]'}
+              />
+              {totalUnread > 0 && (
+                <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#EF4444] ring-2 ring-[var(--vybe-nav-pill-bg)]" />
+              )}
+            </div>
+            <span
+              className={`mt-1 text-[10px] leading-none tracking-tight ${
+                selectedTab === 'INBOX'
+                  ? 'font-bold text-[var(--vybe-active-violet)] dark:text-white'
+                  : 'font-medium text-[var(--vybe-text-secondary)]'
+              }`}
+            >
+              Inbox
+            </span>
+            {selectedTab === 'INBOX' && (
+              <span className="mt-1 w-6 h-[2.5px] rounded-full bg-gradient-to-r from-[var(--vybe-active-violet-deep)] to-[var(--vybe-active-violet)]" />
+            )}
+          </button>
+
+          <span aria-hidden="true" className="w-px h-7 bg-[var(--vybe-nav-divider)] shrink-0" />
+
+          {/* 5. Reels */}
+          <button
+            type="button"
+            onClick={() => {
+              openReels();
+              resetTimer();
+            }}
+            data-testid="nav_tab_vybe"
+            aria-label="Reels"
+            aria-current={selectedTab === 'REELS' ? 'page' : undefined}
+            className="relative flex-1 flex flex-col items-center justify-center min-w-[48px] min-h-[48px] h-full rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer"
+          >
+            <VybeReelsIcon
+              size={20}
+              active={selectedTab === 'REELS'}
+              className={selectedTab === 'REELS' ? 'text-[var(--vybe-active-violet)]' : 'text-[var(--vybe-text)]'}
+            />
+            <span
+              className={`mt-1 text-[10px] leading-none tracking-tight ${
+                selectedTab === 'REELS'
+                  ? 'font-bold text-[var(--vybe-active-violet)] dark:text-white'
+                  : 'font-medium text-[var(--vybe-text-secondary)]'
+              }`}
+            >
+              Reels
+            </span>
+            {selectedTab === 'REELS' && (
+              <span className="mt-1 w-6 h-[2.5px] rounded-full bg-gradient-to-r from-[var(--vybe-active-violet-deep)] to-[var(--vybe-active-violet)]" />
+            )}
+          </button>
         </nav>
       )}
     </div>

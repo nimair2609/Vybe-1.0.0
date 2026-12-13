@@ -4,12 +4,11 @@ import {
   Music, Volume2, VolumeX, Send, Link2, Share2, X, Lock,
   Eye, BarChart2, Loader2, MoreVertical, Flag, Play
 } from 'lucide-react';
-import { Post, VYBE_REACTIONS } from '../types';
+import { Post } from '../types';
 import { OfficialBadge } from './Badges';
 import {
   FingerHeartReaction,
-  FingerHeartDoubleTapOverlay,
-  VybeUniversalReactionIcon
+  FingerHeartDoubleTapOverlay
 } from './FingerHeartReaction';
 import { useVybe } from '../context/VybeContext';
 import { formatRelativeTimestamp } from '../utils/timestamp';
@@ -44,7 +43,6 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     togglePlayAudio
   } = useVybe();
 
-  const [showReactionMenu, setShowReactionMenu] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -352,41 +350,14 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
       <div className="px-4 py-1.5">
         <div className="flex items-center justify-between min-h-[36px]">
           <div className="flex items-center gap-5 relative">
-            {/* Reaction (Tap = Love, Long-press / hover = Love, Clap, Fire, Respect) */}
-            <div
-              className="relative flex items-center"
-              onMouseEnter={() => setShowReactionMenu(true)}
-              onMouseLeave={() => setShowReactionMenu(false)}
-            >
-              <FingerHeartReaction
-                isLiked={post.isLiked || Boolean(post.userReaction)}
-                userReaction={post.userReaction}
-                count={post.likesCount}
-                onToggle={() => toggleLikePost(post.id)}
-                onReact={(rx) => reactToPost(post.id, rx)}
-              />
-
-              {showReactionMenu && (
-                <div className="absolute bottom-9 left-0 flex items-center gap-1 px-2 py-1.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-full shadow-2xl z-20 animate-fade-in">
-                  {VYBE_REACTIONS.map(reaction => (
-                    <button
-                      key={reaction.id}
-                      type="button"
-                      onClick={() => {
-                        reactToPost(post.id, reaction.id);
-                        setShowReactionMenu(false);
-                      }}
-                      title={reaction.label}
-                      aria-label={reaction.label}
-                      className="h-8 px-2.5 rounded-full hover:bg-white/10 inline-flex items-center gap-1 transition-transform hover:scale-105 text-xs font-medium text-[var(--vybe-text)]"
-                    >
-                      <VybeUniversalReactionIcon isLiked={true} reaction={reaction.id} size={17} />
-                      <span>{reaction.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Reaction (Tap = VYBE, Long-press / hover = VYBE, Love, Fire, Haha, Wow, 100) */}
+            <FingerHeartReaction
+              isLiked={post.isLiked || Boolean(post.userReaction)}
+              userReaction={post.userReaction}
+              count={post.likesCount}
+              onToggle={() => toggleLikePost(post.id)}
+              onReact={(rx) => reactToPost(post.id, rx)}
+            />
 
             {/* Comment */}
             <button
@@ -621,9 +592,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                           userReaction={c.userReaction}
                           count={c.likesCount || 0}
                           size={14}
+                          compact={true}
                           onToggle={() => toggleCommentLike(post.id, c.id)}
                           onReact={(rx) => reactToComment(post.id, c.id, rx)}
-                          className="h-6 px-1"
+                          className="h-6"
                         />
                       </div>
                     </div>

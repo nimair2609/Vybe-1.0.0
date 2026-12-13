@@ -2163,20 +2163,24 @@ class SupabaseRepository {
 
     val myReaction = myReactions[dto.id]
     val dtoBreakdown = buildMap<VybeReaction, Int> {
+      val vybe = (dto.pulseCount ?: 0).coerceAtLeast(0)
       val love = (dto.loveCount ?: 0).coerceAtLeast(0)
-      val clap = ((dto.laughCount ?: 0) + (dto.pulseCount ?: 0)).coerceAtLeast(0)
-      val flame = (dto.flameCount ?: 0).coerceAtLeast(0)
-      val respect = ((dto.wowCount ?: 0) + (dto.sparkCount ?: 0) + (dto.sadCount ?: 0) + (dto.waveCount ?: 0)).coerceAtLeast(0)
+      val fire = (dto.flameCount ?: 0).coerceAtLeast(0)
+      val haha = (dto.laughCount ?: 0).coerceAtLeast(0)
+      val wow = (dto.wowCount ?: 0).coerceAtLeast(0)
+      val hundred = ((dto.sparkCount ?: 0) + (dto.sadCount ?: 0) + (dto.waveCount ?: 0)).coerceAtLeast(0)
+      if (vybe > 0) put(VybeReaction.VYBE, vybe)
       if (love > 0) put(VybeReaction.LOVE, love)
-      if (clap > 0) put(VybeReaction.CLAP, clap)
-      if (flame > 0) put(VybeReaction.FLAME, flame)
-      if (respect > 0) put(VybeReaction.RESPECT, respect)
+      if (fire > 0) put(VybeReaction.FIRE, fire)
+      if (haha > 0) put(VybeReaction.HAHA, haha)
+      if (wow > 0) put(VybeReaction.WOW, wow)
+      if (hundred > 0) put(VybeReaction.HUNDRED, hundred)
     }
     val rawLikes = (dto.likesCount ?: 0).coerceAtLeast(0)
     val resolvedReactionsCount: Map<VybeReaction, Int> = when {
       !liveReactionBreakdown.isNullOrEmpty() -> liveReactionBreakdown
       dtoBreakdown.isNotEmpty() -> dtoBreakdown
-      rawLikes > 0 -> mapOf((myReaction ?: VybeReaction.LOVE) to rawLikes)
+      rawLikes > 0 -> mapOf((myReaction ?: VybeReaction.VYBE) to rawLikes)
       myReaction != null -> mapOf(myReaction to 1)
       else -> emptyMap()
     }

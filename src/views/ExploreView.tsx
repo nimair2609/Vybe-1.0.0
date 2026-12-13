@@ -389,9 +389,11 @@ export const ExploreView: React.FC = () => {
                 className="rounded-full bg-black/60 backdrop-blur-md px-1.5 py-0.5"
               >
                 <FingerHeartReaction
-                  isLiked={p.isLiked}
+                  isLiked={p.isLiked || Boolean(p.userReaction)}
+                  userReaction={p.userReaction}
                   count={p.likesCount}
                   size={16}
+                  compact={true}
                   forceDarkOverlay={true}
                   onToggle={() => toggleLikePost(p.id)}
                   className="h-7 px-1"

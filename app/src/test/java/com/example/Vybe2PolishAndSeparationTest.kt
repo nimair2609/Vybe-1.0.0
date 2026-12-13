@@ -489,13 +489,20 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("main_bottom_nav").assertIsDisplayed()
-    val tags = listOf("nav_tab_feed", "nav_tab_explore", "nav_tab_create", "nav_tab_vybes", "nav_tab_inbox")
-    tags.forEach { tag ->
+    val tags = listOf("nav_tab_feed", "nav_tab_explore", "nav_tab_create", "nav_tab_inbox", "nav_tab_vybes")
+    val leftPositions = tags.map { tag ->
       val bounds = composeTestRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
       val widthDp = (bounds.right - bounds.left).value
       val heightDp = (bounds.bottom - bounds.top).value
       assertTrue("$tag width must be >= 48dp (was $widthDp)", widthDp >= 47.5f)
       assertTrue("$tag height must be >= 48dp (was $heightDp)", heightDp >= 47.5f)
+      bounds.left.value
+    }
+    for (i in 0 until leftPositions.lastIndex) {
+      assertTrue(
+        "Bottom nav order must be Feed -> Explore -> Share -> Inbox -> Reels",
+        leftPositions[i] < leftPositions[i + 1]
+      )
     }
 
     composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
@@ -609,29 +616,50 @@ class Vybe2PolishAndSeparationTest {
   }
 
   @Test
-  fun `Light Mode reactionColor provides dark high-contrast tints for CLAP FLAME and RESPECT`() {
-    val lightClap = com.example.ui.components.reactionColor(
-      com.example.data.model.VybeReaction.CLAP,
+  fun `Light and Dark reactionColor and VybeReactionSelector display all 6 VYBE Pulse reactions cleanly`() {
+    val lightVybe = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.VYBE,
       isLightSurface = true
     )
-    val darkClap = com.example.ui.components.reactionColor(
-      com.example.data.model.VybeReaction.CLAP,
+    val darkVybe = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.VYBE,
       isLightSurface = false
     )
-    val lightRespect = com.example.ui.components.reactionColor(
-      com.example.data.model.VybeReaction.RESPECT,
+    val lightLove = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.LOVE,
       isLightSurface = true
     )
-    val lightFlame = com.example.ui.components.reactionColor(
-      com.example.data.model.VybeReaction.FLAME,
+    val lightFire = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.FIRE,
+      isLightSurface = true
+    )
+    val lightHundred = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.HUNDRED,
       isLightSurface = true
     )
 
-    assertNotEquals(Color.White, lightClap)
-    assertEquals(Color.White, darkClap)
-    assertEquals(Color.White, contrastingContentColor(lightClap))
-    assertEquals(Color.White, contrastingContentColor(lightRespect))
-    assertNotEquals(Color.White, lightFlame)
+    assertEquals(com.example.ui.theme.VybeActiveVioletLight, lightVybe)
+    assertEquals(com.example.ui.theme.VybeActiveVioletDark, darkVybe)
+    assertEquals(Color.White, contrastingContentColor(lightLove))
+    assertEquals(Color.White, contrastingContentColor(lightFire))
+    assertEquals(Color.White, contrastingContentColor(lightHundred))
+
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.LIGHT) {
+        com.example.ui.components.VybeReactionSelector(
+          selectedReaction = com.example.data.model.VybeReaction.VYBE,
+          onSelectReaction = {},
+          onDismiss = {}
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("VYBE").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Love").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Fire").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haha").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Wow").assertIsDisplayed()
+    composeTestRule.onNodeWithText("100").assertIsDisplayed()
   }
 
   @Test

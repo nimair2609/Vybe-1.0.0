@@ -619,7 +619,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
               compactPadding = true,
               testTag = "story_like_button",
               onReact = { rx ->
-                val wasSame = currentStory.myReaction == rx || (currentStory.myReaction == null && currentStory.isLikedByMe && rx == VybeReaction.LOVE)
+                val wasSame = currentStory.myReaction == rx || (currentStory.myReaction == null && currentStory.isLikedByMe && rx == VybeReaction.VYBE)
                 viewModel.reactToStory(currentStory.id, rx)
                 reactionToast = if (!wasSame) "${rx.label} sent!" else null
               },

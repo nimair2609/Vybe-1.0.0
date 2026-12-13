@@ -120,47 +120,60 @@ export interface User {
   messagePrivacy?: 'EVERYONE' | 'FOLLOWERS' | 'NOBODY';
 }
 
-export type VybeReaction = 'LOVE' | 'CLAP' | 'FLAME' | 'RESPECT';
+export type VybeReaction = 'VYBE' | 'LOVE' | 'FIRE' | 'HAHA' | 'WOW' | 'HUNDRED';
 
 export function normalizeVybeReaction(raw?: string | null): VybeReaction {
   switch (String(raw || '').trim().toUpperCase()) {
-    case 'CLAP':
-    case 'VYBE_CLAP':
-    case 'PULSE':
-    case 'LAUGH':
-      return 'CLAP';
-    case 'FLAME':
-    case 'FIRE':
-    case 'HEAT':
-      return 'FLAME';
-    case 'RESPECT':
-    case 'SPARK':
-    case 'WOW':
-    case 'SAD':
-    case 'WAVE':
-      return 'RESPECT';
     case 'LOVE':
-    case 'VYBE':
-    case 'VYBE_PULSE':
     case 'HEART':
     case 'FINGER_HEART':
     case 'LIKE':
-    default:
       return 'LOVE';
+    case 'FIRE':
+    case 'FLAME':
+    case 'HEAT':
+      return 'FIRE';
+    case 'HAHA':
+    case 'LAUGH':
+    case 'CLAP':
+    case 'VYBE_CLAP':
+    case 'JOY':
+    case 'LOL':
+      return 'HAHA';
+    case 'WOW':
+    case 'SURPRISE':
+    case 'AMAZED':
+      return 'WOW';
+    case 'HUNDRED':
+    case '100':
+    case 'RESPECT':
+    case 'SPARK':
+    case 'SAD':
+    case 'WAVE':
+      return 'HUNDRED';
+    case 'VYBE':
+    case 'VYBE_PULSE':
+    case 'PULSE':
+    default:
+      return 'VYBE';
   }
 }
 
 export function vybeReactionToWire(reaction: VybeReaction): string {
   switch (reaction) {
-    case 'CLAP':
-      return 'PULSE';
-    case 'FLAME':
-      return 'FLAME';
-    case 'RESPECT':
-      return 'SPARK';
     case 'LOVE':
-    default:
       return 'LOVE';
+    case 'FIRE':
+      return 'FLAME';
+    case 'HAHA':
+      return 'LAUGH';
+    case 'WOW':
+      return 'WOW';
+    case 'HUNDRED':
+      return 'SPARK';
+    case 'VYBE':
+    default:
+      return 'PULSE';
   }
 }
 
@@ -172,10 +185,12 @@ export interface ReactionDetail {
 }
 
 export const VYBE_REACTIONS: ReactionDetail[] = [
-  { id: 'LOVE', label: 'Love', emoji: '♥', color: '#FFFFFF' },
-  { id: 'CLAP', label: 'Clap', emoji: '👏', color: '#FFFFFF' },
-  { id: 'FLAME', label: 'Fire', emoji: '🔥', color: '#F97316' },
-  { id: 'RESPECT', label: 'Respect', emoji: '✦', color: '#E5E7EB' },
+  { id: 'VYBE', label: 'VYBE', emoji: 'V', color: '#5B4BFF' },
+  { id: 'LOVE', label: 'Love', emoji: '♥', color: '#111827' },
+  { id: 'FIRE', label: 'Fire', emoji: '🔥', color: '#111827' },
+  { id: 'HAHA', label: 'Haha', emoji: '😄', color: '#111827' },
+  { id: 'WOW', label: 'Wow', emoji: '😮', color: '#111827' },
+  { id: 'HUNDRED', label: '100', emoji: '100', color: '#111827' },
 ];
 
 export interface PostComment {

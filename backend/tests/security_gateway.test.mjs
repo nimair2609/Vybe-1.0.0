@@ -770,5 +770,17 @@ describe('VYBE Security Gateway Regression Tests', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('survives malformed URL encoding on /profile/, /post/, and /u/ and answers /health afterward', async () => {
+    const badPaths = ['/profile/%E0%A4%A', '/post/%E0%A4%A', '/u/%E0%A4%A'];
+    for (const p of badPaths) {
+      const r = await originalFetch(`${baseUrl}${p}`);
+      assert.equal(r.status, 400);
+    }
+    const health = await originalFetch(`${baseUrl}/health`);
+    assert.equal(health.status, 200);
+    const healthJson = await health.json();
+    assert.equal(healthJson.status, 'healthy');
+  });
 });
 

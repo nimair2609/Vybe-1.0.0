@@ -26,23 +26,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.OndemandVideo
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.OndemandVideo
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -58,12 +46,21 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.User
@@ -71,14 +68,18 @@ import com.example.ui.MainTab
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalVybePalette
 import com.example.ui.theme.PlusJakartaSansFontFamily
+import com.example.ui.theme.VybeActiveVioletDeep
+import com.example.ui.theme.VybeBrandCyan
+import com.example.ui.theme.VybeBrandMagenta
 import kotlinx.coroutines.delay
 
 /**
- * Floating auto-hiding bottom navigation bar for VYBE:
- * - Adapts seamlessly to both Light and Dark VYBE design tokens
- * - Active destination rises into a crisp circular elevated orb above the pill bar with label centered below
- * - Inactive destinations remain cleanly aligned inline with subtle icon + compact label
- * - All 5 destinations satisfy >= 48dp touch targets and preserve inactivity auto-collapse
+ * VYBE Signature Floating Bottom Navigation Bar:
+ * - Exact 5 destinations in canonical order: Feed | Explore | Share (V medallion) | Inbox | Reels
+ * - No Profile tab in bottom navigation
+ * - Dual-theme native support (Light & Dark Mode) matching the minimalist pill + elevated center V medallion
+ * - Subtle vertical dividers between destinations, violet-blue active indicator bar, >= 48dp touch targets
+ * - Preserves 20s inactivity auto-collapse dot & WindowInsets.navigationBars edge-to-edge spacing
  */
 @Composable
 fun FloatingAutoHideBottomNav(
@@ -114,7 +115,7 @@ fun FloatingAutoHideBottomNav(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = Spring.StiffnessMediumLow
   )
-  val dpSpringSpec = spring<androidx.compose.ui.unit.Dp>(
+  val dpSpringSpec = spring<Dp>(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = Spring.StiffnessMediumLow
   )
@@ -125,13 +126,13 @@ fun FloatingAutoHideBottomNav(
     label = "nav_horizontal_bias"
   )
 
-  val barHeight = 60.dp
+  val barHeight = 64.dp
 
   Box(
     modifier = modifier
       .fillMaxWidth()
       .windowInsetsPadding(WindowInsets.navigationBars)
-      .padding(bottom = 14.dp, start = 14.dp, end = 14.dp)
+      .padding(bottom = 12.dp, start = 14.dp, end = 14.dp)
       .testTag("main_bottom_nav"),
     contentAlignment = BiasAlignment(horizontalBias = horizontalBias, verticalBias = 1f)
   ) {
@@ -143,16 +144,16 @@ fun FloatingAutoHideBottomNav(
       )
       Surface(
         shape = CircleShape,
-        color = palette.card.copy(alpha = 0.98f),
-        border = BorderStroke(1.dp, palette.border),
-        shadowElevation = 12.dp,
+        color = palette.navBg.copy(alpha = 0.98f),
+        border = BorderStroke(1.dp, palette.navBorder),
+        shadowElevation = 14.dp,
         modifier = Modifier
           .size(dotSize)
           .shadow(
-            elevation = 12.dp,
+            elevation = 14.dp,
             shape = CircleShape,
-            ambientColor = Color.Black.copy(alpha = 0.35f),
-            spotColor = Color.Black.copy(alpha = 0.35f)
+            ambientColor = if (palette.isDark) Color.Black.copy(alpha = 0.65f) else Color(0xFF1E1B4B).copy(alpha = 0.14f),
+            spotColor = if (palette.isDark) Color.Black.copy(alpha = 0.65f) else Color(0xFF1E1B4B).copy(alpha = 0.14f)
           )
       ) {
         Box(
@@ -161,27 +162,21 @@ fun FloatingAutoHideBottomNav(
             .clip(CircleShape)
             .clickable(
               interactionSource = remember { MutableInteractionSource() },
-              indication = ripple(bounded = true, color = palette.accent),
+              indication = ripple(bounded = true, color = palette.activeAccent),
               role = Role.Button,
               onClick = { registerInteraction() }
             )
+            .semantics { contentDescription = "Expand navigation" }
             .testTag("floating_nav_dot"),
           contentAlignment = Alignment.Center
         ) {
-          val activeIcon = when (selectedTab) {
-            MainTab.FEED -> Icons.Filled.Home
-            MainTab.EXPLORE -> Icons.Filled.Search
-            MainTab.CREATE -> Icons.Filled.Add
-            MainTab.VYBES -> Icons.Filled.OndemandVideo
-            MainTab.INBOX -> Icons.Filled.ChatBubble
-            else -> Icons.Filled.Home
+          when (selectedTab) {
+            MainTab.EXPLORE -> VybeNavExploreIcon(selected = true, tint = palette.activeAccent, size = 22.dp, contentDescriptionText = null)
+            MainTab.INBOX -> VybeNavInboxIcon(selected = true, tint = palette.activeAccent, size = 22.dp, contentDescriptionText = null)
+            MainTab.VYBES -> VybeNavReelsIcon(selected = true, tint = palette.activeAccent, size = 22.dp, contentDescriptionText = null)
+            MainTab.CREATE -> VybeOriginalVMark(size = 24.dp, contentDescriptionText = null)
+            else -> VybeNavFeedIcon(selected = true, tint = palette.activeAccent, size = 22.dp, contentDescriptionText = null)
           }
-          Icon(
-            imageVector = activeIcon,
-            contentDescription = "Expand Navigation",
-            tint = palette.textPrimary,
-            modifier = Modifier.size(23.dp)
-          )
 
           if (unreadMessagesCount > 0) {
             Box(
@@ -198,48 +193,37 @@ fun FloatingAutoHideBottomNav(
             modifier = Modifier
               .align(Alignment.BottomCenter)
               .offset(y = (-5).dp)
-              .size(4.dp)
+              .width(14.dp)
+              .height(2.5.dp)
               .clip(CircleShape)
-              .background(palette.accent)
+              .background(palette.activeAccent)
           )
         }
       }
     } else {
-      // Expanded floating pill with smooth sliding concave notch cradle matching user mockup reference
-      val activeIndex = when (selectedTab) {
-        MainTab.FEED -> 0
-        MainTab.EXPLORE -> 1
-        MainTab.CREATE -> 2
-        MainTab.VYBES -> 3
-        MainTab.INBOX -> 4
-        else -> 0
-      }
-      val targetFraction = 0.1f + activeIndex * 0.2f
-      val animatedFraction by animateFloatAsState(
-        targetValue = targetFraction,
-        animationSpec = springSpec,
-        label = "nav_notch_fraction"
-      )
+      val pillShape = remember { CenterCrestPillShape() }
 
       Box(
         modifier = Modifier
+          .widthIn(max = 520.dp)
           .fillMaxWidth()
           .height(74.dp),
         contentAlignment = Alignment.BottomCenter
       ) {
+        // Floating pill background with gentle top crest cradling the central Share medallion
         Surface(
-          shape = remember(animatedFraction) { ConcaveNotchedShape(animatedFraction) },
-          color = palette.card.copy(alpha = 0.98f),
-          border = BorderStroke(1.dp, palette.border),
-          shadowElevation = 12.dp,
+          shape = pillShape,
+          color = palette.navBg.copy(alpha = 0.98f),
+          border = BorderStroke(1.dp, palette.navBorder),
+          shadowElevation = if (palette.isDark) 18.dp else 12.dp,
           modifier = Modifier
             .fillMaxWidth()
             .height(barHeight)
             .shadow(
-              elevation = 12.dp,
-              shape = RoundedCornerShape(28.dp),
-              ambientColor = Color.Black.copy(alpha = if (palette.isDark) 0.7f else 0.16f),
-              spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.7f else 0.16f)
+              elevation = if (palette.isDark) 18.dp else 12.dp,
+              shape = RoundedCornerShape(32.dp),
+              ambientColor = if (palette.isDark) Color.Black.copy(alpha = 0.72f) else Color(0xFF1E1B4B).copy(alpha = 0.12f),
+              spotColor = if (palette.isDark) Color.Black.copy(alpha = 0.72f) else Color(0xFF1E1B4B).copy(alpha = 0.12f)
             )
         ) {}
 
@@ -251,76 +235,107 @@ fun FloatingAutoHideBottomNav(
           horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.Bottom
         ) {
-          FloatingNavItem(
-            label = "Home",
+          // 1. Feed
+          SignatureNavTabItem(
+            label = "Feed",
             selected = selectedTab == MainTab.FEED,
-            selectedIcon = Icons.Filled.Home,
-            unselectedIcon = Icons.Outlined.Home,
-            contentDescription = "Home",
             testTag = "nav_tab_feed",
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.FEED)
             },
             modifier = Modifier.weight(1f)
-          )
+          ) { isSelected, tint ->
+            VybeNavFeedIcon(
+              selected = isSelected,
+              tint = tint,
+              size = 21.dp,
+              contentDescriptionText = "Feed"
+            )
+          }
 
-          FloatingNavItem(
+          NavVerticalDivider(color = palette.navDivider)
+
+          // 2. Explore
+          SignatureNavTabItem(
             label = "Explore",
             selected = selectedTab == MainTab.EXPLORE,
-            selectedIcon = Icons.Filled.Search,
-            unselectedIcon = Icons.Outlined.Search,
-            contentDescription = "Explore",
             testTag = "nav_tab_explore",
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.EXPLORE)
             },
             modifier = Modifier.weight(1f)
-          )
+          ) { isSelected, tint ->
+            VybeNavExploreIcon(
+              selected = isSelected,
+              tint = tint,
+              size = 21.dp,
+              contentDescriptionText = "Explore"
+            )
+          }
 
-          FloatingNavItem(
-            label = "Create",
-            selected = selectedTab == MainTab.CREATE,
-            selectedIcon = Icons.Filled.Add,
-            unselectedIcon = Icons.Outlined.Add,
-            contentDescription = "Create Post",
-            testTag = "nav_tab_create",
+          NavVerticalDivider(color = palette.navDivider)
+
+          // 3. Share (Central elevated dark medallion with original VYBE gradient V logo)
+          Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier
+              .weight(1.06f)
+              .fillMaxHeight()
+          ) {
+            ShareCenterMedallion(
+              selected = selectedTab == MainTab.CREATE,
+              onClick = {
+                registerInteraction()
+                if (onCreateClick != null) onCreateClick() else onSelectTab(MainTab.CREATE)
+              },
+              modifier = Modifier.padding(top = 4.dp)
+            )
+          }
+
+          NavVerticalDivider(color = palette.navDivider)
+
+          // 4. Inbox (with red unread dot)
+          SignatureNavTabItem(
+            label = "Inbox",
+            selected = selectedTab == MainTab.INBOX,
+            badgeCount = unreadMessagesCount,
+            testTag = "nav_tab_inbox",
             onClick = {
               registerInteraction()
-              if (onCreateClick != null) onCreateClick() else onSelectTab(MainTab.CREATE)
+              onSelectTab(MainTab.INBOX)
             },
             modifier = Modifier.weight(1f)
-          )
+          ) { isSelected, tint ->
+            VybeNavInboxIcon(
+              selected = isSelected,
+              tint = tint,
+              size = 21.dp,
+              contentDescriptionText = "Inbox"
+            )
+          }
 
-          FloatingNavItem(
-            label = "Vybes",
+          NavVerticalDivider(color = palette.navDivider)
+
+          // 5. Reels
+          SignatureNavTabItem(
+            label = "Reels",
             selected = selectedTab == MainTab.VYBES,
-            selectedIcon = Icons.Filled.OndemandVideo,
-            unselectedIcon = Icons.Outlined.OndemandVideo,
-            contentDescription = "Vybes",
             testTag = "nav_tab_vybes",
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.VYBES)
             },
             modifier = Modifier.weight(1f)
-          )
-
-          FloatingNavItem(
-            label = "Inbox",
-            selected = selectedTab == MainTab.INBOX,
-            selectedIcon = Icons.Filled.ChatBubble,
-            unselectedIcon = Icons.Outlined.ChatBubbleOutline,
-            contentDescription = "Inbox",
-            testTag = "nav_tab_inbox",
-            badgeCount = unreadMessagesCount,
-            onClick = {
-              registerInteraction()
-              onSelectTab(MainTab.INBOX)
-            },
-            modifier = Modifier.weight(1f)
-          )
+          ) { isSelected, tint ->
+            VybeNavReelsIcon(
+              selected = isSelected,
+              tint = tint,
+              size = 21.dp,
+              contentDescriptionText = "Reels"
+            )
+          }
         }
       }
     }
@@ -328,109 +343,140 @@ fun FloatingAutoHideBottomNav(
 }
 
 @Composable
-private fun FloatingNavItem(
-  label: String,
+private fun NavVerticalDivider(color: Color) {
+  Box(
+    modifier = Modifier
+      .padding(bottom = 17.dp)
+      .width(1.dp)
+      .height(28.dp)
+      .background(color.copy(alpha = 0.8f))
+  )
+}
+
+@Composable
+private fun ShareCenterMedallion(
   selected: Boolean,
-  selectedIcon: ImageVector,
-  unselectedIcon: ImageVector,
-  contentDescription: String,
-  testTag: String,
-  badgeCount: Int = 0,
   onClick: () -> Unit,
   modifier: Modifier = Modifier
 ) {
   val palette = LocalVybePalette.current
-  val orbLift by animateDpAsState(
-    targetValue = if (selected) (-16).dp else 0.dp,
+  val haloBrush = Brush.linearGradient(
+    colors = listOf(
+      VybeBrandCyan.copy(alpha = if (palette.isDark) 0.55f else 0.42f),
+      palette.activeAccent.copy(alpha = if (palette.isDark) 0.85f else 0.65f),
+      VybeBrandMagenta.copy(alpha = if (palette.isDark) 0.55f else 0.42f)
+    )
+  )
+
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier = modifier
+      .defaultMinSize(minWidth = 54.dp, minHeight = 54.dp)
+      .size(54.dp)
+      .shadow(
+        elevation = if (palette.isDark) 16.dp else 10.dp,
+        shape = CircleShape,
+        ambientColor = palette.activeAccent.copy(alpha = 0.55f),
+        spotColor = palette.activeAccent.copy(alpha = 0.55f)
+      )
+      .clip(CircleShape)
+      .background(
+        color = if (palette.isDark) Color(0xFF1F2138) else Color(0xFFFFFFFF)
+      )
+      .border(
+        width = if (selected) 2.dp else 1.5.dp,
+        brush = haloBrush,
+        shape = CircleShape
+      )
+      .padding(2.5.dp)
+      .clip(CircleShape)
+      .background(palette.shareMedallionBg)
+      .clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = ripple(bounded = true, color = palette.activeAccent),
+        role = Role.Button,
+        onClick = onClick
+      )
+      .semantics { contentDescription = "Share" }
+      .testTag("nav_tab_create")
+  ) {
+    VybeOriginalVMark(
+      size = 26.dp,
+      contentDescriptionText = null
+    )
+  }
+}
+
+@Composable
+private fun SignatureNavTabItem(
+  label: String,
+  selected: Boolean,
+  testTag: String,
+  onClick: () -> Unit,
+  badgeCount: Int = 0,
+  modifier: Modifier = Modifier,
+  iconContent: @Composable (isSelected: Boolean, tint: Color) -> Unit
+) {
+  val palette = LocalVybePalette.current
+  val iconTint by animateColorAsState(
+    targetValue = if (selected) palette.activeAccent else palette.textPrimary.copy(alpha = 0.84f),
+    animationSpec = tween(180),
+    label = "nav_icon_tint_$testTag"
+  )
+  val labelColor by animateColorAsState(
+    targetValue = when {
+      selected && palette.isDark -> Color.White
+      selected && !palette.isDark -> palette.activeAccent
+      else -> palette.textSecondary
+    },
+    animationSpec = tween(180),
+    label = "nav_label_color_$testTag"
+  )
+  val indicatorWidth by animateDpAsState(
+    targetValue = if (selected) 26.dp else 0.dp,
     animationSpec = spring(
       dampingRatio = Spring.DampingRatioNoBouncy,
       stiffness = Spring.StiffnessMedium
     ),
-    label = "nav_orb_lift_$testTag"
-  )
-  val labelColor by animateColorAsState(
-    targetValue = if (selected) palette.textPrimary else palette.textMuted,
-    animationSpec = tween(180),
-    label = "nav_label_color_$testTag"
+    label = "nav_indicator_w_$testTag"
   )
 
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Bottom,
     modifier = modifier
-      .defaultMinSize(minWidth = 48.dp, minHeight = 58.dp)
+      .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
       .fillMaxHeight()
-      .clip(RoundedCornerShape(16.dp))
+      .clip(RoundedCornerShape(18.dp))
       .clickable(
         interactionSource = remember { MutableInteractionSource() },
-        indication = ripple(bounded = false, color = palette.accent),
+        indication = ripple(bounded = false, color = palette.activeAccent),
         role = Role.Tab,
         onClick = onClick
       )
-      .padding(bottom = 8.dp)
+      .padding(top = 12.dp, bottom = 5.dp)
       .testTag(testTag)
   ) {
     Box(
       contentAlignment = Alignment.Center,
-      modifier = Modifier.offset(y = orbLift)
+      modifier = Modifier.size(26.dp)
     ) {
-      if (selected) {
-        // Elevated circular cutout halo matching card/border + active accent orb
-        Box(
-          contentAlignment = Alignment.Center,
-          modifier = Modifier
-            .size(46.dp)
-            .clip(CircleShape)
-            .background(palette.card)
-            .border(1.dp, palette.border, CircleShape)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .background(palette.accent)
-        ) {
-          Icon(
-            imageVector = selectedIcon,
-            contentDescription = contentDescription,
-            tint = palette.onAccent,
-            modifier = Modifier.size(20.dp)
-          )
-        }
-      } else {
-        Box(
-          contentAlignment = Alignment.Center,
-          modifier = Modifier.size(28.dp)
-        ) {
-          Icon(
-            imageVector = unselectedIcon,
-            contentDescription = contentDescription,
-            tint = palette.textSecondary,
-            modifier = Modifier.size(21.dp)
-          )
-        }
-      }
+      iconContent(selected, iconTint)
 
       if (badgeCount > 0) {
         Box(
           modifier = Modifier
             .align(Alignment.TopEnd)
-            .offset(x = if (selected) 2.dp else 4.dp, y = if (selected) (-1).dp else (-2).dp)
-            .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
+            .offset(x = 3.dp, y = (-2).dp)
+            .size(8.dp)
             .clip(CircleShape)
-            .background(palette.danger)
-            .padding(horizontal = 4.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-            color = Color.White,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 9.sp
-          )
-        }
+            .background(Color(0xFFEF4444))
+            .border(1.2.dp, palette.navBg, CircleShape)
+        )
       }
     }
 
-    Spacer(modifier = Modifier.height(if (selected) 0.dp else 2.dp))
+    Spacer(modifier = Modifier.height(3.dp))
 
     Text(
       text = label,
@@ -442,50 +488,68 @@ private fun FloatingNavItem(
       softWrap = false,
       overflow = TextOverflow.Ellipsis
     )
+
+    Spacer(modifier = Modifier.height(3.dp))
+
+    // Signature horizontal violet-blue bottom active indicator pill
+    Box(
+      modifier = Modifier
+        .width(indicatorWidth)
+        .height(3.dp)
+        .clip(RoundedCornerShape(999.dp))
+        .background(
+          Brush.horizontalGradient(
+            listOf(VybeActiveVioletDeep, palette.activeAccent)
+          )
+        )
+    )
   }
 }
 
-class ConcaveNotchedShape(
-  private val notchCenterFraction: Float,
-  private val cornerRadiusDp: androidx.compose.ui.unit.Dp = 28.dp,
-  private val notchRadiusDp: androidx.compose.ui.unit.Dp = 26.dp
-) : androidx.compose.ui.graphics.Shape {
+/**
+ * Rounded floating pill outline with a subtle, symmetrical top center crest
+ * cradling the central Share medallion cleanly without sharp seams.
+ */
+class CenterCrestPillShape(
+  private val cornerRadiusDp: Dp = 32.dp,
+  private val crestHeightDp: Dp = 8.dp,
+  private val crestHalfWidthDp: Dp = 38.dp
+) : Shape {
   override fun createOutline(
-    size: androidx.compose.ui.geometry.Size,
-    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-    density: androidx.compose.ui.unit.Density
-  ): androidx.compose.ui.graphics.Outline {
-    val cornerPx = with(density) { cornerRadiusDp.toPx() }
-    val notchPx = with(density) { notchRadiusDp.toPx() }
-    val centerX = size.width * notchCenterFraction
+    size: Size,
+    layoutDirection: LayoutDirection,
+    density: Density
+  ): Outline {
+    val r = with(density) { cornerRadiusDp.toPx() }.coerceAtMost(size.height * 0.5f)
+    val crestH = with(density) { crestHeightDp.toPx() }
+    val crestHalfW = with(density) { crestHalfWidthDp.toPx() }
+    val cx = size.width * 0.5f
+    val topY = crestH
+    val startX = (cx - crestHalfW).coerceAtLeast(r)
+    val endX = (cx + crestHalfW).coerceAtMost(size.width - r)
 
-    val path = androidx.compose.ui.graphics.Path().apply {
-      moveTo(0f, cornerPx)
-      quadraticBezierTo(0f, 0f, cornerPx, 0f)
-
-      val notchLeft = (centerX - notchPx * 1.25f).coerceAtLeast(cornerPx)
-      val notchRight = (centerX + notchPx * 1.25f).coerceAtMost(size.width - cornerPx)
-
-      lineTo(notchLeft, 0f)
+    val path = Path().apply {
+      moveTo(0f, topY + r)
+      quadraticBezierTo(0f, topY, r, topY)
+      lineTo(startX, topY)
       cubicTo(
-        centerX - notchPx * 0.55f, 0f,
-        centerX - notchPx * 0.45f, notchPx * 0.92f,
-        centerX, notchPx * 0.92f
+        cx - crestHalfW * 0.45f, topY,
+        cx - crestHalfW * 0.35f, 0f,
+        cx, 0f
       )
       cubicTo(
-        centerX + notchPx * 0.45f, notchPx * 0.92f,
-        centerX + notchPx * 0.55f, 0f,
-        notchRight, 0f
+        cx + crestHalfW * 0.35f, 0f,
+        cx + crestHalfW * 0.45f, topY,
+        endX, topY
       )
-
-      lineTo(size.width - cornerPx, 0f)
-      quadraticBezierTo(size.width, 0f, size.width, cornerPx)
-      lineTo(size.width, size.height - cornerPx)
-      quadraticBezierTo(size.width, size.height, size.width - cornerPx, size.height)
-      lineTo(cornerPx, size.height)
-      quadraticBezierTo(0f, size.height, 0f, size.height - cornerPx)
+      lineTo(size.width - r, topY)
+      quadraticBezierTo(size.width, topY, size.width, topY + r)
+      lineTo(size.width, size.height - r)
+      quadraticBezierTo(size.width, size.height, size.width - r, size.height)
+      lineTo(r, size.height)
+      quadraticBezierTo(0f, size.height, 0f, size.height - r)
       close()
     }
-    return androidx.compose.ui.graphics.Outline.Generic(path)
+    return Outline.Generic(path)
   }
 }

@@ -329,7 +329,7 @@ fun ReelsViewerScreen(viewModel: VybeViewModel) {
                     compactPadding = true,
                     onReact = { rx -> viewModel.reactToComment(activeCommentPost.id, comment.id, rx) },
                     onClick = {
-                      val targetRx = comment.userReaction ?: VybeReaction.LOVE
+                      val targetRx = comment.userReaction ?: VybeReaction.VYBE
                       viewModel.reactToComment(activeCommentPost.id, comment.id, targetRx)
                     }
                   )

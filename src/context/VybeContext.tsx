@@ -1676,21 +1676,21 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const nextLikes = isLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1);
         const nextReactions = { ...p.reactionsCount };
         if (isLiked) {
-          nextReactions.LOVE = (nextReactions.LOVE || 0) + 1;
+          nextReactions.VYBE = (nextReactions.VYBE || 0) + 1;
         } else if (p.userReaction) {
           nextReactions[p.userReaction] = Math.max(0, (nextReactions[p.userReaction] || 1) - 1);
         } else {
-          nextReactions.LOVE = Math.max(0, (nextReactions.LOVE || 1) - 1);
+          nextReactions.VYBE = Math.max(0, (nextReactions.VYBE || 1) - 1);
         }
         return {
           ...p,
           isLiked,
           likesCount: nextLikes,
           reactionsCount: nextReactions,
-          userReaction: isLiked ? p.userReaction || 'LOVE' : undefined
+          userReaction: isLiked ? p.userReaction || 'VYBE' : undefined
         };
       },
-      willLike ? target?.userReaction || 'LOVE' : null
+      willLike ? target?.userReaction || 'VYBE' : null
     );
   };
 
@@ -1704,11 +1704,11 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...p,
           isLiked: true,
           likesCount: p.likesCount + 1,
-          reactionsCount: { ...p.reactionsCount, LOVE: (p.reactionsCount?.LOVE || 0) + 1 },
-          userReaction: 'LOVE'
+          reactionsCount: { ...p.reactionsCount, VYBE: (p.reactionsCount?.VYBE || 0) + 1 },
+          userReaction: 'VYBE'
         };
       },
-      'LOVE'
+      'VYBE'
     );
   };
 
@@ -1716,9 +1716,6 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!requireAuth('Sign in to react to posts on VYBE.')) return;
     const target = posts.find(p => p.id === postId) || viewedProfilePosts.find(p => p.id === postId);
     const nextReaction = target?.userReaction === reaction ? null : reaction;
-    if (nextReaction === 'CLAP') {
-      triggerClapEffect(postId);
-    }
     applyPostTransform(
       postId,
       p => {
@@ -1747,7 +1744,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...p,
         comments: (p.comments || []).map(c => {
           if (c.id !== commentId) return c;
-          const prevRx = c.userReaction || (c.isLiked ? 'LOVE' : undefined);
+          const prevRx = c.userReaction || (c.isLiked ? 'VYBE' : undefined);
           const nextRx = prevRx === reaction ? undefined : reaction;
           const nextCount =
             nextRx && !prevRx
@@ -1765,8 +1762,8 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const toggleCommentLike = (postId: string, commentId: string) => {
     const targetPost = posts.find(p => p.id === postId);
     const targetComment = targetPost?.comments?.find(c => c.id === commentId);
-    const existing = targetComment?.userReaction || (targetComment?.isLiked ? 'LOVE' : undefined);
-    reactToComment(postId, commentId, existing || 'LOVE');
+    const existing = targetComment?.userReaction || (targetComment?.isLiked ? 'VYBE' : undefined);
+    reactToComment(postId, commentId, existing || 'VYBE');
   };
 
   const toggleSavePost = (postId: string) => {
@@ -1879,7 +1876,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       locationName: postData.locationName,
       audioTrackTitle: postData.audioTrackTitle,
       musicAttachment: postData.musicAttachment,
-      reactionsCount: { LOVE: 0, CLAP: 0, FLAME: 0, RESPECT: 0 }
+      reactionsCount: { VYBE: 0, LOVE: 0, FIRE: 0, HAHA: 0, WOW: 0, HUNDRED: 0 }
     };
     setPosts(prev => [newPost, ...prev]);
 
@@ -1943,7 +1940,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setStories(prev =>
       prev.map(s => {
         if (s.id !== storyId) return s;
-        const prevRx = s.myReaction || (s.isLikedByMe ? 'LOVE' : undefined);
+        const prevRx = s.myReaction || (s.isLikedByMe ? 'VYBE' : undefined);
         const nextRx = prevRx === reaction ? undefined : reaction;
         const nextCount =
           nextRx && !prevRx
@@ -1957,8 +1954,8 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   const toggleStoryLike = (storyId: string) => {
     const target = stories.find(s => s.id === storyId);
-    const existing = target?.myReaction || (target?.isLikedByMe ? 'LOVE' : undefined);
-    reactToStory(storyId, existing || 'LOVE');
+    const existing = target?.myReaction || (target?.isLikedByMe ? 'VYBE' : undefined);
+    reactToStory(storyId, existing || 'VYBE');
   };
 
   const createStory = async (storyData: Partial<Story>): Promise<boolean> => {

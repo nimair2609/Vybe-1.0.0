@@ -175,12 +175,21 @@ class VybeUpgradeVerificationTest {
   }
 
   @Test
-  fun `5 reaction gesture button supports quick tap press hold drag selection and outside release cancel`() {
+  fun `6 reaction gesture button supports quick tap press hold drag selection and outside release cancel`() {
     assertEquals(
-      listOf(VybeReaction.LOVE, VybeReaction.CLAP, VybeReaction.FLAME, VybeReaction.RESPECT),
+      listOf(
+        VybeReaction.VYBE,
+        VybeReaction.LOVE,
+        VybeReaction.FIRE,
+        VybeReaction.HAHA,
+        VybeReaction.WOW,
+        VybeReaction.HUNDRED
+      ),
       VybeReaction.values().toList()
     )
+    assertEquals("VYBE", VybeReaction.VYBE.label)
     assertEquals("♥", VybeReaction.LOVE.emoji)
+    assertEquals("100", VybeReaction.HUNDRED.label)
 
     var defaultToggled = 0
     var selectedReaction: VybeReaction? = null
@@ -195,7 +204,7 @@ class VybeUpgradeVerificationTest {
       }
     }
 
-    // 1. Quick tap triggers default Finger Heart toggle
+    // 1. Quick tap triggers default VYBE Pulse toggle
     composeTestRule.onNodeWithTag("reel_like_button").performClick()
     assertEquals(1, defaultToggled)
 
@@ -210,17 +219,16 @@ class VybeUpgradeVerificationTest {
     composeTestRule.waitForIdle()
     assertNull("Releasing outside the reaction bar must cancel without applying a reaction", selectedReaction)
 
-    // 3. Press, hold, drag left into the floating 5-reaction bar, and release -> applies reaction
+    // 3. Press, hold, drag left into the floating 6-reaction bar, and release -> applies reaction
     composeTestRule.onNodeWithTag("reel_like_button").performTouchInput {
       down(center)
       advanceEventTime(650L)
-      // Drag into middle of the side floating bar [-238dp..-8dp] -> LAUGH (😂) or FLAME (🔥)
       moveTo(Offset(x = -120f * viewConfiguration.touchSlop.coerceAtLeast(1f) / viewConfiguration.touchSlop.coerceAtLeast(1f), y = center.y))
       advanceEventTime(80L)
       up()
     }
     composeTestRule.waitForIdle()
-    assertNotNull("Releasing inside the 5-reaction floating bar must apply the highlighted reaction", selectedReaction)
+    assertNotNull("Releasing inside the 6-reaction floating bar must apply the highlighted reaction", selectedReaction)
   }
 
   @Test

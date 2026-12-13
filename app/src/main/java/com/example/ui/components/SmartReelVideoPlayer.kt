@@ -48,25 +48,14 @@ fun SmartReelVideoPlayer(
   var isReady by remember(videoUrl, isActive) { mutableStateOf(false) }
   var playbackProgress by remember(videoUrl, isActive) { mutableFloatStateOf(0f) }
 
-  // Double tap heart pop animation
-  var showHeartPop by remember { mutableStateOf(false) }
-  val heartScale = remember { Animatable(0.2f) }
-  val heartAlpha = remember { Animatable(0f) }
+  // Double tap VYBE Pulse confirmation state
+  var showPulseOverlay by remember { mutableStateOf(false) }
+  var pulseBurstNonce by remember { mutableIntStateOf(0) }
 
-  LaunchedEffect(showHeartPop) {
-    if (showHeartPop) {
-      heartScale.snapTo(0.2f)
-      heartAlpha.snapTo(1f)
-      heartScale.animateTo(
-        targetValue = 1.4f,
-        animationSpec = spring(
-          dampingRatio = Spring.DampingRatioMediumBouncy,
-          stiffness = Spring.StiffnessLow
-        )
-      )
-      heartScale.animateTo(1.0f, tween(140))
-      heartAlpha.animateTo(0f, tween(260))
-      showHeartPop = false
+  LaunchedEffect(showPulseOverlay, pulseBurstNonce) {
+    if (showPulseOverlay) {
+      kotlinx.coroutines.delay(580L)
+      showPulseOverlay = false
     }
   }
 
@@ -94,7 +83,8 @@ fun SmartReelVideoPlayer(
         onTapOverlay = { isPausedByUser = !isPausedByUser },
         onDoubleTapOverlay = {
           onDoubleTap()
-          showHeartPop = true
+          pulseBurstNonce += 1
+          showPulseOverlay = true
         },
         modifier = Modifier.fillMaxSize()
       )
@@ -169,20 +159,11 @@ fun SmartReelVideoPlayer(
       )
     }
 
-    // Double-tap animated VYBE Resonance burst in center
-    if (heartAlpha.value > 0.01f) {
-      Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .graphicsLayer(
-            scaleX = heartScale.value,
-            scaleY = heartScale.value,
-            alpha = heartAlpha.value
-          ),
-        contentAlignment = Alignment.Center
-      ) {
-        VybeLikeIcon(isLiked = true, size = 104.dp, contentDescriptionText = null)
-      }
-    }
+    // Double-tap shared VYBE Pulse burst in center
+    FingerHeartDoubleTapOverlay(
+      visible = showPulseOverlay,
+      burstKey = pulseBurstNonce,
+      modifier = Modifier.align(Alignment.Center)
+    )
   }
 }

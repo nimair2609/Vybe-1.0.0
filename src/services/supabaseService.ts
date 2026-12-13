@@ -842,10 +842,12 @@ export function mapSupabasePost(
     audioTrackTitle: row.music_title || undefined,
     locationName: row.location_name || undefined,
     reactionsCount: {
-      LOVE: Number(row.love_count || row.likes_count || 0),
-      CLAP: Number(row.laugh_count || 0),
-      FLAME: Number(row.flame_count || 0),
-      RESPECT: Number(row.wow_count || 0) + Number(row.sad_count || 0)
+      VYBE: Number(row.likes_count || 0),
+      LOVE: Number(row.love_count || 0),
+      FIRE: Number(row.flame_count || 0),
+      HAHA: Number(row.laugh_count || 0),
+      WOW: Number(row.wow_count || 0),
+      HUNDRED: Number(row.sad_count || 0)
     }
   };
 }

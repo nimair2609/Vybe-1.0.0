@@ -1,21 +1,56 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.HeartBroken
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.Spa
+import androidx.compose.material.icons.outlined.Whatshot
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,42 +58,54 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.zIndex
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.example.data.model.MoodType
 import com.example.data.model.VybeReaction
-import com.example.ui.theme.*
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalVybePalette
+import com.example.ui.theme.PlusJakartaSansFontFamily
+import com.example.ui.theme.SocialDarkBorder
+import com.example.ui.theme.SocialDarkElevated
+import com.example.ui.theme.SocialDarkSurface
+import com.example.ui.theme.SocialDarkTextPrimary
+import com.example.ui.theme.SocialDarkTextSecondary
+import com.example.ui.theme.VybeActiveVioletDark
+import com.example.ui.theme.VybeActiveVioletDeep
+import com.example.ui.theme.VybeActiveVioletLight
+import com.example.ui.theme.VybeBrandCyan
+import com.example.ui.theme.VybeBrandMagenta
+import com.example.ui.theme.VybeTokens
+import kotlinx.coroutines.launch
 
 fun reactionColor(reaction: VybeReaction, isLightSurface: Boolean = false): Color = when (reaction) {
-  VybeReaction.LOVE -> Color(0xFFFF3B5C)                                        // Crisp crimson heart
-  VybeReaction.CLAP -> if (isLightSurface) Color(0xFF0A0A0A) else Color(0xFFFFFFFF) // Signature monochrome VYBE CLAP
-  VybeReaction.FLAME -> if (isLightSurface) Color(0xFFD97706) else Color(0xFFF59E0B) // Warm amber flame
-  VybeReaction.RESPECT -> if (isLightSurface) Color(0xFF262626) else Color(0xFFE5E5E5) // Neutral silver sparkle
+  VybeReaction.VYBE -> if (isLightSurface) VybeActiveVioletLight else VybeActiveVioletDark
+  VybeReaction.LOVE,
+  VybeReaction.FIRE,
+  VybeReaction.HAHA,
+  VybeReaction.WOW,
+  VybeReaction.HUNDRED -> if (isLightSurface) Color(0xFF111827) else Color(0xFFF3F4F6)
 }
 
 fun reactionGradient(reaction: VybeReaction): Brush = when (reaction) {
-  VybeReaction.LOVE -> Brush.linearGradient(listOf(Color(0xFFFF3B5C), Color(0xFFE11D48)))
-  VybeReaction.CLAP -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFA1A1A1)))
-  VybeReaction.FLAME -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEF4444)))
-  VybeReaction.RESPECT -> Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFF707070)))
+  VybeReaction.VYBE -> Brush.linearGradient(listOf(VybeBrandCyan, VybeActiveVioletLight, VybeBrandMagenta))
+  VybeReaction.LOVE,
+  VybeReaction.FIRE,
+  VybeReaction.HAHA,
+  VybeReaction.WOW,
+  VybeReaction.HUNDRED -> Brush.linearGradient(listOf(VybeActiveVioletDeep, VybeActiveVioletDark))
 }
 
 fun moodOutlineVector(mood: MoodType): ImageVector = when (mood) {
@@ -70,9 +117,6 @@ fun moodOutlineVector(mood: MoodType): ImageVector = when (mood) {
   MoodType.FUN -> Icons.Outlined.Whatshot
 }
 
-/**
- * Single-colour outline icon for VYBE Mood Zones (replaces inconsistent OS emojis).
- */
 @Composable
 fun VybeMoodOutlineIcon(
   mood: MoodType,
@@ -88,16 +132,6 @@ fun VybeMoodOutlineIcon(
   )
 }
 
-fun reactionOutlineVector(reaction: VybeReaction): ImageVector = when (reaction) {
-  VybeReaction.LOVE -> Icons.Outlined.FavoriteBorder
-  VybeReaction.CLAP -> Icons.Outlined.PanToolAlt
-  VybeReaction.FLAME -> Icons.Outlined.LocalFireDepartment
-  VybeReaction.RESPECT -> Icons.Outlined.AutoAwesome
-}
-
-/**
- * Sculpted double-hand clap vector icon for VYBE CLAP reaction.
- */
 @Composable
 fun VybeClapGlyphIcon(
   size: Dp = 20.dp,
@@ -105,192 +139,252 @@ fun VybeClapGlyphIcon(
   filled: Boolean = false,
   modifier: Modifier = Modifier
 ) {
-  Canvas(modifier = modifier.size(size)) {
-    val w = this.size.width
-    val h = this.size.height
-    val strokePx = (w * 0.085f).coerceAtLeast(1.6f)
-    val style = if (filled) androidx.compose.ui.graphics.drawscope.Fill else Stroke(
-      width = strokePx,
-      cap = StrokeCap.Round,
-      join = StrokeJoin.Round
-    )
-
-    val frontPalm = Path().apply {
-      moveTo(w * 0.34f, h * 0.86f)
-      lineTo(w * 0.22f, h * 0.62f)
-      lineTo(w * 0.22f, h * 0.36f)
-      lineTo(w * 0.34f, h * 0.24f)
-      lineTo(w * 0.56f, h * 0.42f)
-      lineTo(w * 0.62f, h * 0.68f)
-      lineTo(w * 0.46f, h * 0.86f)
-      close()
-    }
-    val backPalm = Path().apply {
-      moveTo(w * 0.46f, h * 0.20f)
-      lineTo(w * 0.58f, h * 0.14f)
-      lineTo(w * 0.78f, h * 0.40f)
-      lineTo(w * 0.76f, h * 0.70f)
-      lineTo(w * 0.64f, h * 0.82f)
-    }
-    drawPath(path = frontPalm, color = tint, style = style)
-    drawPath(
-      path = backPalm,
-      color = tint.copy(alpha = 0.85f),
-      style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Kinetic clap impact rays at top-right
-    drawLine(
-      color = tint,
-      start = androidx.compose.ui.geometry.Offset(w * 0.66f, h * 0.24f),
-      end = androidx.compose.ui.geometry.Offset(w * 0.78f, h * 0.12f),
-      strokeWidth = strokePx * 0.9f,
-      cap = StrokeCap.Round
-    )
-    drawLine(
-      color = tint,
-      start = androidx.compose.ui.geometry.Offset(w * 0.76f, h * 0.32f),
-      end = androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.24f),
-      strokeWidth = strokePx * 0.9f,
-      cap = StrokeCap.Round
-    )
-  }
+  VybeHahaReactionGlyph(
+    tint = tint,
+    size = size,
+    contentDescriptionText = "Haha",
+    modifier = modifier
+  )
 }
 
 /**
- * Custom VYBE-branded vector reaction icons for the 4 clean reactions:
- * 1. Love (Minimal Heart)
- * 2. VYBE Clap (Sculpted Double Hands)
+ * Custom VYBE-branded reaction glyph renderer for all 6 reactions:
+ * 1. VYBE (Original gradient V ribbon logo)
+ * 2. Love (Minimal Heart)
  * 3. Fire (Clean Flame)
- * 4. Respect (Minimal 4-Point Spark)
+ * 4. Haha (Laughing face + subtle sparkle)
+ * 5. Wow (Surprised O-face)
+ * 6. 100 (Clean 100 double-underline badge)
  */
 @Composable
 fun VybeReactionOutlineIcon(
   reaction: VybeReaction,
   size: Dp = 20.dp,
-  tint: Color = reactionColor(reaction),
+  tint: Color = Color.Unspecified,
+  cutoutColor: Color = Color.Unspecified,
   forceDarkSurface: Boolean = false,
+  filled: Boolean = true,
   modifier: Modifier = Modifier
 ) {
+  val palette = LocalVybePalette.current
+  val isLightSurface = !forceDarkSurface && !palette.isDark &&
+    MaterialTheme.colorScheme.background.luminance() > 0.5f
+
+  val resolvedTint = if (tint != Color.Unspecified) {
+    tint
+  } else {
+    if (isLightSurface) Color(0xFF111827) else Color(0xFFF3F4F6)
+  }
+
+  val resolvedCutout = if (cutoutColor != Color.Unspecified) {
+    cutoutColor
+  } else {
+    if (isLightSurface) Color(0xFFF3F4F8) else Color(0xFF1E202E)
+  }
+
   Box(
     modifier = modifier.size(size),
     contentAlignment = Alignment.Center
   ) {
     when (reaction) {
-      VybeReaction.LOVE -> {
-        val isLiked = tint == reactionColor(VybeReaction.LOVE) ||
-          tint == Color(0xFFFF3B5C) ||
-          tint == Color(0xFFE11D48)
-        val inactiveOverride = if (!isLiked && tint != Color.Unspecified) tint else null
-        VybeUniversalReactionIcon(
-          isActive = isLiked,
-          size = size,
-          forceDarkSurface = forceDarkSurface,
-          inactiveTintOverride = inactiveOverride
-        )
-      }
-      VybeReaction.CLAP -> {
-        val resolvedTint = if (tint != Color.Unspecified) tint else Color.White
-        val isActiveClap = resolvedTint == reactionColor(VybeReaction.CLAP, isLightSurface = false) ||
-          resolvedTint == reactionColor(VybeReaction.CLAP, isLightSurface = true)
-        VybeClapGlyphIcon(
-          size = size,
-          tint = resolvedTint,
-          filled = isActiveClap
-        )
-      }
-      else -> {
-        Icon(
-          imageVector = reactionOutlineVector(reaction),
-          contentDescription = reaction.label,
-          tint = if (tint != Color.Unspecified) tint else reactionColor(reaction),
-          modifier = Modifier.size(size)
-        )
-      }
+      VybeReaction.VYBE -> VybeOriginalVMark(
+        size = size,
+        contentDescriptionText = reaction.label
+      )
+      VybeReaction.LOVE -> VybeLoveReactionGlyph(
+        tint = resolvedTint,
+        filled = filled,
+        size = size,
+        contentDescriptionText = reaction.label
+      )
+      VybeReaction.FIRE -> VybeFireReactionGlyph(
+        tint = resolvedTint,
+        cutoutColor = resolvedCutout,
+        size = size,
+        contentDescriptionText = reaction.label
+      )
+      VybeReaction.HAHA -> VybeHahaReactionGlyph(
+        tint = resolvedTint,
+        size = size,
+        contentDescriptionText = reaction.label
+      )
+      VybeReaction.WOW -> VybeWowReactionGlyph(
+        tint = resolvedTint,
+        cutoutColor = resolvedCutout,
+        size = size,
+        contentDescriptionText = reaction.label
+      )
+      VybeReaction.HUNDRED -> VybeHundredReactionGlyph(
+        tint = resolvedTint,
+        size = size,
+        contentDescriptionText = reaction.label
+      )
     }
   }
 }
 
 /**
- * Minimalist Instagram-Style Reaction Bar for VYBE:
- * - Displays all 5 reactions (LOVE 🫰, PULSE ⚡, SPARK ✨, WAVE 💫, FLAME 🔥) in a single,
- *   thin, continuous outlined floating bar.
- * - Icons only; clean and distraction-free without text labels.
- * - Single-tap selects a reaction or toggles off if already active.
- * - Smooth spring scale animation on selection.
+ * Floating 6-reaction pill selector matching VYBE Pulse design:
+ * - Compact floating horizontal pill with subtle top/bottom caret pointer
+ * - 6 circular chips: VYBE, Love, Fire, Haha, Wow, 100
+ * - Selected chip highlights with violet-blue ring border and violet-blue label
  */
 @Composable
 fun VybeReactionSelector(
   selectedReaction: VybeReaction?,
   onSelectReaction: (VybeReaction) -> Unit,
   onDismiss: () -> Unit,
+  hoveredIndex: Int? = null,
+  isLightTheme: Boolean = !LocalVybePalette.current.isDark,
+  showCaretTop: Boolean = true,
+  caretOffsetX: Dp = 28.dp,
+  testTag: String = "vybe_reaction_selector",
   modifier: Modifier = Modifier
 ) {
-  Surface(
-    color = SocialDarkSurface.copy(alpha = 0.97f),
-    shape = RoundedCornerShape(VybeTokens.Radius.pill),
-    border = BorderStroke(1.dp, SocialDarkBorder),
-    shadowElevation = 16.dp,
-    modifier = modifier
-      .padding(horizontal = 4.dp, vertical = 2.dp)
-      .testTag("vybe_reaction_selector")
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      verticalAlignment = Alignment.CenterVertically
-    ) {
-      VybeReaction.values().forEach { reaction ->
-        val isSelected = selectedReaction == reaction
-        val scale = remember { Animatable(1f) }
-        val rColor = reactionColor(reaction)
+  val bgColor = if (isLightTheme) Color(0xFFFFFFFF) else Color(0xFF14151E)
+  val borderColor = if (isLightTheme) Color(0xFFE6E8F0) else Color(0xFF27293B)
+  val chipBg = if (isLightTheme) Color(0xFFF3F4F8) else Color(0xFF1E202E)
+  val selectedRing = if (isLightTheme) VybeActiveVioletLight else VybeActiveVioletDark
+  val selectedChipBg = if (isLightTheme) Color(0xFFEEF0FF) else Color(0xFF222442)
+  val labelMuted = if (isLightTheme) Color(0xFF525252) else Color(0xFFA1A1AA)
+  val labelActive = if (isLightTheme) VybeActiveVioletLight else Color(0xFF818CF8)
+  val glyphTint = if (isLightTheme) Color(0xFF111827) else Color(0xFFF3F4F6)
 
-        LaunchedEffect(isSelected) {
-          if (isSelected) {
-            scale.snapTo(0.85f)
-            scale.animateTo(
-              targetValue = 1.25f,
-              animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+  Column(
+    horizontalAlignment = Alignment.Start,
+    modifier = modifier
+  ) {
+    if (showCaretTop) {
+      SelectorCaret(
+        fillColor = bgColor,
+        borderColor = borderColor,
+        pointingUp = true,
+        modifier = Modifier.padding(start = caretOffsetX)
+      )
+    }
+
+    Surface(
+      color = bgColor,
+      shape = RoundedCornerShape(24.dp),
+      border = BorderStroke(1.dp, borderColor),
+      shadowElevation = 18.dp,
+      modifier = Modifier.testTag(testTag)
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        VybeReaction.values().forEachIndexed { idx, reaction ->
+          val isHovered = hoveredIndex == idx
+          val isSelected = selectedReaction == reaction || isHovered
+          val scale by animateFloatAsState(
+            targetValue = if (isHovered) 1.18f else if (isSelected) 1.06f else 1f,
+            animationSpec = spring(
+              dampingRatio = Spring.DampingRatioNoBouncy,
+              stiffness = Spring.StiffnessMedium
+            ),
+            label = "rx_chip_scale_${reaction.name}"
+          )
+          val activeChipBg = if (isSelected) selectedChipBg else chipBg
+
+          Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+              .scale(scale)
+              .clip(RoundedCornerShape(14.dp))
+              .clickable { onSelectReaction(reaction) }
+              .testTag("universal_reaction_option_${reaction.name}")
+          ) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(activeChipBg)
+                .then(
+                  if (isSelected) {
+                    Modifier.border(1.5.dp, selectedRing, CircleShape)
+                  } else {
+                    Modifier
+                  }
+                )
+            ) {
+              VybeReactionOutlineIcon(
+                reaction = reaction,
+                size = 20.dp,
+                tint = glyphTint,
+                cutoutColor = activeChipBg,
+                forceDarkSurface = !isLightTheme
+              )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = reaction.label,
+              fontFamily = InterFontFamily,
+              fontSize = 10.sp,
+              fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+              color = if (isSelected) labelActive else labelMuted,
+              maxLines = 1
             )
-            scale.animateTo(1f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy))
-          } else {
-            scale.snapTo(1f)
           }
         }
-
-        Box(
-          modifier = Modifier
-            .scale(scale.value)
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(
-              if (isSelected) rColor.copy(alpha = 0.26f) else Color.Transparent
-            )
-            .clickable {
-              onSelectReaction(reaction)
-            }
-            .testTag("reaction_item_${reaction.name}"),
-          contentAlignment = Alignment.Center
-        ) {
-          VybeReactionOutlineIcon(
-            reaction = reaction,
-            size = 23.dp,
-            tint = if (isSelected) rColor else Color.White.copy(alpha = 0.88f)
-          )
-        }
       }
+    }
+
+    if (!showCaretTop) {
+      SelectorCaret(
+        fillColor = bgColor,
+        borderColor = borderColor,
+        pointingUp = false,
+        modifier = Modifier.padding(start = caretOffsetX)
+      )
     }
   }
 }
 
-/**
- * Upgraded Interactive Reaction Button with Press-and-Hold + Drag-to-Highlight Gesture.
- * Supports:
- * - Single tap: Applies default 🫰 (Finger Heart) or toggles off active reaction.
- * - Press & hold: Displays horizontal floating bar with 5 reactions (LOVE 🫰, FLAME 🔥, LAUGH 😂, WOW 😮, SAD 😢).
- * - Drag across bar: Highlights reaction with 1.35x scale and haptic feedback.
- * - Release: Commits selected reaction immediately.
- * - Dragged away & released outside: Cancels without reacting.
- */
+@Composable
+private fun SelectorCaret(
+  fillColor: Color,
+  borderColor: Color,
+  pointingUp: Boolean,
+  modifier: Modifier = Modifier
+) {
+  Canvas(
+    modifier = modifier
+      .width(14.dp)
+      .height(7.dp)
+  ) {
+    val w = size.width
+    val h = size.height
+    val path = Path().apply {
+      if (pointingUp) {
+        moveTo(0f, h)
+        lineTo(w * 0.5f, 0f)
+        lineTo(w, h)
+      } else {
+        moveTo(0f, 0f)
+        lineTo(w * 0.5f, h)
+        lineTo(w, 0f)
+      }
+      close()
+    }
+    drawPath(path = path, color = fillColor)
+    drawLine(
+      color = borderColor,
+      start = if (pointingUp) androidx.compose.ui.geometry.Offset(0f, h) else androidx.compose.ui.geometry.Offset(0f, 0f),
+      end = if (pointingUp) androidx.compose.ui.geometry.Offset(w * 0.5f, 0f) else androidx.compose.ui.geometry.Offset(w * 0.5f, h),
+      strokeWidth = 1.8f
+    )
+    drawLine(
+      color = borderColor,
+      start = if (pointingUp) androidx.compose.ui.geometry.Offset(w * 0.5f, 0f) else androidx.compose.ui.geometry.Offset(w * 0.5f, h),
+      end = if (pointingUp) androidx.compose.ui.geometry.Offset(w, h) else androidx.compose.ui.geometry.Offset(w, 0f),
+      strokeWidth = 1.8f
+    )
+  }
+}
+
 @Composable
 fun ReelReactionGestureButton(
   userReaction: VybeReaction?,
@@ -335,8 +429,9 @@ private fun VybeReactionGestureButtonInternal(
   modifier: Modifier = Modifier
 ) {
   val haptic = LocalHapticFeedback.current
-  val densityObj = androidx.compose.ui.platform.LocalDensity.current
+  val densityObj = LocalDensity.current
   val scope = rememberCoroutineScope()
+  val reducedMotion = rememberVybeReducedMotion()
   val currentUserReaction by rememberUpdatedState(userReaction)
   val currentOnReact by rememberUpdatedState(onReact)
   val currentOnToggleDefault by rememberUpdatedState(onToggleDefault)
@@ -344,35 +439,20 @@ private fun VybeReactionGestureButtonInternal(
   var isBarVisible by remember { mutableStateOf(false) }
   var hoveredIndex by remember { mutableStateOf<Int?>(null) }
   val reactions = remember { VybeReaction.values() }
-  val buttonSize = if (isSideBar) 48.dp else 40.dp
+  val buttonSize = if (isSideBar) 48.dp else 44.dp
   val tapScale = remember { Animatable(1f) }
-  val tapRotation = remember { Animatable(0f) }
-  var showMiniBurst by remember { mutableStateOf(false) }
-  val burstProgress = remember { Animatable(0f) }
 
   val triggerTapAnimation: (Boolean) -> Unit = { becomingLiked ->
     scope.launch {
-      if (becomingLiked) {
-        showMiniBurst = true
-        launch {
-          burstProgress.snapTo(0f)
-          burstProgress.animateTo(1f, androidx.compose.animation.core.tween(410))
-          showMiniBurst = false
-        }
-        launch {
-          tapRotation.animateTo(-10f, androidx.compose.animation.core.tween(120))
-          tapRotation.animateTo(5f, androidx.compose.animation.core.tween(120))
-          tapRotation.animateTo(0f, androidx.compose.animation.core.tween(140))
-        }
-        tapScale.animateTo(1.35f, androidx.compose.animation.core.tween(145))
-        tapScale.animateTo(
-          1.0f,
-          spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-        )
+      if (reducedMotion) {
+        tapScale.snapTo(1f)
+      } else if (becomingLiked) {
+        tapScale.snapTo(0.88f)
+        tapScale.animateTo(1.22f, tween(140, easing = FastOutSlowInEasing))
+        tapScale.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
       } else {
-        tapRotation.snapTo(0f)
-        tapScale.animateTo(0.86f, androidx.compose.animation.core.tween(110))
-        tapScale.animateTo(1.0f, androidx.compose.animation.core.tween(150))
+        tapScale.animateTo(0.88f, tween(100))
+        tapScale.animateTo(1f, tween(140))
       }
     }
   }
@@ -381,74 +461,40 @@ private fun VybeReactionGestureButtonInternal(
     modifier = modifier.size(buttonSize),
     contentAlignment = Alignment.Center
   ) {
-    // Non-focusable Popup prevents any parent Box/Column expansion (zero layout shift on Reel rail)
     if (isBarVisible) {
       val popupOffset = with(densityObj) {
         if (isSideBar) {
-          androidx.compose.ui.unit.IntOffset(x = (-198).dp.roundToPx(), y = (-1).dp.roundToPx())
+          IntOffset(x = (-300).dp.roundToPx(), y = (-14).dp.roundToPx())
         } else {
-          androidx.compose.ui.unit.IntOffset(x = (-4).dp.roundToPx(), y = (-56).dp.roundToPx())
+          IntOffset(x = (-8).dp.roundToPx(), y = (-84).dp.roundToPx())
         }
       }
-      androidx.compose.ui.window.Popup(
+      Popup(
         alignment = Alignment.TopStart,
         offset = popupOffset,
-        properties = androidx.compose.ui.window.PopupProperties(
+        onDismissRequest = { isBarVisible = false },
+        properties = PopupProperties(
           focusable = false,
           clippingEnabled = false
         )
       ) {
-        Surface(
-          color = SocialDarkSurface.copy(alpha = 0.97f),
-          shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          border = BorderStroke(1.dp, SocialDarkBorder),
-          shadowElevation = 18.dp,
-          modifier = Modifier.testTag("${testTagPrefix}_reaction_gesture_bar")
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            reactions.forEachIndexed { index, rx ->
-              val isHovered = hoveredIndex == index
-              val isCurrent = currentUserReaction == rx
-              val rColor = reactionColor(rx)
-              val scaleAnim by animateFloatAsState(
-                targetValue = if (isHovered) 1.38f else if (isCurrent) 1.12f else 1f,
-                animationSpec = spring(
-                  dampingRatio = Spring.DampingRatioMediumBouncy,
-                  stiffness = Spring.StiffnessMedium
-                ),
-                label = "reaction_scale_${rx.name}"
-              )
-
-              Box(
-                modifier = Modifier
-                  .scale(scaleAnim)
-                  .size(38.dp)
-                  .clip(CircleShape)
-                  .background(
-                    if (isHovered) rColor.copy(alpha = 0.38f)
-                    else if (isCurrent) rColor.copy(alpha = 0.22f)
-                    else Color.Transparent
-                  )
-                  .testTag("${testTagPrefix}_reaction_option_${rx.name}"),
-                contentAlignment = Alignment.Center
-              ) {
-                VybeReactionOutlineIcon(
-                  reaction = rx,
-                  size = 24.dp,
-                  tint = if (isHovered || isCurrent) rColor else Color.White
-                )
-              }
-            }
-          }
-        }
+        VybeReactionSelector(
+          selectedReaction = currentUserReaction,
+          hoveredIndex = hoveredIndex,
+          isLightTheme = !isSideBar && !LocalVybePalette.current.isDark,
+          showCaretTop = false,
+          caretOffsetX = if (isSideBar) 240.dp else 22.dp,
+          onSelectReaction = { rx ->
+            currentOnReact(rx)
+            isBarVisible = false
+            hoveredIndex = null
+          },
+          onDismiss = { isBarVisible = false },
+          testTag = "${testTagPrefix}_reaction_gesture_bar"
+        )
       }
     }
 
-    // Fixed-size reaction trigger button with tap + press-hold-drag-release gesture detector
     Box(
       modifier = Modifier
         .fillMaxSize()
@@ -499,11 +545,10 @@ private fun VybeReactionGestureButtonInternal(
                     val currentY = change.position.y
 
                     if (isSideBar) {
-                      // Reel floating bar spans [-198dp, -8dp] to the left of the 48dp button
-                      val barStartX = -198f * density
+                      val barStartX = -300f * density
                       val barEndX = -8f * density
-                      val barMinY = -44f * density
-                      val barMaxY = 88f * density
+                      val barMinY = -64f * density
+                      val barMaxY = 92f * density
 
                       if (currentY in barMinY..barMaxY) {
                         if (currentX in barStartX..barEndX) {
@@ -522,10 +567,9 @@ private fun VybeReactionGestureButtonInternal(
                         hoveredIndex = null
                       }
                     } else {
-                      // Feed Post floating bar spans [-8dp, 188dp] above the 40dp button
                       val barStartX = -8f * density
-                      val barEndX = 188f * density
-                      val barMinY = -96f * density
+                      val barEndX = 286f * density
+                      val barMinY = -112f * density
                       val barMaxY = 58f * density
 
                       if (currentX in (barStartX - 18f * density)..(barEndX + 18f * density) && currentY in barMinY..barMaxY) {
@@ -552,46 +596,18 @@ private fun VybeReactionGestureButtonInternal(
         .testTag("${testTagPrefix}_like_button"),
       contentAlignment = Alignment.Center
     ) {
-      val displayReaction = userReaction ?: VybeReaction.LOVE
+      val displayReaction = userReaction ?: VybeReaction.VYBE
       val isReacted = userReaction != null
       val isLightBg = !isSideBar && MaterialTheme.colorScheme.background.luminance() > 0.5f
-      val inactiveOutlineTint = if (isSideBar || !isLightBg) Color.White else Color(0xFF0F172A)
-
-      if (showMiniBurst) {
-        val p = burstProgress.value
-        listOf(
-          Pair(-12f, -26f),
-          Pair(12f, -30f),
-          Pair(-4f, -34f),
-          Pair(15f, -20f)
-        ).forEach { (dx, dy) ->
-          Box(
-            modifier = Modifier
-              .offset(x = (dx * p).dp, y = (dy * p).dp)
-              .scale((0.55f + 0.55f * p).coerceAtMost(1.1f))
-          ) {
-            FingerHeartIcon(
-              isLiked = true,
-              size = (10f * (1f - p * 0.35f)).dp,
-              forceDarkSurface = true
-            )
-          }
-        }
-      }
+      val inactiveOutlineTint = if (isSideBar || !isLightBg) Color.White else Color(0xFF111827)
 
       Box(
-        modifier = Modifier
-          .scale(tapScale.value)
-          .let { base ->
-            if (tapRotation.value != 0f) {
-              base.then(Modifier.zIndex(1f))
-            } else base
-          },
+        modifier = Modifier.scale(tapScale.value),
         contentAlignment = Alignment.Center
       ) {
         VybeReactionOutlineIcon(
           reaction = displayReaction,
-          size = if (isSideBar) 25.dp else 23.dp,
+          size = if (isSideBar) 24.dp else 22.dp,
           forceDarkSurface = isSideBar,
           tint = if (isReacted) reactionColor(displayReaction, isLightSurface = isLightBg) else inactiveOutlineTint
         )
@@ -600,9 +616,6 @@ private fun VybeReactionGestureButtonInternal(
   }
 }
 
-/**
- * Bottom Sheet displaying total reactions and individual reaction breakdowns for Reels
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReelReactionBreakdownSheet(
@@ -651,7 +664,6 @@ fun ReelReactionBreakdownSheet(
 
       Spacer(modifier = Modifier.height(16.dp))
 
-      // Quick tap bar to toggle or switch user's reaction
       Row(
         modifier = Modifier
           .fillMaxWidth()
@@ -664,31 +676,33 @@ fun ReelReactionBreakdownSheet(
       ) {
         VybeReaction.values().forEach { reaction ->
           val isSelected = userReaction == reaction
-          val rColor = reactionColor(reaction)
+          val rColor = if (isSelected) VybeActiveVioletDark else Color.White
           Surface(
-            color = if (isSelected) rColor.copy(alpha = 0.25f) else Color.Transparent,
+            color = if (isSelected) VybeActiveVioletDark.copy(alpha = 0.2f) else Color.Transparent,
             shape = RoundedCornerShape(12.dp),
-            border = if (isSelected) BorderStroke(1.dp, rColor) else null,
+            border = if (isSelected) BorderStroke(1.dp, VybeActiveVioletDark) else null,
             modifier = Modifier
               .clip(RoundedCornerShape(12.dp))
               .clickable { onReactionClick(reaction) }
               .testTag("sheet_reaction_pill_${reaction.name}")
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-              verticalAlignment = Alignment.CenterVertically
+            Column(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              horizontalAlignment = Alignment.CenterHorizontally
             ) {
               VybeReactionOutlineIcon(
                 reaction = reaction,
-                size = 16.dp,
-                tint = rColor
+                size = 17.dp,
+                tint = rColor,
+                cutoutColor = SocialDarkElevated,
+                forceDarkSurface = true
               )
-              Spacer(modifier = Modifier.width(5.dp))
+              Spacer(modifier = Modifier.height(3.dp))
               Text(
                 reaction.label,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isSelected) rColor else Color.White
+                color = if (isSelected) Color.White else SocialDarkTextSecondary
               )
             }
           }
@@ -697,14 +711,12 @@ fun ReelReactionBreakdownSheet(
 
       Spacer(modifier = Modifier.height(18.dp))
 
-      // Individual Breakdown Bars
       val maxCount = maxOf(1, VybeReaction.values().maxOfOrNull { breakdown[it] ?: 0 } ?: 1)
 
       VybeReaction.values().forEach { reaction ->
         val count = breakdown[reaction] ?: 0
         val fraction = (count.toFloat() / maxCount.toFloat()).coerceIn(0f, 1f)
         val isUserReaction = userReaction == reaction
-        val rColor = reactionColor(reaction)
 
         Column(
           modifier = Modifier
@@ -721,27 +733,29 @@ fun ReelReactionBreakdownSheet(
               VybeReactionOutlineIcon(
                 reaction = reaction,
                 size = 17.dp,
-                tint = rColor
+                tint = Color.White,
+                cutoutColor = SocialDarkSurface,
+                forceDarkSurface = true
               )
               Spacer(modifier = Modifier.width(8.dp))
               Text(
                 text = reaction.label,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isUserReaction) rColor else Color.White
+                color = if (isUserReaction) VybeActiveVioletDark else Color.White
               )
               if (isUserReaction) {
                 Spacer(modifier = Modifier.width(6.dp))
                 Surface(
-                  color = rColor.copy(alpha = 0.2f),
+                  color = VybeActiveVioletDark.copy(alpha = 0.22f),
                   shape = RoundedCornerShape(4.dp)
                 ) {
                   Text(
                     "You",
-                    color = rColor,
+                    color = Color.White,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                   )
                 }
               }

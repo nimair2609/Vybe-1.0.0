@@ -1821,15 +1821,15 @@ class VybeRepository private constructor() {
   fun toggleLikePost(postId: String) {
     val current = _posts.value
     val post = current.firstOrNull { it.id == postId } ?: return
-    val targetReaction = post.userReaction ?: VybeReaction.LOVE
+    val targetReaction = post.userReaction ?: VybeReaction.VYBE
     reactToPost(postId, targetReaction)
   }
 
   /**
-   * Ensures a post has an active reaction (defaulting to Finger Heart LOVE) on double-tap.
+   * Ensures a post has an active reaction (defaulting to VYBE Pulse) on double-tap.
    * Never unlikes an already-liked post and never creates duplicate database entries.
    */
-  fun ensurePostReacted(postId: String, reaction: VybeReaction = VybeReaction.LOVE) {
+  fun ensurePostReacted(postId: String, reaction: VybeReaction = VybeReaction.VYBE) {
     val post = _posts.value.firstOrNull { it.id == postId } ?: return
     if (post.userReaction == null && !post.isLiked) {
       reactToPost(postId, reaction)
@@ -1858,19 +1858,27 @@ class VybeRepository private constructor() {
         appliedReaction = null
         nextLikes = maxOf(0, post.likesCount - 1)
       }
-      current[index] = post.copy(
+      val updatedPost = post.copy(
         userReaction = appliedReaction,
         reactionsCount = currentMap,
         isLiked = appliedReaction != null,
         likesCount = nextLikes
       )
+      current[index] = updatedPost
       _posts.value = current
       VybeLocalStore.get()?.savePosts(current)
 
       if (supabaseRepo.isConfigured) {
         ioScope.launch {
           val token = SessionManager.get()?.accessToken.orEmpty()
-          supabaseRepo.setPostReaction(postId, me.id, appliedReaction, token, expectedLikesCount = nextLikes)
+          val res = supabaseRepo.setPostReaction(postId, me.id, appliedReaction, token, expectedLikesCount = nextLikes)
+          if (res.isFailure && token.isNotBlank()) {
+            // Roll back optimistic post reaction if remote persistence failed
+            val rolledBack = _posts.value.map { p -> if (p.id == postId) post else p }
+            _posts.value = rolledBack
+            VybeLocalStore.get()?.savePosts(rolledBack)
+            return@launch
+          }
           if (appliedReaction != null && post.author.id != me.id) {
             val contentKind = if (post.isVybesReel || post.mediaType == MediaType.REEL) "Reel" else "post"
             val snippetPart = post.caption.trim().take(48).let { if (it.isNotEmpty()) ": \"$it\"" else "" }
@@ -1974,7 +1982,7 @@ class VybeRepository private constructor() {
   fun toggleCommentLike(postId: String, commentId: String) {
     val existing = _commentReactionsByMe.value[commentId]
       ?: _posts.value.firstOrNull { it.id == postId }?.comments?.firstOrNull { it.id == commentId }?.userReaction
-    reactToComment(postId, commentId, existing ?: VybeReaction.LOVE)
+    reactToComment(postId, commentId, existing ?: VybeReaction.VYBE)
   }
 
   fun reactToComment(postId: String, commentId: String, reaction: VybeReaction) {
@@ -2358,9 +2366,9 @@ class VybeRepository private constructor() {
   fun toggleStoryLike(storyId: String) {
     val existing = storyReactionsLocal[storyId]
       ?: _stories.value.firstOrNull { it.id == storyId }?.let {
-        it.myReaction ?: if (it.isLikedByMe) VybeReaction.LOVE else null
+        it.myReaction ?: if (it.isLikedByMe) VybeReaction.VYBE else null
       }
-    reactToStory(storyId, existing ?: VybeReaction.LOVE)
+    reactToStory(storyId, existing ?: VybeReaction.VYBE)
   }
 
   fun reactToStory(storyId: String, reaction: VybeReaction) {
@@ -2373,7 +2381,7 @@ class VybeRepository private constructor() {
       else {
         val prevReaction = storyReactionsLocal[storyId]
           ?: s.myReaction
-          ?: if (s.isLikedByMe) VybeReaction.LOVE else null
+          ?: if (s.isLikedByMe) VybeReaction.VYBE else null
         val appliedReaction = if (prevReaction == reaction) null else reaction
         val nextCount = when {
           appliedReaction != null && prevReaction == null -> s.reactionsCount + 1

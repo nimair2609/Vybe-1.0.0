@@ -5,26 +5,32 @@ enum class MediaType {
 }
 
 enum class VybeReaction(val label: String, val emoji: String) {
+  VYBE("VYBE", "V"),
   LOVE("Love", "♥"),
-  CLAP("Clap", "👏"),
-  FLAME("Fire", "🔥"),
-  RESPECT("Respect", "✦");
+  FIRE("Fire", "🔥"),
+  HAHA("Haha", "😄"),
+  WOW("Wow", "😮"),
+  HUNDRED("100", "100");
 
   fun toWire(): String = when (this) {
+    VYBE -> "PULSE"
     LOVE -> "LOVE"
-    CLAP -> "PULSE"
-    FLAME -> "FLAME"
-    RESPECT -> "SPARK"
+    FIRE -> "FLAME"
+    HAHA -> "LAUGH"
+    WOW -> "WOW"
+    HUNDRED -> "SPARK"
   }
 
   companion object {
     fun fromWire(raw: String?): VybeReaction {
       return when (raw?.trim()?.uppercase()) {
-        "LOVE", "VYBE", "VYBE_PULSE", "HEART", "FINGER_HEART", "LIKE" -> LOVE
-        "CLAP", "PULSE", "LAUGH", "JOY", "LOL", "FUN", "HYPED" -> CLAP
-        "FLAME", "FIRE", "HEAT" -> FLAME
-        "RESPECT", "SPARK", "WOW", "SURPRISE", "AMAZED", "SAD", "CRY", "HEARTBREAK", "WAVE" -> RESPECT
-        else -> LOVE
+        "VYBE", "VYBE_PULSE", "PULSE" -> VYBE
+        "LOVE", "HEART", "FINGER_HEART", "LIKE" -> LOVE
+        "FIRE", "FLAME", "HEAT" -> FIRE
+        "HAHA", "LAUGH", "CLAP", "VYBE_CLAP", "JOY", "LOL", "FUN", "HYPED" -> HAHA
+        "WOW", "SURPRISE", "AMAZED" -> WOW
+        "HUNDRED", "100", "RESPECT", "SPARK", "SAD", "CRY", "HEARTBREAK", "WAVE" -> HUNDRED
+        else -> VYBE
       }
     }
   }

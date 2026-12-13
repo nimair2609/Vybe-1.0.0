@@ -51,7 +51,7 @@ function makePost(id, overrides = {}) {
     isSaved: false,
     tags: [],
     comments: [],
-    reactionsCount: { LOVE: 0, FLAME: 0, LAUGH: 0, WOW: 0, SAD: 0 },
+    reactionsCount: { VYBE: 0, LOVE: 0, FIRE: 0, HAHA: 0, WOW: 0, HUNDRED: 0 },
     ...overrides
   };
 }

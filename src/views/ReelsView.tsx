@@ -4,7 +4,7 @@ import {
   Volume2, VolumeX, Play, Bookmark, Flag, UserCheck, Plus, Music, X, Lock, Link2, Share2
 } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
-import { Post } from '../types';
+import { Post, VybeReaction } from '../types';
 import { resolveMediaUrl } from '../services/supabaseService';
 import { formatRelativeTimestamp } from '../utils/timestamp';
 import { VybeAvatar } from '../components/OptimizedImage';
@@ -400,7 +400,7 @@ interface ReelSnapItemProps {
   onToggleFollow: () => void;
   onToggleLike: () => void;
   onEnsureLoved: () => void;
-  onReact: (rx: any) => void;
+  onReact: (rx: VybeReaction) => void;
   onOpenComments: () => void;
   onOpenShare: () => void;
   onOpenMore: () => void;
