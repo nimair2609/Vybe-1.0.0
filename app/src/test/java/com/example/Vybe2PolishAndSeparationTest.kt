@@ -159,7 +159,8 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_feed").performClick()
     assertSwitchInvariant("Social Feed Return")
 
-    composeTestRule.onNodeWithTag("home_messages_action").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag("home_messages_action").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed().performClick()
     assertSwitchInvariant("Social Inbox")
 
     composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed().performClick()
@@ -386,7 +387,8 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.onNodeWithTag("nav_tab_vybes").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_inbox").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_profile").assertDoesNotExist()
-    composeTestRule.onNodeWithTag("home_messages_action").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("home_messages_action").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("header_inbox_button").assertDoesNotExist()
     composeTestRule.onNodeWithTag("workspace_profile_button").assertIsDisplayed()
 
     val forYouBounds = composeTestRule.onNodeWithTag("feed_mode_FOR_YOU").assertIsDisplayed().getUnclippedBoundsInRoot()
@@ -604,5 +606,105 @@ class Vybe2PolishAndSeparationTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("vybe_notification_skeleton").assertIsDisplayed()
     composeTestRule.onNodeWithTag("vybe_chat_skeleton").assertIsDisplayed()
+  }
+
+  @Test
+  fun `Light Mode reactionColor provides dark high-contrast tints for CLAP FLAME and RESPECT`() {
+    val lightClap = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.CLAP,
+      isLightSurface = true
+    )
+    val darkClap = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.CLAP,
+      isLightSurface = false
+    )
+    val lightRespect = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.RESPECT,
+      isLightSurface = true
+    )
+    val lightFlame = com.example.ui.components.reactionColor(
+      com.example.data.model.VybeReaction.FLAME,
+      isLightSurface = true
+    )
+
+    assertNotEquals(Color.White, lightClap)
+    assertEquals(Color.White, darkClap)
+    assertEquals(Color.White, contrastingContentColor(lightClap))
+    assertEquals(Color.White, contrastingContentColor(lightRespect))
+    assertNotEquals(Color.White, lightFlame)
+  }
+
+  @Test
+  fun `FindYourVybeSection renders Link Up and Suggest tabs cleanly and toggles views`() {
+    seedUser()
+    val vm = VybeViewModel()
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.LIGHT, experienceMode = VybeExperienceMode.SOCIAL) {
+        com.example.ui.components.FindYourVybeSection(viewModel = vm)
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("find_your_vybe_section").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("find_your_vybe_tab_link_up").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("find_your_vybe_tab_suggest").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+  }
+
+  @Test
+  fun `VybeNotificationBellButton hides badge at zero and displays count badge when positive`() {
+    var unread by mutableStateOf(0)
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.LIGHT) {
+        com.example.ui.components.VybeNotificationBellButton(
+          unreadCount = unread,
+          onClick = {}
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("notification_unread_badge").assertDoesNotExist()
+
+    unread = 4
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("notification_unread_badge", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("4", useUnmergedTree = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun `StoryViewerScreen renders expiration label without posted relative timestamp`() {
+    val nowMs = System.currentTimeMillis()
+    val author = User(
+      id = "u_vybe2_test_1",
+      username = "vybe_architect",
+      displayName = "Vybe Architect",
+      bio = "Building clean social and growth spaces."
+    )
+    val story = com.example.data.model.Story(
+      id = "st_exp_only_1",
+      author = author,
+      mediaUrl = "",
+      mediaType = com.example.data.model.StoryMediaType.TEXT,
+      caption = "Expiration only test story",
+      createdAtIso = com.example.util.TimestampUtils.formatIsoUtc(nowMs - 3_600_000L),
+      expiresAtIso = com.example.util.TimestampUtils.formatIsoUtc(nowMs + 14L * 3_600_000L + 60_000L),
+      expiresHoursRemaining = 14
+    )
+    localStore.saveStories(listOf(story))
+    seedUser()
+    val vm = VybeViewModel()
+    vm.openStory(story)
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.setContent {
+      VybeTheme(themeMode = AppThemeMode.DARK) {
+        com.example.ui.screens.StoryViewerScreen(viewModel = vm)
+      }
+    }
+    composeTestRule.mainClock.advanceTimeBy(300L)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("story_expiration_label", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("14h left", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("1h ago", useUnmergedTree = true).assertDoesNotExist()
   }
 }

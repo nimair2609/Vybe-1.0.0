@@ -479,7 +479,7 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
                   horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                   listOf(
-                    Triple("VERIFIED", "Blue Tick", VybeGrowBlueBright),
+                    Triple("VERIFIED", "Blue Tick", VybeVerifiedBlue),
                     Triple("VIP", "VIP Gold", VybeVerifiedGold),
                     Triple("SHOP", "Shop Gold", VybeVerifiedGold),
                     Triple("WORKER", "Worker", palette.success)

@@ -676,7 +676,7 @@ fun StoryCreateDialog(
                   Box(
                     modifier = Modifier
                       .fillMaxSize()
-                      .background(Brush.verticalGradient(listOf(Color(0xFF231D33), Color(0xFF12101B))))
+                      .background(Brush.verticalGradient(listOf(ObsidianElevated, ObsidianCanvas)))
                       .clickable(enabled = !isPublishingStory) {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                       }
@@ -684,7 +684,7 @@ fun StoryCreateDialog(
                     contentAlignment = Alignment.Center
                   ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
-                      Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = VybeViolet, modifier = Modifier.size(48.dp))
+                      Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
                       Spacer(modifier = Modifier.height(10.dp))
                       Text("Tap to Select Photo", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                       Spacer(modifier = Modifier.height(4.dp))
@@ -711,7 +711,7 @@ fun StoryCreateDialog(
                   Box(
                     modifier = Modifier
                       .fillMaxSize()
-                      .background(Brush.verticalGradient(listOf(Color(0xFF192236), Color(0xFF0E131F))))
+                      .background(Brush.verticalGradient(listOf(ObsidianElevated, ObsidianCanvas)))
                       .clickable(enabled = !isPublishingStory) {
                         videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
                       }
@@ -719,7 +719,7 @@ fun StoryCreateDialog(
                     contentAlignment = Alignment.Center
                   ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
-                      Icon(Icons.Default.VideoCall, contentDescription = null, tint = VybeBrandCyan, modifier = Modifier.size(52.dp))
+                      Icon(Icons.Default.VideoCall, contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
                       Spacer(modifier = Modifier.height(10.dp))
                       Text("Tap to Select Video", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                       Spacer(modifier = Modifier.height(4.dp))
@@ -751,7 +751,7 @@ fun StoryCreateDialog(
                 Box(
                   modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF0F172A))))
+                    .background(Brush.verticalGradient(listOf(ObsidianElevated, ObsidianCanvas)))
                     .padding(20.dp),
                   contentAlignment = Alignment.Center
                 ) {
@@ -760,7 +760,8 @@ fun StoryCreateDialog(
                       modifier = Modifier
                         .size(76.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(VybeMagenta, VybeBrandCyan))),
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
                       contentAlignment = Alignment.Center
                     ) {
                       Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
@@ -774,7 +775,7 @@ fun StoryCreateDialog(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                       ) {
-                        Icon(Icons.Default.GraphicEq, contentDescription = null, tint = VybeBrandCyan, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(selectedTrack.first, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                       }

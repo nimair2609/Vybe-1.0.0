@@ -1512,7 +1512,10 @@ fun AuthScreen(viewModel: VybeViewModel) {
               }
             },
             enabled = !verifyLoading && verifyEmailInput.isNotBlank() && verifyOtpInput.isNotBlank(),
-            colors = ButtonDefaults.buttonColors(containerColor = VybeViolet)
+            colors = ButtonDefaults.buttonColors(
+              containerColor = palette.accent,
+              contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+            )
           ) {
             Text(if (verifyLoading) "Verifying..." else "Verify & Log In")
           }

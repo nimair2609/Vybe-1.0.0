@@ -390,7 +390,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
             Box(
               modifier = Modifier
                 .fillMaxSize()
-                .background(VybeSocialVioletBright),
+                .background(ObsidianElevated),
               contentAlignment = Alignment.Center
             ) {
               Text(
@@ -420,21 +420,13 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
               fontWeight = FontWeight.Bold,
               fontSize = 14.sp,
               maxLines = 1,
+              softWrap = false,
               overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.widthIn(max = 160.dp)
+              modifier = Modifier.weight(1f, fill = false)
             )
             if (currentStory.author.isVerified) {
               Spacer(modifier = Modifier.width(4.dp))
               VerificationBadge(user = currentStory.author)
-            }
-            if (relativeTimestamp.isNotBlank()) {
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = "•  $relativeTimestamp",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-              )
             }
           }
 
@@ -445,7 +437,9 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
               fontWeight = FontWeight.Normal,
               fontSize = 11.sp,
               maxLines = 1,
-              overflow = TextOverflow.Ellipsis
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
@@ -457,12 +451,15 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
             if (currentStory.audience == StoryAudience.VYBE_MATCHES || currentStory.audience == StoryAudience.CLOSE_FRIENDS) {
               Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(11.dp))
               Spacer(modifier = Modifier.width(3.dp))
-              Text("VYBE Matches • ", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+              Text("VYBE Matches • ", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
             }
             Text(
               text = "${currentStory.expiresHoursRemaining.coerceAtLeast(1)}h left",
               color = Color.White.copy(alpha = 0.62f),
-              fontSize = 10.sp
+              fontSize = 10.sp,
+              maxLines = 1,
+              softWrap = false,
+              modifier = Modifier.testTag("story_expiration_label")
             )
           }
         }
@@ -491,7 +488,9 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
 
           DropdownMenu(
             expanded = showMenuDropdown,
-            onDismissRequest = { showMenuDropdown = false }
+            onDismissRequest = { showMenuDropdown = false },
+            containerColor = ObsidianCard,
+            border = BorderStroke(1.dp, ObsidianBorder)
           ) {
             if (isMe) {
               DropdownMenuItem(
@@ -504,8 +503,8 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
               )
             } else {
               DropdownMenuItem(
-                text = { Text("Report Inappropriate Content") },
-                leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null) },
+                text = { Text("Report Inappropriate Content", color = SocialDarkTextPrimary) },
+                leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null, tint = SocialDarkTextSecondary) },
                 onClick = {
                   showMenuDropdown = false
                   scope.launch {
@@ -515,8 +514,8 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
                 }
               )
               DropdownMenuItem(
-                text = { Text("Report Copyright Infringement") },
-                leadingIcon = { Icon(Icons.Default.Gavel, contentDescription = null) },
+                text = { Text("Report Copyright Infringement", color = SocialDarkTextPrimary) },
+                leadingIcon = { Icon(Icons.Default.Gavel, contentDescription = null, tint = SocialDarkTextSecondary) },
                 onClick = {
                   showMenuDropdown = false
                   scope.launch {
@@ -670,7 +669,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
             Icon(
               imageVector = Icons.Default.Visibility,
               contentDescription = "Who saw",
-              tint = VybeGrowBlueBright,
+              tint = Color.White,
               modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -729,7 +728,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
             Icon(
               imageVector = Icons.Default.ChatBubbleOutline,
               contentDescription = "Comment Center",
-              tint = VybeSocialVioletBright,
+              tint = Color.White,
               modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -925,7 +924,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
                       text = currentUser?.displayName?.ifBlank { currentUser?.username } ?: "Note",
                       fontWeight = FontWeight.SemiBold,
                       fontFamily = PlusJakartaSansFontFamily,
-                      color = VybeSocialVioletBright,
+                      color = Color.White,
                       fontSize = 12.sp
                     )
                     Text(
@@ -953,7 +952,7 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
               colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = SocialDarkTextPrimary,
                 unfocusedTextColor = SocialDarkTextPrimary,
-                focusedBorderColor = VybeSocialVioletBright,
+                focusedBorderColor = Color.White,
                 unfocusedBorderColor = ObsidianBorder,
                 focusedContainerColor = ObsidianElevated,
                 unfocusedContainerColor = ObsidianElevated
@@ -972,9 +971,9 @@ fun StoryViewerScreen(viewModel: VybeViewModel) {
               modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(VybeGradient)
+                .background(Color.White)
             ) {
-              Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(18.dp))
+              Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.Black, modifier = Modifier.size(18.dp))
             }
           }
         }
@@ -1016,7 +1015,7 @@ private fun StoryCanvas(
           Box(
             modifier = Modifier
               .fillMaxSize()
-              .background(Brush.verticalGradient(listOf(VybeViolet, VybeMagenta)))
+              .background(Brush.verticalGradient(listOf(ObsidianElevated, ObsidianCanvas)))
           )
         }
       }
@@ -1049,11 +1048,7 @@ private fun StoryCanvas(
         Box(
           modifier = Modifier
             .fillMaxSize()
-            .background(
-              Brush.verticalGradient(
-                listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF311042))
-              )
-            )
+            .background(Brush.verticalGradient(listOf(ObsidianElevated, ObsidianCanvas)))
         ) {
           if (story.mediaUrl.isNotBlank()) {
             AsyncImage(
@@ -1077,7 +1072,8 @@ private fun StoryCanvas(
               modifier = Modifier
                 .size(104.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(VybeSocialVioletBright, VybeGrowBlueBright))),
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
               contentAlignment = Alignment.Center
             ) {
               Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(50.dp))
@@ -1094,7 +1090,7 @@ private fun StoryCanvas(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
-                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = VybeGrowBlueBright, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                   text = story.musicTrackTitle ?: "Audio Track",
@@ -1168,13 +1164,13 @@ private fun StoryCanvas(
           Spacer(modifier = Modifier.height(12.dp))
           Button(
             onClick = onRetryMedia,
-            colors = ButtonDefaults.buttonColors(containerColor = VybeSocialVioletBright, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             shape = RoundedCornerShape(VybeTokens.Radius.pill),
             modifier = Modifier.heightIn(min = 48.dp)
           ) {
-            Icon(Icons.Default.Refresh, contentDescription = "Retry story", tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.Refresh, contentDescription = "Retry story", tint = Color.Black, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Retry Story", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
+            Text("Retry Story", color = Color.Black, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
           }
         }
       }
@@ -1200,7 +1196,7 @@ private fun StoryCanvas(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Icon(Icons.Default.LocationOn, contentDescription = null, tint = VybeGrowBlueBright, modifier = Modifier.size(13.dp))
+            Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
             Spacer(modifier = Modifier.width(4.dp))
             Text(
               text = story.location ?: "",

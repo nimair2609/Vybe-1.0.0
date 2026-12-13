@@ -71,6 +71,7 @@ import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybePrimaryButton
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeVideoPlayer
+import com.example.ui.components.contrastingContentColor
 import com.example.ui.components.vybeTextFieldColors
 import com.example.ui.theme.*
 import com.example.util.MediaUtils
@@ -313,11 +314,12 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
 
   val conv = conversation!!
   val themeAccent = when (conv.chatTheme) {
-    "CYBER_LUXE" -> VybeGrowBlueBright
+    "CYBER_LUXE" -> VybeVerifiedBlue
     "SUNSET" -> Color(0xFFFF6B6B)
-    "NEON_VIOLET" -> VybeSocialVioletBright
-    else -> Color(0xFF6366F1)
+    "NEON_VIOLET" -> palette.accentSecondary
+    else -> palette.accent
   }
+  val onThemeAccent = contrastingContentColor(themeAccent)
 
   Scaffold(
     containerColor = palette.canvas,
@@ -479,7 +481,8 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
             DropdownMenu(
               expanded = showChatMenu,
               onDismissRequest = { showChatMenu = false },
-              containerColor = palette.elevated
+              containerColor = palette.card,
+              border = BorderStroke(1.dp, palette.border)
             ) {
               if (conv.isGroup) {
                 DropdownMenuItem(
@@ -693,7 +696,9 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
           ) {
             IconButton(
               onClick = { showAttachmentMenu = true },
-              modifier = Modifier.testTag("chat_attachments_button")
+              modifier = Modifier
+                .size(48.dp)
+                .testTag("chat_attachments_button")
             ) {
               Icon(Icons.Outlined.AddCircleOutline, contentDescription = "Attachments", tint = themeAccent)
             }
@@ -734,7 +739,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
               Icon(
                 imageVector = Icons.AutoMirrored.Outlined.Send,
                 contentDescription = "Send",
-                tint = if (messageInput.isNotBlank()) Color.White else palette.textMuted,
+                tint = if (messageInput.isNotBlank()) onThemeAccent else palette.textMuted,
                 modifier = Modifier.size(18.dp)
               )
             }
@@ -935,13 +940,13 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
               Icon(
                 imageVector = Icons.Default.ArrowDownward,
                 contentDescription = null,
-                tint = Color.White,
+                tint = onThemeAccent,
                 modifier = Modifier.size(14.dp)
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text = if (unreadBelowCount == 1) "1 new message" else "$unreadBelowCount new messages",
-                color = Color.White,
+                color = onThemeAccent,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
               )
@@ -1211,7 +1216,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
             showNicknameDialog = false
           },
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = onThemeAccent)
         ) {
           Text("Save", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -1404,7 +1409,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
         Button(
           onClick = { callUnavailableReason = null },
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = onThemeAccent)
         ) {
           Text("OK", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -1531,7 +1536,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
         Button(
           onClick = { reportFeedbackMsg = null },
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = onThemeAccent)
         ) {
           Text("Done", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -1734,7 +1739,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
                       groupAddError = null
                     }
                   },
-                  colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = Color.White),
+                  colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = onThemeAccent),
                   shape = RoundedCornerShape(VybeTokens.Radius.sm),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
@@ -1757,7 +1762,7 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
         Button(
           onClick = { showGroupMembersDialog = false },
           shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = Color.White)
+          colors = ButtonDefaults.buttonColors(containerColor = themeAccent, contentColor = onThemeAccent)
         ) {
           Text("Done", fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily)
         }
@@ -1811,6 +1816,7 @@ private fun InstagramMessageBubbleItem(
   onOpenSharedPost: (String) -> Unit,
   onRetry: () -> Unit
 ) {
+  val palette = LocalVybePalette.current
   val haptic = LocalHapticFeedback.current
   val coroutineScope = rememberCoroutineScope()
   val dragOffsetX = remember { Animatable(0f) }
@@ -1855,17 +1861,26 @@ private fun InstagramMessageBubbleItem(
     }
   }
 
-  val bubbleGradient = remember(isMe) {
-    if (isMe) {
-      Brush.linearGradient(
-        colors = listOf(
-          Color(0xFF2563EB),
-          Color(0xFF9333EA)
-        )
-      )
-    } else {
-      null
-    }
+  val outgoingContentColor = contrastingContentColor(themeAccent)
+  val bubbleContainerColor = when {
+    msg.isDeletedForEveryone -> palette.elevated.copy(alpha = 0.72f)
+    isMe -> themeAccent
+    else -> palette.elevated
+  }
+  val bubbleBorder = if (!isMe || msg.isDeletedForEveryone) {
+    BorderStroke(0.8.dp, palette.border)
+  } else {
+    null
+  }
+  val bubbleTextColor = when {
+    msg.isDeletedForEveryone -> palette.textMuted
+    isMe -> outgoingContentColor
+    else -> palette.textPrimary
+  }
+  val bubbleMetaColor = when {
+    msg.isDeletedForEveryone -> palette.textMuted
+    isMe -> outgoingContentColor.copy(alpha = 0.78f)
+    else -> palette.textSecondary
   }
 
   val replyDragThreshold = 90f
@@ -1949,10 +1964,11 @@ private fun InstagramMessageBubbleItem(
       ) {
         if (!msg.replyToText.isNullOrEmpty()) {
           Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            color = palette.elevated,
+            border = BorderStroke(0.8.dp, palette.border),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier
-              .padding(bottom = 2.dp)
+              .padding(bottom = 4.dp)
               .widthIn(max = 260.dp)
           ) {
             Row(modifier = Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1975,29 +1991,18 @@ private fun InstagramMessageBubbleItem(
                   fontSize = 11.sp,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                  color = palette.textSecondary
                 )
               }
             }
           }
         }
 
-        Box(
+        Surface(
+          color = bubbleContainerColor,
+          shape = bubbleShape,
+          border = bubbleBorder,
           modifier = Modifier
-            .clip(bubbleShape)
-            .then(
-              if (bubbleGradient != null && !msg.isDeletedForEveryone) {
-                Modifier.background(bubbleGradient)
-              } else {
-                Modifier.background(
-                  if (msg.isDeletedForEveryone) {
-                    Color(0xFF1E1E1E).copy(alpha = 0.65f)
-                  } else {
-                    Color(0xFF262626)
-                  }
-                )
-              }
-            )
             .pointerInput(msg.id) {
               detectTapGestures(
                 onTap = { onSelectActions(msg) },
@@ -2010,6 +2015,7 @@ private fun InstagramMessageBubbleItem(
             }
             .testTag("chat_bubble_${msg.id}")
         ) {
+          Box {
           Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (!msg.isDeletedForEveryone && !msg.mediaUrl.isNullOrEmpty()) {
               if (msg.mediaType == "IMAGE" || msg.mediaType == "GIF") {
@@ -2049,7 +2055,7 @@ private fun InstagramMessageBubbleItem(
                 Icon(
                   Icons.Default.LocationOn,
                   contentDescription = null,
-                  tint = if (isMe) Color.White else VybeMagenta
+                  tint = if (isMe) outgoingContentColor else palette.accent
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Column {
@@ -2057,13 +2063,13 @@ private fun InstagramMessageBubbleItem(
                     text = msg.fileName ?: "Shared Location",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.White
+                    color = bubbleTextColor
                   )
                   if (!msg.locationCoordinates.isNullOrBlank()) {
                     Text(
                       text = msg.locationCoordinates,
                       fontSize = 10.sp,
-                      color = Color.White.copy(alpha = 0.8f)
+                      color = bubbleMetaColor
                     )
                   }
                 }
@@ -2073,7 +2079,7 @@ private fun InstagramMessageBubbleItem(
             if (msg.text.isNotEmpty()) {
               Text(
                 text = msg.text,
-                color = if (msg.isDeletedForEveryone) Color.White.copy(alpha = 0.5f) else Color.White,
+                color = bubbleTextColor,
                 fontSize = 14.sp,
                 fontStyle = if (msg.isDeletedForEveryone) FontStyle.Italic else FontStyle.Normal
               )
@@ -2084,13 +2090,13 @@ private fun InstagramMessageBubbleItem(
 
               if (!sharedPostId.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
-                val palette = LocalVybePalette.current
+                val chipContentColor = if (isMe) outgoingContentColor else palette.accent
                 Surface(
-                  color = if (isMe) Color.White.copy(alpha = 0.16f) else palette.accent.copy(alpha = 0.14f),
+                  color = if (isMe) outgoingContentColor.copy(alpha = 0.14f) else palette.accent.copy(alpha = 0.12f),
                   shape = RoundedCornerShape(10.dp),
                   border = BorderStroke(
                     1.dp,
-                    if (isMe) Color.White.copy(alpha = 0.3f) else palette.accent.copy(alpha = 0.4f)
+                    if (isMe) outgoingContentColor.copy(alpha = 0.28f) else palette.accent.copy(alpha = 0.35f)
                   ),
                   modifier = Modifier
                     .fillMaxWidth()
@@ -2107,7 +2113,7 @@ private fun InstagramMessageBubbleItem(
                       Icon(
                         imageVector = Icons.Outlined.OpenInNew,
                         contentDescription = "Open shared post",
-                        tint = if (isMe) Color.White else VybeViolet,
+                        tint = chipContentColor,
                         modifier = Modifier.size(15.dp)
                       )
                       Spacer(modifier = Modifier.width(6.dp))
@@ -2115,13 +2121,13 @@ private fun InstagramMessageBubbleItem(
                         text = "Open Shared Post",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isMe) Color.White else VybeViolet
+                        color = chipContentColor
                       )
                     }
                     Icon(
                       imageVector = Icons.Default.ChevronRight,
                       contentDescription = null,
-                      tint = if (isMe) Color.White else VybeViolet,
+                      tint = chipContentColor,
                       modifier = Modifier.size(16.dp)
                     )
                   }
@@ -2138,14 +2144,14 @@ private fun InstagramMessageBubbleItem(
               if (msg.isEdited) {
                 Text(
                   text = "edited • ",
-                  color = if (isMe) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.55f),
+                  color = bubbleMetaColor.copy(alpha = 0.85f),
                   fontSize = 9.sp
                 )
               }
               val dynamicMsgTimestamp = rememberMessageTimestamp(msg.createdAtIso, msg.timestamp)
               Text(
                 text = dynamicMsgTimestamp,
-                color = if (isMe) Color.White.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.65f),
+                color = bubbleMetaColor,
                 fontSize = 9.sp
               )
             }
@@ -2170,6 +2176,7 @@ private fun InstagramMessageBubbleItem(
               )
             }
           }
+          }
         }
 
         if (msg.reactions.isNotEmpty()) {
@@ -2182,8 +2189,8 @@ private fun InstagramMessageBubbleItem(
             msg.reactions.forEach { emoji ->
               Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                color = palette.elevated,
+                border = BorderStroke(1.dp, palette.border),
                 modifier = Modifier.clickable {
                   onDoubleTapHeart(msg)
                 }
@@ -2229,6 +2236,7 @@ fun InstagramMessageDeliveryFooter(
   onRetry: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  val palette = LocalVybePalette.current
   Row(
     modifier = modifier
       .padding(top = 3.dp, end = 4.dp)
@@ -2241,13 +2249,13 @@ fun InstagramMessageDeliveryFooter(
         CircularProgressIndicator(
           modifier = Modifier.size(10.dp),
           strokeWidth = 1.5.dp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = palette.textSecondary
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
           text = "Sending...",
           fontSize = 11.sp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
+          color = palette.textSecondary
         )
       }
       MessageStatus.FAILED -> {
@@ -2261,13 +2269,13 @@ fun InstagramMessageDeliveryFooter(
           Icon(
             imageVector = Icons.Default.ErrorOutline,
             contentDescription = "Failed. Tap to retry",
-            tint = Color(0xFFFF6B6B),
+            tint = palette.danger,
             modifier = Modifier.size(13.dp)
           )
           Spacer(modifier = Modifier.width(3.dp))
           Text(
             text = "Not delivered • Tap to retry",
-            color = Color(0xFFFF6B6B),
+            color = palette.danger,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
           )
@@ -2278,7 +2286,7 @@ fun InstagramMessageDeliveryFooter(
           Text(
             text = "Seen",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.textSecondary,
             fontWeight = FontWeight.Medium
           )
           Spacer(modifier = Modifier.width(4.dp))
@@ -2290,14 +2298,14 @@ fun InstagramMessageDeliveryFooter(
           Icon(
             imageVector = Icons.Default.Done,
             contentDescription = "Delivered",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            tint = palette.textSecondary.copy(alpha = 0.85f),
             modifier = Modifier.size(13.dp)
           )
           Spacer(modifier = Modifier.width(3.dp))
           Text(
             text = "Delivered",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.textSecondary,
             fontWeight = FontWeight.Normal
           )
         }

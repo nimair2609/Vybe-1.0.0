@@ -27,7 +27,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.ui.theme.VybeMagenta
 
 /**
  * High-performance, single-instance video player for vertical Reels ViewPager backed by Media3 [VybeVideoPlayer]
@@ -103,7 +102,7 @@ fun SmartReelVideoPlayer(
       // Loading / Buffering spinner
       if (!isReady) {
         CircularProgressIndicator(
-          color = VybeMagenta,
+          color = Color.White,
           strokeWidth = 3.dp,
           modifier = Modifier.size(36.dp)
         )

@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -526,7 +527,7 @@ private fun ShareRecipientRow(
               text = "Send",
               fontSize = 12.sp,
               fontWeight = FontWeight.Bold,
-              color = if (enabled) activeBtnContent else MaterialTheme.colorScheme.onSurfaceVariant
+              color = if (enabled) activeBtnContent else palette.textMuted
             )
           }
         }
@@ -548,20 +549,25 @@ fun SharedPostDetailDialog(viewModel: VybeViewModel) {
   if (!isResolving && openedPost == null && lookupError == null) return
 
   val palette = LocalVybePalette.current
+  BackHandler { viewModel.dismissSharedPostModal() }
   Dialog(
     onDismissRequest = { viewModel.dismissSharedPostModal() },
-    properties = DialogProperties(usePlatformDefaultWidth = false)
+    properties = DialogProperties(
+      usePlatformDefaultWidth = false,
+      decorFitsSystemWindows = false
+    )
   ) {
     Surface(
       color = palette.canvas,
       modifier = Modifier
         .fillMaxSize()
+        .statusBarsPadding()
         .navigationBarsPadding()
         .testTag("shared_post_detail_dialog")
     ) {
       Column(modifier = Modifier.fillMaxSize()) {
         VybeSubScreenTopBar(
-          title = "Shared Post",
+          title = openedPost?.author?.displayName?.ifBlank { "Post" } ?: "Post",
           onBackClick = { viewModel.dismissSharedPostModal() }
         )
 
@@ -654,7 +660,8 @@ fun SharedPostDetailDialog(viewModel: VybeViewModel) {
                 currentUserId = currentUser?.id,
                 shouldAutoPlay = true,
                 isAudioEnabled = isFeedAudioEnabled,
-                isHighlighted = true,
+                isHighlighted = false,
+                isFullscreen = true,
                 isFollowing = followingIds.contains(post.author.id),
                 isFollowRequested = requestedIds.contains(post.author.id) || post.author.isFollowRequestedByMe,
                 followsMe = post.author.followsMe,
@@ -663,7 +670,11 @@ fun SharedPostDetailDialog(viewModel: VybeViewModel) {
                 } else {
                   null
                 },
-                onToggleAudio = { enabled -> viewModel.setFeedAudioEnabled(enabled) }
+                onToggleAudio = { enabled -> viewModel.setFeedAudioEnabled(enabled) },
+                onOpenReel = {
+                  viewModel.dismissSharedPostModal()
+                  viewModel.openReelPost(post.id)
+                }
               )
             }
           }

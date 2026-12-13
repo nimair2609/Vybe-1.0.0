@@ -230,15 +230,15 @@ fun VerificationCenterScreen(viewModel: VybeViewModel) {
           if (user.isWorker) add("VYBE Worker (Green Tick)")
         }
         VybeSurfaceCard(
-          containerColor = VybeGrowBlue.copy(alpha = 0.12f),
-          borderColor = VybeGrowBlue.copy(alpha = 0.55f),
+          containerColor = palette.accent.copy(alpha = 0.10f),
+          borderColor = palette.accent.copy(alpha = 0.45f),
           contentPadding = PaddingValues(16.dp),
           modifier = Modifier
             .fillMaxWidth()
             .testTag("pending_badge_offer_card")
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Verified, contentDescription = null, tint = VybeGrowBlueBright, modifier = Modifier.size(22.dp))
+            Icon(Icons.Default.Verified, contentDescription = null, tint = VybeVerifiedBlue, modifier = Modifier.size(22.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = "Official Badge Approved!",
@@ -278,7 +278,10 @@ fun VerificationCenterScreen(viewModel: VybeViewModel) {
                 }
               },
               enabled = !isRespondingOffer,
-              colors = ButtonDefaults.buttonColors(containerColor = VybeGrowBlue, contentColor = Color.White),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = com.example.ui.components.contrastingContentColor(palette.accent)
+              ),
               shape = RoundedCornerShape(VybeTokens.Radius.md),
               modifier = Modifier
                 .weight(1f)
@@ -435,7 +438,7 @@ fun VerificationCenterScreen(viewModel: VybeViewModel) {
           title = "VYBE Verified (Blue Tick)",
           subtitle = "Authentic Public Profiles, Creators & Public Figures",
           description = "Confirms authentic identity after manual admin review. Never granted automatically by follower count.",
-          badgeColor = VybeGrowBlueBright,
+          badgeColor = VybeVerifiedBlue,
           icon = Icons.Default.Check
         )
 
@@ -486,7 +489,7 @@ fun VerificationCenterScreen(viewModel: VybeViewModel) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             listOf(
-              Triple("VERIFIED", "Verified", VybeGrowBlueBright),
+              Triple("VERIFIED", "Verified", VybeVerifiedBlue),
               Triple("VIP", "VIP Gold", VybeVerifiedGold),
               Triple("SHOP", "Shop Gold", VybeVerifiedGold),
               Triple("WORKER", "Worker", palette.success)

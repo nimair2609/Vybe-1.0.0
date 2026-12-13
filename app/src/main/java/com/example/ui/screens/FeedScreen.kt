@@ -266,32 +266,6 @@ fun FeedScreen(viewModel: VybeViewModel) {
             testTag = "notification_bell_button"
           )
 
-          val conversations by viewModel.conversations.collectAsState()
-          val unreadMessagesTotal = remember(conversations) { conversations.sumOf { it.unreadCount } }
-          IconButton(
-            onClick = { viewModel.selectTab(MainTab.INBOX) },
-            modifier = Modifier
-              .size(44.dp)
-              .testTag("header_inbox_button")
-          ) {
-            BadgedBox(
-              badge = {
-                if (unreadMessagesTotal > 0) {
-                  Badge(containerColor = palette.accent) {
-                    Text("$unreadMessagesTotal", fontSize = 10.sp, color = Color.White)
-                  }
-                }
-              }
-            ) {
-              Icon(
-                imageVector = Icons.Outlined.ChatBubbleOutline,
-                contentDescription = "Inbox Messages",
-                tint = palette.textPrimary,
-                modifier = Modifier.size(22.dp)
-              )
-            }
-          }
-
           if (currentUser != null) {
             Box(
               modifier = Modifier

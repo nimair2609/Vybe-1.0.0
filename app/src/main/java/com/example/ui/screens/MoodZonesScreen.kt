@@ -347,6 +347,7 @@ fun MoodZonesScreen(viewModel: VybeViewModel) {
             onUserClick = { u -> viewModel.openUserProfile(u) },
             onRemixClick = { viewModel.openPostFromNotification(post.id) },
             onOpenReel = { viewModel.openReelPost(post.id) },
+            onOpenPost = { viewModel.openFullscreenPost(post) },
             onDeleteClick = { viewModel.deletePost(post.id) },
             onReportPost = { reason ->
               scope.launch {

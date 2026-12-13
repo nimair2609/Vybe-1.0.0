@@ -841,7 +841,7 @@ fun ExploreScreen(
                             Box(
                               modifier = Modifier
                                 .fillMaxSize()
-                                .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue)))
+                                .background(ObsidianElevated)
                             )
                           }
                           Box(
@@ -938,7 +938,7 @@ fun ExploreScreen(
                             Box(
                               modifier = Modifier
                                 .fillMaxSize()
-                                .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue)))
+                                .background(ObsidianElevated)
                             )
                           }
                           Box(

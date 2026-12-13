@@ -639,6 +639,12 @@ class VybeViewModel : ViewModel() {
     _isResolvingSharedPost.value = false
   }
 
+  fun openFullscreenPost(post: Post) {
+    _openedSharedPost.value = post
+    _sharedPostLookupError.value = null
+    _isResolvingSharedPost.value = false
+  }
+
   suspend fun sharePostToConversationAwait(
     post: Post,
     targetUser: User? = null,

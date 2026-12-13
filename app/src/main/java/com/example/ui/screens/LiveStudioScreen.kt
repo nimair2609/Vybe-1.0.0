@@ -173,7 +173,7 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
           Icon(
             imageVector = Icons.Default.CameraAlt,
             contentDescription = null,
-            tint = VybeSocialVioletBright,
+            tint = Color.White,
             modifier = Modifier.size(56.dp)
           )
           Spacer(modifier = Modifier.height(16.dp))
@@ -198,7 +198,7 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
                 arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
               )
             },
-            colors = ButtonDefaults.buttonColors(containerColor = VybeSocialVioletBright, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             shape = RoundedCornerShape(VybeTokens.Radius.md),
             modifier = Modifier.heightIn(min = 48.dp)
           ) {
@@ -348,7 +348,7 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
                 ) {
                   Text(
                     text = c.authorName,
-                    color = if (isCommentFromHost) VybeSocialVioletBright else VybeGrowBlueBright,
+                    color = if (isCommentFromHost) Color.White else SocialDarkTextSecondary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                   )
@@ -380,7 +380,7 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
               unfocusedTextColor = Color.White,
               focusedContainerColor = SocialDarkSurface.copy(alpha = 0.85f),
               unfocusedContainerColor = SocialDarkSurface.copy(alpha = 0.85f),
-              focusedBorderColor = VybeSocialVioletBright,
+              focusedBorderColor = Color.White,
               unfocusedBorderColor = SocialDarkBorder
             ),
             modifier = Modifier
@@ -401,10 +401,10 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
             modifier = Modifier
               .size(48.dp)
               .clip(CircleShape)
-              .background(VybeSocialVioletBright)
+              .background(Color.White)
               .testTag("send_live_comment")
           ) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.Black, modifier = Modifier.size(18.dp))
           }
 
           if (isHostBroadcasting) {
@@ -494,7 +494,7 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
                 unfocusedTextColor = SocialDarkTextPrimary,
                 focusedContainerColor = SocialDarkElevated,
                 unfocusedContainerColor = SocialDarkElevated,
-                focusedBorderColor = VybeSocialVioletBright,
+                focusedBorderColor = Color.White,
                 unfocusedBorderColor = SocialDarkBorder
               ),
               modifier = Modifier
@@ -516,7 +516,7 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
                     )
                   },
                   colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = VybeSocialVioletBright.copy(alpha = 0.28f),
+                    selectedContainerColor = Color.White.copy(alpha = 0.22f),
                     containerColor = SocialDarkElevated
                   )
                 )
@@ -548,14 +548,14 @@ fun LiveStudioScreen(viewModel: VybeViewModel) {
                 }
               },
               enabled = !startingBroadcast,
-              colors = ButtonDefaults.buttonColors(containerColor = VybeSocialVioletBright, contentColor = Color.White),
+              colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
               shape = RoundedCornerShape(VybeTokens.Radius.md),
               modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .testTag("start_broadcasting_button")
             ) {
-              Icon(Icons.Default.Podcasts, contentDescription = null, tint = Color.White)
+              Icon(Icons.Default.Podcasts, contentDescription = null, tint = Color.Black)
               Spacer(modifier = Modifier.width(8.dp))
               Text(
                 text = if (startingBroadcast) "Starting Live Stream…" else "Go Live Now",

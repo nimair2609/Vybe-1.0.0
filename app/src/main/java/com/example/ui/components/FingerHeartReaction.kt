@@ -350,9 +350,9 @@ fun FingerHeartReaction(
         Color(0xFF0F172A)
     }
     val activeAccentColor = if (effectiveReaction != null) {
-        reactionColor(effectiveReaction)
+        reactionColor(effectiveReaction, isLightSurface = isLightTheme)
     } else {
-        VybePulseVioletGlow
+        if (isLightTheme) Color(0xFF0A0A0A) else VybePulseVioletGlow
     }
     val resolvedCountColor = when {
         isActive -> activeAccentColor
@@ -651,7 +651,7 @@ fun FingerHeartReaction(
                     VybeReactionOutlineIcon(
                         reaction = effectiveReaction,
                         size = iconSize,
-                        tint = reactionColor(effectiveReaction),
+                        tint = reactionColor(effectiveReaction, isLightSurface = isLightTheme),
                         modifier = Modifier.semantics { contentDescription = "${effectiveReaction.label} reaction" }
                     )
                 } else {

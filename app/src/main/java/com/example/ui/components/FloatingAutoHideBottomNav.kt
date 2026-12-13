@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,12 +8,17 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -49,37 +56,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.User
 import com.example.ui.MainTab
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LocalVybePalette
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import kotlinx.coroutines.delay
 
 /**
- * Premium auto-hiding floating navigation pill for VYBE.
- *
- * 1. Expanded Navigation:
- *    - Floating black pill capsule centered near the bottom
- *    - 5 items: Home, Explore, Create Post, Vybes (Reels), Inbox
- *    - Active item has a subtle dark-grey circular highlight; all items meet >= 48dp touch target size
- * 2. Automatic Collapse:
- *    - After [inactivityTimeoutSeconds] (default 20s, clamped to 15..30s), collapses into a small circular floating dot
- *    - Attached to the left edge near the bottom area
- * 3. Expand Interaction:
- *    - Tapping the dot expands it back into the pill with smooth physics-based spring animation
- *    - Items reveal with subtle staggered motion
- * 4. Inactivity Logic:
- *    - Resets timer on every interaction
- *    - Paused during navigation transitions
+ * Floating auto-hiding bottom navigation bar for VYBE:
+ * - Adapts seamlessly to both Light and Dark VYBE design tokens
+ * - Active destination rises into a crisp circular elevated orb above the pill bar with label centered below
+ * - Inactive destinations remain cleanly aligned inline with subtle icon + compact label
+ * - All 5 destinations satisfy >= 48dp touch targets and preserve inactivity auto-collapse
  */
 @Composable
 fun FloatingAutoHideBottomNav(
@@ -92,10 +91,10 @@ fun FloatingAutoHideBottomNav(
   isTransitioning: Boolean = false,
   modifier: Modifier = Modifier
 ) {
+  val palette = LocalVybePalette.current
   var isCollapsed by remember { mutableStateOf(false) }
   var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-  // 20-second inactivity timer logic (configurable between 15 and 30 seconds)
   LaunchedEffect(isCollapsed, lastInteractionMs, isTransitioning, inactivityTimeoutSeconds) {
     if (!isCollapsed && !isTransitioning) {
       val timeoutMs = inactivityTimeoutSeconds.coerceIn(15, 30) * 1000L
@@ -111,109 +110,79 @@ fun FloatingAutoHideBottomNav(
     }
   }
 
-  // Physics-based spring animations for width and position
   val springSpec = spring<Float>(
-    dampingRatio = Spring.DampingRatioMediumBouncy,
-    stiffness = Spring.StiffnessLow
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow
   )
   val dpSpringSpec = spring<androidx.compose.ui.unit.Dp>(
-    dampingRatio = Spring.DampingRatioMediumBouncy,
-    stiffness = Spring.StiffnessLow
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow
   )
 
-  // Horizontal position bias: -0.92f when collapsed (pinned left), 0f when expanded (centered)
   val horizontalBias by animateFloatAsState(
     targetValue = if (isCollapsed) -0.92f else 0f,
     animationSpec = springSpec,
     label = "nav_horizontal_bias"
   )
 
-  val pillWidth by animateDpAsState(
-    targetValue = if (isCollapsed) 56.dp else 352.dp,
-    animationSpec = dpSpringSpec,
-    label = "nav_pill_width"
-  )
-
-  val pillHeight = 56.dp
+  val barHeight = 60.dp
 
   Box(
     modifier = modifier
       .fillMaxWidth()
       .windowInsetsPadding(WindowInsets.navigationBars)
-      .padding(bottom = 16.dp, start = 12.dp, end = 12.dp)
+      .padding(bottom = 14.dp, start = 14.dp, end = 14.dp)
       .testTag("main_bottom_nav"),
     contentAlignment = BiasAlignment(horizontalBias = horizontalBias, verticalBias = 1f)
   ) {
-    Surface(
-      shape = RoundedCornerShape(999.dp),
-      color = Color(0xFF0F0F0F).copy(alpha = 0.96f),
-      border = BorderStroke(1.dp, Color(0xFF262626)),
-      shadowElevation = 14.dp,
-      modifier = Modifier
-        .height(pillHeight)
-        .width(pillWidth)
-        .shadow(
-          elevation = 14.dp,
-          shape = RoundedCornerShape(999.dp),
-          ambientColor = Color.Black,
-          spotColor = Color.Black
-        )
-    ) {
-      if (isCollapsed) {
-        // Collapsed state: single circular floating dot on the left
+    if (isCollapsed) {
+      val dotSize by animateDpAsState(
+        targetValue = 54.dp,
+        animationSpec = dpSpringSpec,
+        label = "nav_dot_size"
+      )
+      Surface(
+        shape = CircleShape,
+        color = palette.card.copy(alpha = 0.98f),
+        border = BorderStroke(1.dp, palette.border),
+        shadowElevation = 12.dp,
+        modifier = Modifier
+          .size(dotSize)
+          .shadow(
+            elevation = 12.dp,
+            shape = CircleShape,
+            ambientColor = Color.Black.copy(alpha = 0.35f),
+            spotColor = Color.Black.copy(alpha = 0.35f)
+          )
+      ) {
         Box(
           modifier = Modifier
             .fillMaxSize()
             .clip(CircleShape)
             .clickable(
               interactionSource = remember { MutableInteractionSource() },
-              indication = ripple(bounded = true, color = Color.White),
+              indication = ripple(bounded = true, color = palette.accent),
               role = Role.Button,
               onClick = { registerInteraction() }
             )
             .testTag("floating_nav_dot"),
           contentAlignment = Alignment.Center
         ) {
-          when (selectedTab) {
-            MainTab.FEED -> Icon(
-              imageVector = Icons.Filled.Home,
-              contentDescription = "Expand Home",
-              tint = Color.White,
-              modifier = Modifier.size(24.dp)
-            )
-            MainTab.EXPLORE -> Icon(
-              imageVector = Icons.Filled.Search,
-              contentDescription = "Expand Search",
-              tint = Color.White,
-              modifier = Modifier.size(24.dp)
-            )
-            MainTab.CREATE -> Icon(
-              imageVector = Icons.Filled.Add,
-              contentDescription = "Expand Create",
-              tint = Color.White,
-              modifier = Modifier.size(26.dp)
-            )
-            MainTab.VYBES -> Icon(
-              imageVector = Icons.Filled.OndemandVideo,
-              contentDescription = "Expand Vybes",
-              tint = Color.White,
-              modifier = Modifier.size(24.dp)
-            )
-            MainTab.INBOX -> Icon(
-              imageVector = Icons.Filled.ChatBubble,
-              contentDescription = "Expand Inbox",
-              tint = Color.White,
-              modifier = Modifier.size(24.dp)
-            )
-            else -> Icon(
-              imageVector = Icons.Filled.Home,
-              contentDescription = "Expand Navigation",
-              tint = Color.White,
-              modifier = Modifier.size(24.dp)
-            )
+          val activeIcon = when (selectedTab) {
+            MainTab.FEED -> Icons.Filled.Home
+            MainTab.EXPLORE -> Icons.Filled.Search
+            MainTab.CREATE -> Icons.Filled.Add
+            MainTab.VYBES -> Icons.Filled.OndemandVideo
+            MainTab.INBOX -> Icons.Filled.ChatBubble
+            else -> Icons.Filled.Home
           }
+          Icon(
+            imageVector = activeIcon,
+            contentDescription = "Expand Navigation",
+            tint = palette.textPrimary,
+            modifier = Modifier.size(23.dp)
+          )
 
-          // Unread indicator dot on collapsed pill
           if (unreadMessagesCount > 0) {
             Box(
               modifier = Modifier
@@ -221,32 +190,69 @@ fun FloatingAutoHideBottomNav(
                 .offset(x = (-8).dp, y = 8.dp)
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFEF4444))
+                .background(palette.danger)
             )
           }
 
-          // Subtle active glow dot at the bottom of the collapsed button
           Box(
             modifier = Modifier
               .align(Alignment.BottomCenter)
-              .offset(y = (-4).dp)
+              .offset(y = (-5).dp)
               .size(4.dp)
               .clip(CircleShape)
-              .background(Color.White.copy(alpha = 0.85f))
+              .background(palette.accent)
           )
         }
-      } else {
-        // Expanded state: floating pill with 5 navigation items: Home, Explore, Create, Vybes, Inbox
+      }
+    } else {
+      // Expanded floating pill with smooth sliding concave notch cradle matching user mockup reference
+      val activeIndex = when (selectedTab) {
+        MainTab.FEED -> 0
+        MainTab.EXPLORE -> 1
+        MainTab.CREATE -> 2
+        MainTab.VYBES -> 3
+        MainTab.INBOX -> 4
+        else -> 0
+      }
+      val targetFraction = 0.1f + activeIndex * 0.2f
+      val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = springSpec,
+        label = "nav_notch_fraction"
+      )
+
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(74.dp),
+        contentAlignment = Alignment.BottomCenter
+      ) {
+        Surface(
+          shape = remember(animatedFraction) { ConcaveNotchedShape(animatedFraction) },
+          color = palette.card.copy(alpha = 0.98f),
+          border = BorderStroke(1.dp, palette.border),
+          shadowElevation = 12.dp,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(barHeight)
+            .shadow(
+              elevation = 12.dp,
+              shape = RoundedCornerShape(28.dp),
+              ambientColor = Color.Black.copy(alpha = if (palette.isDark) 0.7f else 0.16f),
+              spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.7f else 0.16f)
+            )
+        ) {}
+
         Row(
           modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 6.dp),
+            .fillMaxWidth()
+            .height(74.dp)
+            .padding(horizontal = 8.dp),
           horizontalArrangement = Arrangement.SpaceEvenly,
-          verticalAlignment = Alignment.CenterVertically
+          verticalAlignment = Alignment.Bottom
         ) {
-          // 1. Home
           FloatingNavItem(
-            index = 0,
+            label = "Home",
             selected = selectedTab == MainTab.FEED,
             selectedIcon = Icons.Filled.Home,
             unselectedIcon = Icons.Outlined.Home,
@@ -255,12 +261,12 @@ fun FloatingAutoHideBottomNav(
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.FEED)
-            }
+            },
+            modifier = Modifier.weight(1f)
           )
 
-          // 2. Explore
           FloatingNavItem(
-            index = 1,
+            label = "Explore",
             selected = selectedTab == MainTab.EXPLORE,
             selectedIcon = Icons.Filled.Search,
             unselectedIcon = Icons.Outlined.Search,
@@ -269,12 +275,12 @@ fun FloatingAutoHideBottomNav(
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.EXPLORE)
-            }
+            },
+            modifier = Modifier.weight(1f)
           )
 
-          // 3. Create Post
           FloatingNavItem(
-            index = 2,
+            label = "Create",
             selected = selectedTab == MainTab.CREATE,
             selectedIcon = Icons.Filled.Add,
             unselectedIcon = Icons.Outlined.Add,
@@ -283,12 +289,12 @@ fun FloatingAutoHideBottomNav(
             onClick = {
               registerInteraction()
               if (onCreateClick != null) onCreateClick() else onSelectTab(MainTab.CREATE)
-            }
+            },
+            modifier = Modifier.weight(1f)
           )
 
-          // 4. Vybes
           FloatingNavItem(
-            index = 3,
+            label = "Vybes",
             selected = selectedTab == MainTab.VYBES,
             selectedIcon = Icons.Filled.OndemandVideo,
             unselectedIcon = Icons.Outlined.OndemandVideo,
@@ -297,12 +303,12 @@ fun FloatingAutoHideBottomNav(
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.VYBES)
-            }
+            },
+            modifier = Modifier.weight(1f)
           )
 
-          // 5. Inbox
           FloatingNavItem(
-            index = 4,
+            label = "Inbox",
             selected = selectedTab == MainTab.INBOX,
             selectedIcon = Icons.Filled.ChatBubble,
             unselectedIcon = Icons.Outlined.ChatBubbleOutline,
@@ -312,7 +318,8 @@ fun FloatingAutoHideBottomNav(
             onClick = {
               registerInteraction()
               onSelectTab(MainTab.INBOX)
-            }
+            },
+            modifier = Modifier.weight(1f)
           )
         }
       }
@@ -322,73 +329,163 @@ fun FloatingAutoHideBottomNav(
 
 @Composable
 private fun FloatingNavItem(
-  index: Int,
+  label: String,
   selected: Boolean,
   selectedIcon: ImageVector,
   unselectedIcon: ImageVector,
   contentDescription: String,
   testTag: String,
   badgeCount: Int = 0,
-  onClick: () -> Unit
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
 ) {
-  val itemAlpha by animateFloatAsState(
-    targetValue = 1f,
-    animationSpec = tween(durationMillis = 200, delayMillis = index * 30),
-    label = "item_alpha_$index"
+  val palette = LocalVybePalette.current
+  val orbLift by animateDpAsState(
+    targetValue = if (selected) (-16).dp else 0.dp,
+    animationSpec = spring(
+      dampingRatio = Spring.DampingRatioNoBouncy,
+      stiffness = Spring.StiffnessMedium
+    ),
+    label = "nav_orb_lift_$testTag"
   )
-  val itemScale by animateFloatAsState(
-    targetValue = 1f,
-    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-    label = "item_scale_$index"
+  val labelColor by animateColorAsState(
+    targetValue = if (selected) palette.textPrimary else palette.textMuted,
+    animationSpec = tween(180),
+    label = "nav_label_color_$testTag"
   )
 
-  Box(
-    modifier = Modifier
-      .size(48.dp)
-      .scale(itemScale)
-      .alpha(itemAlpha)
-      .clip(CircleShape)
-      .then(
-        if (selected) {
-          Modifier.background(Color(0xFF262626), CircleShape)
-        } else {
-          Modifier
-        }
-      )
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Bottom,
+    modifier = modifier
+      .defaultMinSize(minWidth = 48.dp, minHeight = 58.dp)
+      .fillMaxHeight()
+      .clip(RoundedCornerShape(16.dp))
       .clickable(
         interactionSource = remember { MutableInteractionSource() },
-        indication = ripple(bounded = true, color = Color.White),
+        indication = ripple(bounded = false, color = palette.accent),
         role = Role.Tab,
         onClick = onClick
       )
-      .testTag(testTag),
-    contentAlignment = Alignment.Center
+      .padding(bottom = 8.dp)
+      .testTag(testTag)
   ) {
-    Icon(
-      imageVector = if (selected) selectedIcon else unselectedIcon,
-      contentDescription = contentDescription,
-      tint = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
-      modifier = Modifier.size(23.dp)
-    )
+    Box(
+      contentAlignment = Alignment.Center,
+      modifier = Modifier.offset(y = orbLift)
+    ) {
+      if (selected) {
+        // Elevated circular cutout halo matching card/border + active accent orb
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(palette.card)
+            .border(1.dp, palette.border, CircleShape)
+            .padding(4.dp)
+            .clip(CircleShape)
+            .background(palette.accent)
+        ) {
+          Icon(
+            imageVector = selectedIcon,
+            contentDescription = contentDescription,
+            tint = palette.onAccent,
+            modifier = Modifier.size(20.dp)
+          )
+        }
+      } else {
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier.size(28.dp)
+        ) {
+          Icon(
+            imageVector = unselectedIcon,
+            contentDescription = contentDescription,
+            tint = palette.textSecondary,
+            modifier = Modifier.size(21.dp)
+          )
+        }
+      }
 
-    if (badgeCount > 0) {
-      Box(
-        modifier = Modifier
-          .align(Alignment.TopEnd)
-          .offset(x = 2.dp, y = (-2).dp)
-          .size(if (badgeCount > 9) 18.dp else 16.dp)
-          .clip(CircleShape)
-          .background(Color(0xFFEF4444)),
-        contentAlignment = Alignment.Center
-      ) {
-        Text(
-          text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-          color = Color.White,
-          fontSize = 9.sp,
-          fontWeight = FontWeight.Bold,
-          lineHeight = 9.sp
-        )
+      if (badgeCount > 0) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.TopEnd)
+            .offset(x = if (selected) 2.dp else 4.dp, y = if (selected) (-1).dp else (-2).dp)
+            .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
+            .clip(CircleShape)
+            .background(palette.danger)
+            .padding(horizontal = 4.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          Text(
+            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+            color = Color.White,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 9.sp
+          )
+        }
       }
     }
+
+    Spacer(modifier = Modifier.height(if (selected) 0.dp else 2.dp))
+
+    Text(
+      text = label,
+      fontFamily = if (selected) PlusJakartaSansFontFamily else InterFontFamily,
+      fontSize = 10.sp,
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+      color = labelColor,
+      maxLines = 1,
+      softWrap = false,
+      overflow = TextOverflow.Ellipsis
+    )
+  }
+}
+
+class ConcaveNotchedShape(
+  private val notchCenterFraction: Float,
+  private val cornerRadiusDp: androidx.compose.ui.unit.Dp = 28.dp,
+  private val notchRadiusDp: androidx.compose.ui.unit.Dp = 26.dp
+) : androidx.compose.ui.graphics.Shape {
+  override fun createOutline(
+    size: androidx.compose.ui.geometry.Size,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    density: androidx.compose.ui.unit.Density
+  ): androidx.compose.ui.graphics.Outline {
+    val cornerPx = with(density) { cornerRadiusDp.toPx() }
+    val notchPx = with(density) { notchRadiusDp.toPx() }
+    val centerX = size.width * notchCenterFraction
+
+    val path = androidx.compose.ui.graphics.Path().apply {
+      moveTo(0f, cornerPx)
+      quadraticBezierTo(0f, 0f, cornerPx, 0f)
+
+      val notchLeft = (centerX - notchPx * 1.25f).coerceAtLeast(cornerPx)
+      val notchRight = (centerX + notchPx * 1.25f).coerceAtMost(size.width - cornerPx)
+
+      lineTo(notchLeft, 0f)
+      cubicTo(
+        centerX - notchPx * 0.55f, 0f,
+        centerX - notchPx * 0.45f, notchPx * 0.92f,
+        centerX, notchPx * 0.92f
+      )
+      cubicTo(
+        centerX + notchPx * 0.45f, notchPx * 0.92f,
+        centerX + notchPx * 0.55f, 0f,
+        notchRight, 0f
+      )
+
+      lineTo(size.width - cornerPx, 0f)
+      quadraticBezierTo(size.width, 0f, size.width, cornerPx)
+      lineTo(size.width, size.height - cornerPx)
+      quadraticBezierTo(size.width, size.height, size.width - cornerPx, size.height)
+      lineTo(cornerPx, size.height)
+      quadraticBezierTo(0f, size.height, 0f, size.height - cornerPx)
+      close()
+    }
+    return androidx.compose.ui.graphics.Outline.Generic(path)
   }
 }

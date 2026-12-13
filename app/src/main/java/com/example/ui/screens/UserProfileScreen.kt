@@ -373,223 +373,222 @@ fun UserProfileScreen(
       ) {
 
       // ==========================================
-      // SECTION 1: COVER BANNER & TOP NAV OVERLAY
+      // SECTION 1: COVER BANNER, TOP NAV & AVATAR HERO
       // ==========================================
       item(key = "profile_cover_and_nav") {
         Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
+          modifier = Modifier.fillMaxWidth()
         ) {
-          if (user.coverUrl.isNotBlank()) {
-            AsyncImage(
-              model = user.coverUrl,
-              contentDescription = "Cover Banner",
-              contentScale = ContentScale.Crop,
-              modifier = Modifier
-                .fillMaxSize()
-                .clickable {
-                  if (effectiveIsMe) {
-                    photoActionTarget = "BANNER"
-                    showPhotoActionSheet = true
-                  } else {
-                    fullScreenImageUrl = user.coverUrl
-                    fullScreenImageTitle = "$safeDisplayName · Cover Photo"
-                  }
-                }
-                .testTag("profile_cover_image")
-            )
-          } else {
-            Box(
-              modifier = Modifier
-                .fillMaxSize()
-                .background(
-                  Brush.verticalGradient(
-                    listOf(
-                      VybeSocialViolet.copy(alpha = 0.72f),
-                      VybeGrowBlue.copy(alpha = 0.65f),
-                      palette.canvas
-                    )
-                  )
-                )
-                .then(
-                  if (effectiveIsMe) Modifier.clickable {
-                    photoActionTarget = "BANNER"
-                    showPhotoActionSheet = true
-                  } else Modifier
-                )
-            )
-          }
-
-          // Top Bar Overlay: Back + ModeSwitch (standalone only) + Share/More
-          Row(
+          Box(
             modifier = Modifier
               .fillMaxWidth()
-              .let { if (showTopOverlay) it.statusBarsPadding() else it }
-              .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = if (showTopOverlay) Arrangement.SpaceBetween else Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
+              .height(204.dp)
           ) {
-            if (showTopOverlay) {
-              IconButton(
-                onClick = { viewModel.closeUserProfileOrBack() },
+            if (user.coverUrl.isNotBlank()) {
+              AsyncImage(
+                model = user.coverUrl,
+                contentDescription = "Cover Banner",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                  .size(44.dp)
-                  .clip(CircleShape)
-                  .background(Color.Black.copy(alpha = 0.45f))
-                  .testTag("profile_back_button")
-              ) {
-                Icon(
-                  imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                  contentDescription = "Back",
-                  tint = Color.White
-                )
-              }
-
-              if (effectiveIsMe) {
-                VybeModeSwitch(
-                  currentMode = experienceMode,
-                  onModeChange = { viewModel.setExperienceMode(it) }
-                )
-              }
+                  .fillMaxSize()
+                  .clickable {
+                    if (effectiveIsMe) {
+                      photoActionTarget = "BANNER"
+                      showPhotoActionSheet = true
+                    } else {
+                      fullScreenImageUrl = user.coverUrl
+                      fullScreenImageTitle = "$safeDisplayName · Cover Photo"
+                    }
+                  }
+                  .testTag("profile_cover_image")
+              )
+            } else {
+              Box(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .background(
+                    Brush.verticalGradient(
+                      listOf(
+                        palette.elevated,
+                        palette.card,
+                        palette.canvas
+                      )
+                    )
+                  )
+                  .then(
+                    if (effectiveIsMe) Modifier.clickable {
+                      photoActionTarget = "BANNER"
+                      showPhotoActionSheet = true
+                    } else Modifier
+                  )
+              )
             }
 
+            // Top Bar Overlay: Back + ModeSwitch (standalone only) + Share/More
             Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
+              modifier = Modifier
+                .fillMaxWidth()
+                .let { if (showTopOverlay) it.statusBarsPadding() else it }
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+              horizontalArrangement = if (showTopOverlay) Arrangement.SpaceBetween else Arrangement.End,
+              verticalAlignment = Alignment.CenterVertically
             ) {
-              IconButton(
-                onClick = {
-                  val canonicalUrl = QrCodeGenerator.buildCanonicalProfileUrl(user.id, user.username)
-                  val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "VYBE - @${user.username}")
-                    putExtra(Intent.EXTRA_TEXT, "Connect with ${user.displayName} (@${user.username}) on VYBE:\n$canonicalUrl")
-                  }
-                  context.startActivity(Intent.createChooser(shareIntent, "Share Profile"))
-                },
-                modifier = Modifier
-                  .size(42.dp)
-                  .clip(CircleShape)
-                  .background(Color.Black.copy(alpha = 0.45f))
-              ) {
-                Icon(
-                  imageVector = Icons.Default.Share,
-                  contentDescription = "Share Profile",
-                  tint = Color.White,
-                  modifier = Modifier.size(18.dp)
-                )
-              }
-
-              Box {
+              if (showTopOverlay) {
                 IconButton(
-                  onClick = { showMoreMenu = true },
+                  onClick = { viewModel.closeUserProfileOrBack() },
                   modifier = Modifier
-                    .size(42.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.45f))
+                    .testTag("profile_back_button")
                 ) {
                   Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More Options",
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
                     tint = Color.White
                   )
                 }
 
-                DropdownMenu(
-                  expanded = showMoreMenu,
-                  onDismissRequest = { showMoreMenu = false },
-                  containerColor = palette.card
-                ) {
-                  DropdownMenuItem(
-                    text = { Text("Copy Profile Link", color = palette.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, tint = palette.textSecondary) },
-                    onClick = {
-                      showMoreMenu = false
-                      val canonicalUrl = QrCodeGenerator.buildCanonicalProfileUrl(user.id, user.username)
-                      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                      clipboard.setPrimaryClip(ClipData.newPlainText("VYBE Profile", canonicalUrl))
-                      Toast.makeText(context, "Copied profile link!", Toast.LENGTH_SHORT).show()
-                    }
+                if (effectiveIsMe) {
+                  VybeModeSwitch(
+                    currentMode = experienceMode,
+                    onModeChange = { viewModel.setExperienceMode(it) }
                   )
-                  if (effectiveIsMe) {
-                    DropdownMenuItem(
-                      text = { Text("Account Settings", color = palette.textPrimary) },
-                      leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = palette.textSecondary) },
-                      onClick = {
-                        showMoreMenu = false
-                        viewModel.navigateTo(Screen.SETTINGS)
-                      }
-                    )
-                    DropdownMenuItem(
-                      text = { Text(if (previewAsVisitor) "Exit Visitor Preview" else "Preview as Visitor", color = palette.textPrimary) },
-                      leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, tint = palette.textSecondary) },
-                      onClick = {
-                        showMoreMenu = false
-                        previewAsVisitor = !previewAsVisitor
-                      }
-                    )
-                  } else {
-                    DropdownMenuItem(
-                      text = { Text(if (isBlocked) "Unblock User" else "Block User", color = palette.danger) },
-                      leadingIcon = { Icon(Icons.Default.Block, contentDescription = null, tint = palette.danger) },
-                      onClick = {
-                        showMoreMenu = false
-                        viewModel.toggleBlockUser(user.id)
-                      }
-                    )
-                    DropdownMenuItem(
-                      text = { Text("Report User", color = palette.danger) },
-                      leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null, tint = palette.danger) },
-                      onClick = {
-                        showMoreMenu = false
-                        showReportDialog = true
-                      }
+                }
+              }
+
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                IconButton(
+                  onClick = {
+                    val canonicalUrl = QrCodeGenerator.buildCanonicalProfileUrl(user.id, user.username)
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                      type = "text/plain"
+                      putExtra(Intent.EXTRA_SUBJECT, "VYBE - @${user.username}")
+                      putExtra(Intent.EXTRA_TEXT, "Connect with ${user.displayName} (@${user.username}) on VYBE:\n$canonicalUrl")
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share Profile"))
+                  },
+                  modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f))
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "Share Profile",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                  )
+                }
+
+                Box {
+                  IconButton(
+                    onClick = { showMoreMenu = true },
+                    modifier = Modifier
+                      .size(48.dp)
+                      .clip(CircleShape)
+                      .background(Color.Black.copy(alpha = 0.45f))
+                  ) {
+                    Icon(
+                      imageVector = Icons.Default.MoreVert,
+                      contentDescription = "More Options",
+                      tint = Color.White
                     )
                   }
+
+                  DropdownMenu(
+                    expanded = showMoreMenu,
+                    onDismissRequest = { showMoreMenu = false },
+                    containerColor = palette.card,
+                    border = BorderStroke(1.dp, palette.border)
+                  ) {
+                    DropdownMenuItem(
+                      text = { Text("Copy Profile Link", color = palette.textPrimary) },
+                      leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, tint = palette.textSecondary) },
+                      onClick = {
+                        showMoreMenu = false
+                        val canonicalUrl = QrCodeGenerator.buildCanonicalProfileUrl(user.id, user.username)
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("VYBE Profile", canonicalUrl))
+                        Toast.makeText(context, "Copied profile link!", Toast.LENGTH_SHORT).show()
+                      }
+                    )
+                    if (effectiveIsMe) {
+                      DropdownMenuItem(
+                        text = { Text("Account Settings", color = palette.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = palette.textSecondary) },
+                        onClick = {
+                          showMoreMenu = false
+                          viewModel.navigateTo(Screen.SETTINGS)
+                        }
+                      )
+                      DropdownMenuItem(
+                        text = { Text(if (previewAsVisitor) "Exit Visitor Preview" else "Preview as Visitor", color = palette.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, tint = palette.textSecondary) },
+                        onClick = {
+                          showMoreMenu = false
+                          previewAsVisitor = !previewAsVisitor
+                        }
+                      )
+                    } else {
+                      HorizontalDivider(color = palette.border)
+                      DropdownMenuItem(
+                        text = { Text(if (isBlocked) "Unblock User" else "Block User", color = palette.danger) },
+                        leadingIcon = { Icon(Icons.Default.Block, contentDescription = null, tint = palette.danger) },
+                        onClick = {
+                          showMoreMenu = false
+                          viewModel.toggleBlockUser(user.id)
+                        }
+                      )
+                      DropdownMenuItem(
+                        text = { Text("Report User", color = palette.danger) },
+                        leadingIcon = { Icon(Icons.Default.Flag, contentDescription = null, tint = palette.danger) },
+                        onClick = {
+                          showMoreMenu = false
+                          showReportDialog = true
+                        }
+                      )
+                    }
+                  }
+                }
+              }
+            }
+
+            if (effectiveIsMe) {
+              IconButton(
+                onClick = {
+                  photoActionTarget = "BANNER"
+                  showPhotoActionSheet = true
+                },
+                modifier = Modifier
+                  .align(Alignment.BottomEnd)
+                  .padding(8.dp)
+                  .size(48.dp)
+              ) {
+                Surface(
+                  color = Color.Black.copy(alpha = 0.55f),
+                  shape = CircleShape
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.CameraAlt,
+                    contentDescription = "Edit Banner",
+                    tint = Color.White,
+                    modifier = Modifier
+                      .padding(7.dp)
+                      .size(16.dp)
+                  )
                 }
               }
             }
           }
 
-          if (effectiveIsMe) {
-            Surface(
-              color = Color.Black.copy(alpha = 0.55f),
-              shape = CircleShape,
-              modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(12.dp)
-                .clickable {
-                  photoActionTarget = "BANNER"
-                  showPhotoActionSheet = true
-                }
-            ) {
-              Icon(
-                imageVector = Icons.Default.CameraAlt,
-                contentDescription = "Edit Banner",
-                tint = Color.White,
-                modifier = Modifier
-                  .padding(7.dp)
-                  .size(16.dp)
-              )
-            }
-          }
-        }
-      }
-
-      // ==========================================
-      // SECTION 2: AVATAR & IDENTITY DETAILS
-      // ==========================================
-      item(key = "profile_avatar_and_actions") {
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-        ) {
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .offset(y = (-44).dp),
+              .padding(top = 158.dp, start = 16.dp, end = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
           ) {
@@ -636,7 +635,7 @@ fun UserProfileScreen(
                     .offset(x = 2.dp, y = (-2).dp)
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(VybeGrowBlue)
+                    .background(VybeVerifiedBlue)
                     .border(2.dp, palette.canvas, CircleShape),
                   contentAlignment = Alignment.Center
                 ) {
@@ -683,7 +682,7 @@ fun UserProfileScreen(
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
-              modifier = Modifier.padding(bottom = 6.dp)
+              modifier = Modifier.padding(bottom = 2.dp)
             ) {
               if (effectiveIsMe) {
                 Surface(
@@ -783,29 +782,42 @@ fun UserProfileScreen(
               }
             }
           }
+        }
+      }
 
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.offset(y = (-34).dp)
-          ) {
+      // ==========================================
+      // SECTION 2: IDENTITY DETAILS & STATS
+      // ==========================================
+      item(key = "profile_avatar_and_actions") {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 10.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(
+                text = safeDisplayName,
+                fontFamily = PlusJakartaSansFontFamily,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.textPrimary
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              VerificationBadge(user = user, iconSize = 18.dp)
+            }
+
             Text(
-              text = safeDisplayName,
-              fontFamily = PlusJakartaSansFontFamily,
-              fontSize = 21.sp,
-              fontWeight = FontWeight.ExtraBold,
-              color = palette.textPrimary
+              text = "@$safeUsername",
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Medium,
+              color = palette.textSecondary
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            VerificationBadge(user = user, iconSize = 18.dp)
           }
-
-          Text(
-            text = "@$safeUsername",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.textSecondary,
-            modifier = Modifier.offset(y = (-34).dp)
-          )
 
           if (user.bio.isNotBlank()) {
             Text(
@@ -813,18 +825,14 @@ fun UserProfileScreen(
               fontSize = 13.sp,
               color = palette.textPrimary,
               lineHeight = 19.sp,
-              modifier = Modifier
-                .offset(y = (-24).dp)
-                .fillMaxWidth()
+              modifier = Modifier.fillMaxWidth()
             )
           }
 
           Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier
-              .offset(y = (-16).dp)
-              .horizontalScroll(rememberScrollState())
+            modifier = Modifier.horizontalScroll(rememberScrollState())
           ) {
             if (user.location.isNotBlank()) {
               Row(verticalAlignment = Alignment.CenterVertically) {
@@ -903,7 +911,7 @@ fun UserProfileScreen(
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .offset(y = (-8).dp)
+              .padding(top = 4.dp)
           ) {
             HorizontalDivider(thickness = 0.6.dp, color = palette.border)
             Row(
@@ -1189,7 +1197,7 @@ fun UserProfileScreen(
                     if (isVideo) {
                       viewModel.openReelPost(post.id)
                     } else {
-                      viewModel.openPostFromNotification(post.id)
+                      viewModel.openFullscreenPost(post)
                     }
                   }
               ) {
@@ -1206,7 +1214,7 @@ fun UserProfileScreen(
                     Box(
                       modifier = Modifier
                         .fillMaxSize()
-                        .background(Brush.linearGradient(listOf(VybeSocialViolet.copy(alpha = 0.5f), palette.elevated)))
+                        .background(palette.elevated)
                     )
                   }
 
@@ -1240,7 +1248,7 @@ fun UserProfileScreen(
                       Icon(
                         imageVector = Icons.Default.PushPin,
                         contentDescription = if (isPinned) "Unpin highlight" else "Pin to Highlights",
-                        tint = Color.White,
+                        tint = if (isPinned) contrastingContentColor(palette.accent) else Color.White,
                         modifier = Modifier.size(12.dp)
                       )
                     }
@@ -1256,7 +1264,7 @@ fun UserProfileScreen(
                       Icon(
                         imageVector = Icons.Default.PushPin,
                         contentDescription = "Pinned Highlight",
-                        tint = Color.White,
+                        tint = contrastingContentColor(palette.accent),
                         modifier = Modifier.size(11.dp)
                       )
                     }

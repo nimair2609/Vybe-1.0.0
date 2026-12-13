@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -63,18 +64,15 @@ fun GrowHomeWorkspace(viewModel: VybeViewModel) {
   ) {
     // Hero Banner Card ("Welcome back, ...")
     item {
+      val heroContent = com.example.ui.components.contrastingContentColor(palette.accent)
       Surface(
         shape = RoundedCornerShape(VybeTokens.Radius.xl),
+        color = palette.accent,
         modifier = Modifier.fillMaxWidth()
       ) {
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .background(
-              Brush.linearGradient(
-                listOf(VybeGrowBlue, VybeSocialViolet)
-              )
-            )
             .padding(20.dp)
         ) {
           Column(modifier = Modifier.fillMaxWidth()) {
@@ -83,20 +81,23 @@ fun GrowHomeWorkspace(viewModel: VybeViewModel) {
               fontFamily = PlusJakartaSansFontFamily,
               fontWeight = FontWeight.ExtraBold,
               fontSize = 20.sp,
-              color = Color.White
+              color = heroContent
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
               text = primaryJourney?.let { "Continue \"${it.title}\" — Day ${it.currentDay} of ${it.durationDays}" }
                 ?: "Keep learning, building, and growing with your VYBE network.",
               fontSize = 13.sp,
-              color = Color.White.copy(alpha = 0.88f),
+              color = heroContent.copy(alpha = 0.82f),
               lineHeight = 18.sp
             )
             Spacer(modifier = Modifier.height(14.dp))
             Button(
               onClick = { viewModel.navigateTo(Screen.VYBE_GROW) },
-              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A), contentColor = Color.White),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = heroContent,
+                contentColor = palette.accent
+              ),
               shape = RoundedCornerShape(VybeTokens.Radius.md),
               modifier = Modifier.heightIn(min = 48.dp).testTag("grow_continue_learning_button")
             ) {
@@ -262,7 +263,8 @@ fun GrowHomeWorkspace(viewModel: VybeViewModel) {
             modifier = Modifier
               .size(64.dp)
               .clip(RoundedCornerShape(VybeTokens.Radius.lg))
-              .background(Brush.linearGradient(listOf(VybeGrowBlue.copy(alpha = 0.16f), VybeSocialViolet.copy(alpha = 0.16f)))),
+              .background(palette.elevated)
+              .border(1.dp, palette.border, RoundedCornerShape(VybeTokens.Radius.lg)),
             contentAlignment = Alignment.Center
           ) {
             Icon(

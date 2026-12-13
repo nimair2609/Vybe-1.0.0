@@ -257,7 +257,7 @@ fun VybeModeSwitch(
 ) {
   val palette = LocalVybePalette.current
   val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
-    targetValue = if (currentMode == VybeExperienceMode.GROW) 66.dp else 0.dp,
+    targetValue = if (currentMode == VybeExperienceMode.GROW) 55.dp else 0.dp,
     animationSpec = tween(220),
     label = "vybe_mode_pill_offset"
   )
@@ -273,8 +273,8 @@ fun VybeModeSwitch(
       shape = RoundedCornerShape(VybeTokens.Radius.pill),
       border = BorderStroke(1.dp, palette.border),
       modifier = Modifier
-        .width(140.dp)
-        .height(36.dp)
+        .width(116.dp)
+        .height(34.dp)
     ) {
       Box(
         modifier = Modifier
@@ -284,7 +284,7 @@ fun VybeModeSwitch(
         Box(
           modifier = Modifier
             .offset(x = indicatorOffset)
-            .width(66.dp)
+            .width(55.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(VybeTokens.Radius.pill))
             .background(palette.accent)
@@ -511,16 +511,21 @@ fun VybeNotificationBellButton(
   testTag: String = "home_notifications_button"
 ) {
   val palette = LocalVybePalette.current
-  Box(contentAlignment = Alignment.Center) {
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier = Modifier
+      .size(48.dp)
+      .clip(CircleShape)
+      .clickable(onClick = onClick)
+      .testTag(testTag)
+  ) {
     Box(
       contentAlignment = Alignment.Center,
       modifier = Modifier
-        .size(40.dp)
+        .size(38.dp)
         .clip(CircleShape)
         .background(palette.elevated)
         .border(0.8.dp, palette.border, CircleShape)
-        .clickable(onClick = onClick)
-        .testTag(testTag)
     ) {
       Icon(
         imageVector = Icons.Outlined.Notifications,
@@ -534,11 +539,12 @@ fun VybeNotificationBellButton(
         contentAlignment = Alignment.Center,
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .offset(x = 2.dp, y = (-2).dp)
+          .offset(x = (-2).dp, y = 2.dp)
           .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
           .clip(CircleShape)
           .background(palette.accent)
           .padding(horizontal = 4.dp)
+          .testTag("notification_unread_badge")
       ) {
         Text(
           text = if (unreadCount > 99) "99+" else unreadCount.toString(),

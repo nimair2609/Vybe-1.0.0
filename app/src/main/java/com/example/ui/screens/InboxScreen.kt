@@ -171,7 +171,7 @@ fun InboxScreen(
                   color = palette.accent,
                   shape = CircleShape,
                   modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable {
                       searchUserInput = ""
@@ -257,7 +257,7 @@ fun InboxScreen(
                     color = palette.accent,
                     shape = CircleShape,
                     modifier = Modifier
-                      .size(40.dp)
+                      .size(48.dp)
                       .clip(CircleShape)
                       .clickable {
                         searchUserInput = ""
@@ -643,7 +643,7 @@ fun InboxScreen(
                           }
                         },
                         modifier = Modifier
-                          .size(36.dp)
+                          .size(44.dp)
                           .testTag("voice_call_btn_${conv.id}")
                       ) {
                         Icon(Icons.Default.Call, contentDescription = "Voice Call", tint = palette.accent, modifier = Modifier.size(18.dp))
@@ -659,15 +659,15 @@ fun InboxScreen(
                           }
                         },
                         modifier = Modifier
-                          .size(36.dp)
+                          .size(44.dp)
                           .testTag("video_call_btn_${conv.id}")
                       ) {
-                        Icon(Icons.Default.Videocam, contentDescription = "Video Call", tint = palette.accentSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Videocam, contentDescription = "Video Call", tint = palette.accent, modifier = Modifier.size(18.dp))
                       }
                     }
                     IconButton(
                       onClick = { conversationToManage = conv },
-                      modifier = Modifier.size(36.dp)
+                      modifier = Modifier.size(44.dp)
                     ) {
                       Icon(Icons.Default.MoreVert, contentDescription = "Manage", tint = palette.textSecondary, modifier = Modifier.size(17.dp))
                     }

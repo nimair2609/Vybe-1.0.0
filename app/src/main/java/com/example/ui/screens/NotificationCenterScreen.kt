@@ -153,7 +153,7 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
                 fontFamily = PlusJakartaSansFontFamily,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (selected) Color.White else palette.textSecondary
+                color = if (selected) palette.onAccent else palette.textSecondary
               )
             }
           }
@@ -228,12 +228,15 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
                   Spacer(modifier = Modifier.width(8.dp))
                   Button(
                     onClick = { viewModel.respondToFollowRequest(requester.id, approve = true) },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = palette.accent,
+                      contentColor = palette.onAccent
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     shape = RoundedCornerShape(VybeTokens.Radius.sm),
                     modifier = Modifier.heightIn(min = 38.dp)
                   ) {
-                    Text("Accept LINKUP", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Accept LINKUP", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.onAccent)
                   }
                   Spacer(modifier = Modifier.width(6.dp))
                   OutlinedButton(

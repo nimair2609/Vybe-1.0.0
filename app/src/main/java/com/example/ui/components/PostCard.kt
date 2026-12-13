@@ -82,6 +82,8 @@ fun PostCard(
   onHidePost: (() -> Unit)? = null,
   onMuteCreator: (() -> Unit)? = null,
   onOpenReel: (() -> Unit)? = null,
+  onOpenPost: (() -> Unit)? = null,
+  isFullscreen: Boolean = false,
   modifier: Modifier = Modifier
 ) {
   val palette = LocalVybePalette.current
@@ -185,11 +187,13 @@ fun PostCard(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 14.dp)
+        .padding(top = 12.dp, bottom = 10.dp)
     ) {
       // Header: Author Avatar + Verified + Timestamp • Privacy + Link Up + Overflow Menu
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
         VybeAvatar(
@@ -293,7 +297,7 @@ fun PostCard(
           IconButton(
             onClick = { showOptionsMenu = true },
             modifier = Modifier
-              .size(44.dp)
+              .size(48.dp)
               .testTag("post_options_${post.id}")
           ) {
             Icon(
@@ -307,7 +311,8 @@ fun PostCard(
           DropdownMenu(
             expanded = showOptionsMenu,
             onDismissRequest = { showOptionsMenu = false },
-            containerColor = palette.card
+            containerColor = palette.card,
+            border = BorderStroke(1.dp, palette.border)
           ) {
             DropdownMenuItem(
               text = { Text("Share Post", color = palette.textPrimary) },
@@ -326,6 +331,7 @@ fun PostCard(
                 },
                 leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null, tint = palette.accent) }
               )
+              HorizontalDivider(color = palette.border, thickness = 0.6.dp)
               DropdownMenuItem(
                 text = { Text("Delete Post", color = palette.danger) },
                 onClick = {
@@ -356,6 +362,7 @@ fun PostCard(
                 )
               }
               if (onReportPost != null) {
+                HorizontalDivider(color = palette.border, thickness = 0.6.dp)
                 DropdownMenuItem(
                   text = { Text("Report Post", color = palette.danger) },
                   onClick = {
@@ -378,7 +385,8 @@ fun PostCard(
           fontFamily = InterFontFamily,
           fontSize = 14.sp,
           color = palette.textPrimary,
-          lineHeight = 20.sp
+          lineHeight = 20.sp,
+          modifier = Modifier.padding(horizontal = 16.dp)
         )
       }
 
@@ -387,6 +395,9 @@ fun PostCard(
       if (!effectiveTrackLabel.isNullOrBlank()) {
         Spacer(modifier = Modifier.height(8.dp))
         Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -455,24 +466,30 @@ fun PostCard(
         }
       }
 
-      // Media Container
+      // Media Container — full-width unboxed layout preserving natural aspect ratio
       if (post.mediaUrls.isNotEmpty()) {
         val containerRatio = resolveFeedContainerAspectRatio(
           rawRatio = detectedMediaRatio ?: post.mediaAspectRatio,
           isReel = false
         )
+        val openMediaTarget: (() -> Unit)? = when {
+          isVideoPost && onOpenReel != null -> onOpenReel
+          onOpenPost != null -> onOpenPost
+          else -> null
+        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Box(
           modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(containerRatio)
-            .clip(RoundedCornerShape(VybeTokens.Radius.md))
-            .pointerInput(post.id, isCurrentlyLiked) {
+            .pointerInput(post.id, isCurrentlyLiked, openMediaTarget) {
               detectTapGestures(
+                onTap = { openMediaTarget?.invoke() },
                 onDoubleTap = { handleDoubleTapLike() }
               )
             }
+            .testTag("post_media_container_${post.id}")
         ) {
           if (post.mediaUrls.size > 1) {
             val pagerState = rememberPagerState(pageCount = { post.mediaUrls.size })
@@ -493,25 +510,25 @@ fun PostCard(
                   initialMuted = !shouldPlayAudio,
                   isPausedExternal = !shouldAutoPlay || anySheetOpen || (pagerState.currentPage != pageIndex),
                   respectReducedMotion = true,
-                  fitMode = VideoFitMode.COVER_PROPORTIONAL,
+                  fitMode = VideoFitMode.FIT_CONTAIN,
                   feedAudioOwnerId = post.id,
                   onAspectRatioDetected = { ratio -> detectedMediaRatio = ratio },
+                  onTapOverlay = if (!isFullscreen) openMediaTarget else null,
                   onDoubleTapOverlay = { handleDoubleTapLike() },
                   onMuteToggled = { muted -> onToggleAudio?.invoke(!muted) },
                   modifier = Modifier.fillMaxSize()
                 )
               } else {
                 Box(
-                  modifier = Modifier
-                    .fillMaxSize()
-                    .background(palette.elevated)
+                  modifier = Modifier.fillMaxSize(),
+                  contentAlignment = Alignment.Center
                 ) {
                   AsyncImage(
                     model = mediaUrl,
                     contentDescription = "Post media ${pageIndex + 1} by ${post.author.displayName}",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     onSuccess = { state ->
-                      if (post.mediaAspectRatio == null) {
+                      if (post.mediaAspectRatio == null && pageIndex == 0) {
                         val d = state.result.drawable
                         if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0) {
                           detectedMediaRatio = d.intrinsicWidth.toFloat() / d.intrinsicHeight.toFloat()
@@ -556,23 +573,23 @@ fun PostCard(
                 initialMuted = !shouldPlayAudio,
                 isPausedExternal = !shouldAutoPlay || anySheetOpen,
                 respectReducedMotion = true,
-                fitMode = VideoFitMode.COVER_PROPORTIONAL,
+                fitMode = VideoFitMode.FIT_CONTAIN,
                 feedAudioOwnerId = post.id,
                 onAspectRatioDetected = { ratio -> detectedMediaRatio = ratio },
+                onTapOverlay = if (!isFullscreen) openMediaTarget else null,
                 onDoubleTapOverlay = { handleDoubleTapLike() },
                 onMuteToggled = { muted -> onToggleAudio?.invoke(!muted) },
                 modifier = Modifier.fillMaxSize()
               )
             } else {
               Box(
-                modifier = Modifier
-                  .fillMaxSize()
-                  .background(palette.elevated)
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
               ) {
                 AsyncImage(
                   model = mediaUrl,
                   contentDescription = "Post media by ${post.author.displayName}",
-                  contentScale = ContentScale.Crop,
+                  contentScale = ContentScale.Fit,
                   onSuccess = { state ->
                     if (post.mediaAspectRatio == null) {
                       val d = state.result.drawable
@@ -589,7 +606,7 @@ fun PostCard(
                     modifier = Modifier
                       .align(Alignment.BottomStart)
                       .padding(8.dp)
-                      .size(44.dp)
+                      .size(48.dp)
                       .testTag("photo_music_mute_toggle_${post.id}")
                   ) {
                     Box(
@@ -612,7 +629,7 @@ fun PostCard(
             }
           }
 
-          if (isVideoPost && onOpenReel != null) {
+          if (isVideoPost && onOpenReel != null && !isFullscreen) {
             Surface(
               color = Color.Black.copy(alpha = 0.65f),
               shape = RoundedCornerShape(VybeTokens.Radius.pill),
@@ -673,13 +690,14 @@ fun PostCard(
       }
 
       // Action Bar
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(6.dp))
       val displayedCommentsCount = if (post.comments.isNotEmpty()) post.comments.size else post.commentsCount.coerceAtLeast(0)
       val isLiked = post.isLiked || post.userReaction != null
 
       Row(
         modifier = Modifier
           .fillMaxWidth()
+          .padding(horizontal = 16.dp)
           .heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -717,10 +735,10 @@ fun PostCard(
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-              .defaultMinSize(minHeight = 44.dp)
+              .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
               .clip(RoundedCornerShape(VybeTokens.Radius.sm))
               .clickable { showCommentDialog = true }
-              .padding(horizontal = 2.dp, vertical = 6.dp)
+              .padding(horizontal = 4.dp, vertical = 6.dp)
               .testTag("comment_button_${post.id}")
           ) {
             Box(
@@ -748,10 +766,10 @@ fun PostCard(
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-              .defaultMinSize(minHeight = 44.dp)
+              .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
               .clip(RoundedCornerShape(VybeTokens.Radius.sm))
               .clickable { onShareClick() }
-              .padding(horizontal = 2.dp, vertical = 6.dp)
+              .padding(horizontal = 4.dp, vertical = 6.dp)
               .testTag("share_button_${post.id}")
           ) {
             Box(
@@ -778,7 +796,7 @@ fun PostCard(
 
         Box(
           modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable { onSaveClick() }
             .testTag("save_button_${post.id}"),
@@ -803,7 +821,7 @@ fun PostCard(
         val previewAvatar = topComment.author.avatarUrl
         val previewTime = rememberRelativeTimestamp(topComment.createdAtIso, topComment.timestamp)
 
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -920,6 +938,7 @@ fun PostCard(
         Row(
           modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .clickable { showCommentDialog = true }
             .padding(vertical = 4.dp)
             .testTag("view_all_comments_${post.id}"),

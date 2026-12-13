@@ -211,7 +211,7 @@ fun GrowScreen(viewModel: VybeViewModel) {
                   modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue))),
+                    .background(palette.accent),
                   contentAlignment = Alignment.Center
                 ) {
                   Icon(
@@ -221,7 +221,7 @@ fun GrowScreen(viewModel: VybeViewModel) {
                       else -> Icons.Outlined.FitnessCenter
                     },
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = com.example.ui.components.contrastingContentColor(palette.accent),
                     modifier = Modifier.size(22.dp)
                   )
                 }
@@ -476,13 +476,13 @@ fun GrowComingSoonScreen(viewModel: VybeViewModel) {
           modifier = Modifier
             .size(64.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue))),
+            .background(palette.accent),
           contentAlignment = Alignment.Center
         ) {
           Icon(
             imageVector = Icons.Outlined.WorkspacePremium,
             contentDescription = null,
-            tint = Color.White,
+            tint = com.example.ui.components.contrastingContentColor(palette.accent),
             modifier = Modifier.size(32.dp)
           )
         }

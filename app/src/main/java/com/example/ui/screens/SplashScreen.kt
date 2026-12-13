@@ -58,10 +58,10 @@ fun SplashScreen() {
   }
 
   val p = progress.value
-  val glowAlpha = (p / 0.50f).coerceIn(0f, 1f)
-  val logoAlpha = (0.12f + (p / 0.45f).coerceIn(0f, 1f) * 0.88f)
-  val brandAlpha = (0.08f + ((p - 0.22f) / 0.55f).coerceIn(0f, 1f) * 0.92f)
-  val footerAlpha = ((p - 0.35f) / 0.55f).coerceIn(0.05f, 1f)
+  val glowAlpha = (p / 0.45f).coerceIn(0f, 1f)
+  val logoAlpha = (0.18f + (p / 0.45f).coerceIn(0f, 1f) * 0.82f)
+  val brandAlpha = (0.10f + ((p - 0.18f) / 0.50f).coerceIn(0f, 1f) * 0.90f)
+  val footerAlpha = ((p - 0.30f) / 0.50f).coerceIn(0.08f, 1f)
 
   Box(
     modifier = Modifier
@@ -71,17 +71,17 @@ fun SplashScreen() {
       .testTag("splash_screen"),
     contentAlignment = Alignment.Center
   ) {
-    // Stage 1: Subtle ambient blue & purple lighting on pure black
+    // Subtle neutral monochrome ambient radial vignette
     Box(
       modifier = Modifier
-        .size(280.dp)
+        .size(196.dp)
         .graphicsLayer { alpha = glowAlpha }
-        .clip(RoundedCornerShape(90.dp))
+        .clip(RoundedCornerShape(72.dp))
         .background(
           Brush.radialGradient(
             colors = listOf(
-              Color(0xFF3B82F6).copy(alpha = 0.24f),
-              Color(0xFF8B5CF6).copy(alpha = 0.16f),
+              Color.White.copy(alpha = 0.08f),
+              Color.White.copy(alpha = 0.02f),
               Color.Transparent
             )
           )
@@ -92,10 +92,10 @@ fun SplashScreen() {
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center
     ) {
-      // Stage 2: V emblem reveal — fixed 130.dp bounds preserved (zero scale/bounce)
+      // Compact fixed-size V emblem reveal (zero zoom/bounce/spin)
       Box(
         modifier = Modifier
-          .size(130.dp)
+          .size(88.dp)
           .graphicsLayer { alpha = logoAlpha }
           .testTag("splash_logo_container"),
         contentAlignment = Alignment.Center
@@ -105,49 +105,49 @@ fun SplashScreen() {
           contentDescription = "VYBE Official Logo",
           modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(32.dp))
+            .clip(RoundedCornerShape(22.dp))
             .testTag("splash_logo_image")
         )
       }
 
-      Spacer(modifier = Modifier.height(26.dp))
+      Spacer(modifier = Modifier.height(18.dp))
 
-      // Stage 3: Upgraded VYBE wordmark with 3-bar E + BY NR NEXT
+      // Refined minimal VYBE wordmark + subtle BY NR NEXT
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.graphicsLayer { alpha = brandAlpha }
       ) {
         VybeStylizedWordmark(
-          height = 24.dp,
+          height = 17.dp,
           color = Color.White,
-          letterSpacingRatio = 0.56f,
+          letterSpacingRatio = 0.50f,
           modifier = Modifier.testTag("splash_wordmark")
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         Text(
           text = "BY NR NEXT",
           fontFamily = PlusJakartaSansFontFamily,
-          style = MaterialTheme.typography.labelMedium,
-          color = Color.White.copy(alpha = 0.78f),
-          letterSpacing = 2.6.sp,
+          style = MaterialTheme.typography.labelSmall,
+          fontSize = 10.sp,
+          color = Color.White.copy(alpha = 0.68f),
+          letterSpacing = 2.2.sp,
           fontWeight = FontWeight.SemiBold
         )
       }
     }
 
-    // Subtle unified footer inside the single launch screen (no second splash screen)
     Column(
       horizontalAlignment = Alignment.CenterHorizontally,
       modifier = Modifier
         .align(Alignment.BottomCenter)
-        .padding(bottom = 28.dp)
+        .padding(bottom = 26.dp)
         .graphicsLayer { alpha = footerAlpha }
     ) {
       Row(
         modifier = Modifier
-          .size(width = 48.dp, height = 2.5.dp)
+          .size(width = 40.dp, height = 2.dp)
           .clip(RoundedCornerShape(2.dp))
       ) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFF9933)))
@@ -155,13 +155,14 @@ fun SplashScreen() {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF138808)))
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(7.dp))
 
       Text(
         text = "PROUDLY MADE IN INDIA",
         style = MaterialTheme.typography.labelSmall,
-        color = SocialDarkTextSecondary.copy(alpha = 0.8f),
-        letterSpacing = 1.4.sp,
+        fontSize = 10.sp,
+        color = SocialDarkTextSecondary.copy(alpha = 0.72f),
+        letterSpacing = 1.3.sp,
         fontWeight = FontWeight.Medium
       )
     }

@@ -41,10 +41,10 @@ import com.example.util.TimestampUtils
 
 private val VybeStoryRingGradient = Brush.sweepGradient(
   listOf(
-    VybeSocialVioletBright,
-    VybeGrowBlueBright,
-    VybeBrandMagenta,
-    VybeSocialVioletBright
+    Color(0xFFFFFFFF),
+    Color(0xFFA1A1A1),
+    Color(0xFFE5E5E5),
+    Color(0xFFFFFFFF)
   )
 )
 
@@ -523,16 +523,17 @@ private fun AvatarContent(url: String?, name: String, size: Dp) {
         .clip(CircleShape)
     )
   } else {
+    val palette = LocalVybePalette.current
     Box(
       modifier = Modifier
         .size(size)
         .clip(CircleShape)
-        .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue))),
+        .background(palette.accent),
       contentAlignment = Alignment.Center
     ) {
       Text(
         text = name.take(1).uppercase(),
-        color = Color.White,
+        color = contrastingContentColor(palette.accent),
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp
       )

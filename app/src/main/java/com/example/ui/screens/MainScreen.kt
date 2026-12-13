@@ -172,11 +172,7 @@ fun MainScreen(viewModel: VybeViewModel) {
         Box(
           modifier = Modifier
             .fillMaxSize()
-            .background(
-              Brush.verticalGradient(
-                listOf(Color.Black, Color(0xFF0A1224), Color.Black)
-              )
-            )
+            .background(Color.Black)
             .testTag("grow_transition_overlay"),
           contentAlignment = Alignment.Center
         ) {
@@ -186,8 +182,8 @@ fun MainScreen(viewModel: VybeViewModel) {
             modifier = Modifier.padding(horizontal = 32.dp)
           ) {
             Surface(
-              color = VybeGrowBlue.copy(alpha = 0.18f),
-              border = BorderStroke(1.dp, VybeGrowBlue.copy(alpha = 0.45f)),
+              color = Color.White.copy(alpha = 0.14f),
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
               shape = RoundedCornerShape(VybeTokens.Radius.pill)
             ) {
               Text(

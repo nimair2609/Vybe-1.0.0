@@ -101,9 +101,6 @@ fun HomeScreen(
   val unreadNotificationsCount = remember(notifications) {
     notifications.count { !it.isRead }
   }
-  val unreadMessagesCount = remember(conversations) {
-    conversations.sumOf { it.unreadCount }
-  }
 
   val modePosts = remember(posts, feedMode, followingUserIds, hiddenPostIds, mutedCreatorIds) {
     val nonHidden = posts.filter { !it.isArchived && !hiddenPostIds.contains(it.id) && !mutedCreatorIds.contains(it.author.id) }
@@ -268,54 +265,6 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
               ) {
-                Surface(
-                  color = palette.elevated,
-                  shape = RoundedCornerShape(VybeTokens.Radius.pill),
-                  border = BorderStroke(1.dp, palette.border),
-                  modifier = Modifier
-                    .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-                    .clickable { viewModel.selectTab(MainTab.INBOX) }
-                    .testTag("home_messages_action")
-                ) {
-                  Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                  ) {
-                    Icon(
-                      imageVector = Icons.Outlined.Forum,
-                      contentDescription = "Messages",
-                      tint = palette.textPrimary,
-                      modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                      text = "Messages",
-                      fontFamily = PlusJakartaSansFontFamily,
-                      fontSize = 11.sp,
-                      fontWeight = FontWeight.SemiBold,
-                      color = palette.textPrimary,
-                      maxLines = 1
-                    )
-                    if (unreadMessagesCount > 0) {
-                      Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                          .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
-                          .clip(CircleShape)
-                          .background(palette.danger)
-                          .padding(horizontal = 4.dp)
-                      ) {
-                        Text(
-                          text = if (unreadMessagesCount > 99) "99+" else unreadMessagesCount.toString(),
-                          color = Color.White,
-                          fontSize = 9.sp,
-                          fontWeight = FontWeight.Bold
-                        )
-                      }
-                    }
-                  }
-                }
-
                 Surface(
                   color = palette.accent.copy(alpha = 0.14f),
                   shape = RoundedCornerShape(VybeTokens.Radius.pill),
@@ -858,13 +807,13 @@ fun HomeScreen(
                 modifier = Modifier
                   .size(38.dp)
                   .clip(CircleShape)
-                  .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue))),
+                  .background(palette.accent),
                 contentAlignment = Alignment.Center
               ) {
                 Icon(
                   imageVector = Icons.Default.Favorite,
                   contentDescription = null,
-                  tint = Color.White,
+                  tint = contrastingContentColor(palette.accent),
                   modifier = Modifier.size(18.dp)
                 )
               }

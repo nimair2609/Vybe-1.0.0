@@ -47,11 +47,11 @@ import com.example.data.model.MoodType
 import com.example.data.model.VybeReaction
 import com.example.ui.theme.*
 
-fun reactionColor(reaction: VybeReaction): Color = when (reaction) {
-  VybeReaction.LOVE -> Color(0xFFFF3B5C)    // Crisp crimson heart
-  VybeReaction.CLAP -> Color(0xFFFFFFFF)    // Signature pure white VYBE CLAP
-  VybeReaction.FLAME -> Color(0xFFF59E0B)   // Warm amber flame
-  VybeReaction.RESPECT -> Color(0xFFE5E5E5) // Neutral silver sparkle
+fun reactionColor(reaction: VybeReaction, isLightSurface: Boolean = false): Color = when (reaction) {
+  VybeReaction.LOVE -> Color(0xFFFF3B5C)                                        // Crisp crimson heart
+  VybeReaction.CLAP -> if (isLightSurface) Color(0xFF0A0A0A) else Color(0xFFFFFFFF) // Signature monochrome VYBE CLAP
+  VybeReaction.FLAME -> if (isLightSurface) Color(0xFFD97706) else Color(0xFFF59E0B) // Warm amber flame
+  VybeReaction.RESPECT -> if (isLightSurface) Color(0xFF262626) else Color(0xFFE5E5E5) // Neutral silver sparkle
 }
 
 fun reactionGradient(reaction: VybeReaction): Brush = when (reaction) {
@@ -190,10 +190,12 @@ fun VybeReactionOutlineIcon(
       }
       VybeReaction.CLAP -> {
         val resolvedTint = if (tint != Color.Unspecified) tint else Color.White
+        val isActiveClap = resolvedTint == reactionColor(VybeReaction.CLAP, isLightSurface = false) ||
+          resolvedTint == reactionColor(VybeReaction.CLAP, isLightSurface = true)
         VybeClapGlyphIcon(
           size = size,
           tint = resolvedTint,
-          filled = tint == reactionColor(VybeReaction.CLAP)
+          filled = isActiveClap
         )
       }
       else -> {
@@ -591,7 +593,7 @@ private fun VybeReactionGestureButtonInternal(
           reaction = displayReaction,
           size = if (isSideBar) 25.dp else 23.dp,
           forceDarkSurface = isSideBar,
-          tint = if (isReacted) reactionColor(displayReaction) else inactiveOutlineTint
+          tint = if (isReacted) reactionColor(displayReaction, isLightSurface = isLightBg) else inactiveOutlineTint
         )
       }
     }

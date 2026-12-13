@@ -50,9 +50,9 @@ fun VybeAvatar(
 ) {
   val palette = LocalVybePalette.current
   val borderBrush = if (user.currentMood != null) {
-    Brush.sweepGradient(listOf(user.currentMood.accentColor, VybeSocialVioletBright, user.currentMood.accentColor))
+    Brush.sweepGradient(listOf(user.currentMood.accentColor, palette.accent, user.currentMood.accentColor))
   } else {
-    Brush.linearGradient(listOf(VybeSocialVioletBright, VybeGrowBlueBright))
+    Brush.linearGradient(listOf(palette.border, palette.accent.copy(alpha = 0.45f)))
   }
 
   Box(
@@ -81,12 +81,12 @@ fun VybeAvatar(
         Box(
           modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlue))),
+            .background(palette.accent),
           contentAlignment = Alignment.Center
         ) {
           Text(
             text = user.displayName.take(1).uppercase(),
-            color = Color.White,
+            color = contrastingContentColor(palette.accent),
             fontFamily = PlusJakartaSansFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.4).sp
@@ -140,7 +140,8 @@ fun GroupAvatar(
   onClick: (() -> Unit)? = null
 ) {
   val palette = LocalVybePalette.current
-  val borderBrush = Brush.linearGradient(listOf(VybeSocialVioletBright, VybeGrowBlueBright))
+  val borderBrush = Brush.linearGradient(listOf(palette.border, palette.accent.copy(alpha = 0.5f)))
+  val badgeContentColor = contrastingContentColor(palette.accent)
 
   Box(
     modifier = Modifier
@@ -169,13 +170,13 @@ fun GroupAvatar(
         Box(
           modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF7C3AED)))),
+            .background(palette.elevated),
           contentAlignment = Alignment.Center
         ) {
           Icon(
             imageVector = Icons.Default.Group,
             contentDescription = conversation.groupName ?: "Group",
-            tint = Color.White,
+            tint = palette.textPrimary,
             modifier = Modifier.size((size.value * 0.52f).dp)
           )
         }
@@ -191,13 +192,13 @@ fun GroupAvatar(
         .background(palette.card)
         .padding(1.5.dp)
         .clip(CircleShape)
-        .background(Color(0xFF6366F1)),
+        .background(palette.accent),
       contentAlignment = Alignment.Center
     ) {
       Icon(
         imageVector = Icons.Default.Group,
         contentDescription = null,
-        tint = Color.White,
+        tint = badgeContentColor,
         modifier = Modifier.size(size * 0.22f)
       )
     }
@@ -288,7 +289,7 @@ fun VerificationBadge(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           activeBadges.forEach { badge ->
             val accent = when (badge) {
-              com.example.data.model.OfficialVybeBadge.VERIFIED_BLUE -> VybeGrowBlue
+              com.example.data.model.OfficialVybeBadge.VERIFIED_BLUE -> VybeVerifiedBlue
               com.example.data.model.OfficialVybeBadge.VIP_GOLD,
               com.example.data.model.OfficialVybeBadge.SHOP_GOLD -> Color(0xFFD97706)
               com.example.data.model.OfficialVybeBadge.WORKER_GREEN -> Color(0xFF059669)
@@ -510,16 +511,8 @@ fun VybeGradientButton(
   val palette = LocalVybePalette.current
   val interactive = enabled && !isLoading
   val shape = RoundedCornerShape(VybeTokens.Radius.md)
-  val activeGradient = Brush.horizontalGradient(
-    colors = listOf(
-      Color(0xFF0284C7),
-      Color(0xFF2563EB),
-      Color(0xFF7C3AED)
-    )
-  )
-  val disabledGradient = Brush.horizontalGradient(
-    colors = listOf(palette.elevated, palette.elevated)
-  )
+  val activeColor = palette.accent
+  val activeTextColor = contrastingContentColor(activeColor)
 
   Button(
     onClick = onClick,
@@ -529,7 +522,7 @@ fun VybeGradientButton(
       .heightIn(min = 52.dp),
     colors = ButtonDefaults.buttonColors(
       containerColor = Color.Transparent,
-      contentColor = Color.White,
+      contentColor = activeTextColor,
       disabledContainerColor = Color.Transparent,
       disabledContentColor = palette.textMuted
     ),
@@ -547,12 +540,12 @@ fun VybeGradientButton(
         .heightIn(min = 52.dp)
         .clip(shape)
         .background(
-          brush = if (interactive || isLoading) activeGradient else disabledGradient,
+          color = if (interactive || isLoading) activeColor else palette.elevated,
           shape = shape
         )
         .border(
           width = 1.dp,
-          color = if (interactive || isLoading) Color.White.copy(alpha = 0.22f) else palette.border,
+          color = if (interactive || isLoading) Color.Transparent else palette.border,
           shape = shape
         )
         .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -564,7 +557,7 @@ fun VybeGradientButton(
       ) {
         if (isLoading) {
           CircularProgressIndicator(
-            color = Color.White,
+            color = activeTextColor,
             strokeWidth = 2.dp,
             modifier = Modifier
               .size(18.dp)
@@ -574,7 +567,7 @@ fun VybeGradientButton(
         }
         Text(
           text = text,
-          color = if (interactive || isLoading) Color.White else palette.textMuted,
+          color = if (interactive || isLoading) activeTextColor else palette.textMuted,
           fontFamily = PlusJakartaSansFontFamily,
           fontWeight = FontWeight.Bold,
           fontSize = 15.sp,

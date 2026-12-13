@@ -678,15 +678,11 @@ fun VybeVideoPlayer(
 }
 
 /**
- * Normalizes raw media aspect ratios into clean social feed containers (1:1, 4:5, or 16:9)
- * so media fits naturally without stretching, excessive cropping, or side black bars.
+ * Preserves natural media aspect ratios within a clean viewport range so photos and videos
+ * display without unwanted cropping, stretching, or rigid square/4:5 clipping.
  */
 fun resolveFeedContainerAspectRatio(rawRatio: Float?, isReel: Boolean = false): Float {
   if (isReel) return 9f / 16f
-  if (rawRatio == null || rawRatio <= 0f) return 1f
-  return when {
-    rawRatio < 0.88f -> 0.8f       // Portrait 4:5
-    rawRatio <= 1.22f -> 1.0f      // Square 1:1
-    else -> rawRatio.coerceIn(1.25f, 1.78f) // Landscape up to 16:9
-  }
+  if (rawRatio == null || !rawRatio.isFinite() || rawRatio <= 0f) return 1f
+  return rawRatio.coerceIn(0.45f, 2.4f)
 }

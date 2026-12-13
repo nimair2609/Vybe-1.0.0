@@ -120,13 +120,13 @@ fun MusicTrackScreen(viewModel: VybeViewModel) {
                 modifier = Modifier
                   .size(72.dp)
                   .clip(RoundedCornerShape(VybeTokens.Radius.md))
-                  .background(Brush.linearGradient(listOf(VybeSocialViolet, VybeGrowBlueBright))),
+                  .background(palette.accent),
                 contentAlignment = Alignment.Center
               ) {
                 Icon(
                   imageVector = Icons.Default.MusicNote,
                   contentDescription = null,
-                  tint = Color.White,
+                  tint = com.example.ui.components.contrastingContentColor(palette.accent),
                   modifier = Modifier.size(34.dp)
                 )
               }

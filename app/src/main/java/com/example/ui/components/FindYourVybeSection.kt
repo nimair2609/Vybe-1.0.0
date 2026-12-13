@@ -53,6 +53,7 @@ import com.example.ui.theme.*
 
 enum class FindYourVybeTab(val title: String) {
   LINK_UP("Link Up"),
+  LINK_REQUESTS("Requests"),
   SUGGEST("Suggest")
 }
 
@@ -267,281 +268,287 @@ fun FindYourVybeSection(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(vertical = 14.dp)
+        .padding(vertical = 8.dp)
     ) {
-    // Header Row: Brand Title + "See All" Action
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically
-    ) {
+      // Compact Header Row: Brand Title + "See All" Action
       Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.weight(1f)
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
       ) {
-        Box(
-          modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(VybeTokens.Radius.md))
-            .background(
-              Brush.linearGradient(
-                listOf(palette.accent.copy(alpha = 0.22f), palette.accentSecondary.copy(alpha = 0.22f))
-              )
-            ),
-          contentAlignment = Alignment.Center
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.weight(1f)
         ) {
           Icon(
             imageVector = Icons.Default.AutoAwesome,
             contentDescription = null,
             tint = palette.accent,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(16.dp)
           )
-        }
-        Column {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-          ) {
-            Text(
-              text = "Find Your Vybe",
-              fontFamily = PlusJakartaSansFontFamily,
-              fontSize = 16.sp,
-              fontWeight = FontWeight.Bold,
-              color = palette.textPrimary
-            )
-            if (incomingRequests.isNotEmpty()) {
-              Surface(
-                color = palette.accent,
-                shape = RoundedCornerShape(VybeTokens.Radius.pill)
-              ) {
-                Text(
-                  text = "${incomingRequests.size} new",
-                  fontSize = 10.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = contrastingContentColor(palette.accent),
-                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                )
-              }
-            }
-          }
           Text(
-            text = if (selectedTab == FindYourVybeTab.LINK_UP) {
-              "Discover people, mutual connections & link requests"
-            } else {
-              "Personalized people recommendations tailored to your vybe"
-            },
-            fontSize = 11.sp,
-            color = palette.textSecondary,
+            text = "Find Your Vybe",
+            fontFamily = PlusJakartaSansFontFamily,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
           )
+          if (incomingRequests.isNotEmpty()) {
+            Surface(
+              color = palette.danger.copy(alpha = 0.14f),
+              shape = RoundedCornerShape(VybeTokens.Radius.pill)
+            ) {
+              Text(
+                text = "${incomingRequests.size} req",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.danger,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+              )
+            }
+          }
         }
-      }
 
-      TextButton(
-        onClick = { showSeeAllDialog = true },
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-        modifier = Modifier
-          .heightIn(min = 48.dp)
-          .testTag("find_your_vybe_see_all_button")
-      ) {
-        Text(
-          text = "See All",
-          fontFamily = PlusJakartaSansFontFamily,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Bold,
-          color = palette.accent
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-          contentDescription = "See all people in Find Your Vybe",
-          tint = palette.accent,
-          modifier = Modifier.size(14.dp)
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    // Segmented Tabs: "Link Up" & "Suggest"
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-      FindYourVybeTab.values().forEach { tab ->
-        val isSelected = selectedTab == tab
-        val tabTag = if (tab == FindYourVybeTab.LINK_UP) {
-          "find_your_vybe_tab_link_up"
-        } else {
-          "find_your_vybe_tab_suggest"
-        }
-        val selectedBg = palette.accent
-        val selectedFg = contrastingContentColor(selectedBg)
-        val pillTextColor by animateColorAsState(
-          targetValue = if (isSelected) selectedFg else palette.textSecondary,
-          animationSpec = tween(200),
-          label = "fyv_tab_text_${tab.name}"
-        )
-        val countBadge = if (tab == FindYourVybeTab.LINK_UP) linkUpCandidates.size else suggestCandidates.size
-
-        Box(
-          contentAlignment = Alignment.Center,
+        TextButton(
+          onClick = { showSeeAllDialog = true },
+          contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
           modifier = Modifier
-            .weight(1f)
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(VybeTokens.Radius.pill))
-            .background(if (isSelected) selectedBg else palette.elevated)
-            .clickable { selectedTab = tab }
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .testTag(tabTag)
+            .heightIn(min = 48.dp)
+            .testTag("find_your_vybe_see_all_button")
         ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+          Text(
+            text = "See All",
+            fontFamily = PlusJakartaSansFontFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textSecondary
+          )
+          Spacer(modifier = Modifier.width(3.dp))
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = "See all people in Find Your Vybe",
+            tint = palette.textSecondary,
+            modifier = Modifier.size(13.dp)
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(6.dp))
+
+      // Compact Segmented Tabs: "Link Up", "Requests", "Suggest"
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp)
+          .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+          .background(palette.elevated)
+          .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+        FindYourVybeTab.values().forEach { tab ->
+          val isSelected = selectedTab == tab
+          val tabTag = when (tab) {
+            FindYourVybeTab.LINK_UP -> "find_your_vybe_tab_link_up"
+            FindYourVybeTab.LINK_REQUESTS -> "find_your_vybe_tab_requests"
+            FindYourVybeTab.SUGGEST -> "find_your_vybe_tab_suggest"
+          }
+          val selectedBg = palette.accent
+          val selectedFg = contrastingContentColor(selectedBg)
+          val pillTextColor by animateColorAsState(
+            targetValue = if (isSelected) selectedFg else palette.textSecondary,
+            animationSpec = tween(180),
+            label = "fyv_tab_text_${tab.name}"
+          )
+          val countBadge = when (tab) {
+            FindYourVybeTab.LINK_UP -> linkUpCandidates.size
+            FindYourVybeTab.LINK_REQUESTS -> incomingRequests.size
+            FindYourVybeTab.SUGGEST -> suggestCandidates.size
+          }
+
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .weight(1f)
+              .heightIn(min = 38.dp)
+              .clip(RoundedCornerShape(VybeTokens.Radius.pill))
+              .background(if (isSelected) selectedBg else Color.Transparent)
+              .clickable { selectedTab = tab }
+              .padding(horizontal = 8.dp, vertical = 6.dp)
+              .testTag(tabTag)
           ) {
-            Icon(
-              imageVector = if (tab == FindYourVybeTab.LINK_UP) Icons.Default.Group else Icons.Default.AutoAwesome,
-              contentDescription = null,
-              tint = pillTextColor,
-              modifier = Modifier.size(15.dp)
-            )
-            Text(
-              text = tab.title,
-              fontFamily = PlusJakartaSansFontFamily,
-              fontSize = 13.sp,
-              fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-              color = pillTextColor
-            )
-            if (countBadge > 0) {
-              Surface(
-                color = if (isSelected) pillTextColor.copy(alpha = 0.16f) else palette.card,
-                shape = RoundedCornerShape(VybeTokens.Radius.pill)
-              ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+              Text(
+                text = tab.title,
+                fontFamily = PlusJakartaSansFontFamily,
+                fontSize = 12.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = pillTextColor,
+                maxLines = 1,
+                softWrap = false
+              )
+              if (countBadge > 0) {
                 Text(
                   text = "$countBadge",
                   fontSize = 10.sp,
                   fontWeight = FontWeight.Bold,
-                  color = if (isSelected) pillTextColor else palette.textSecondary,
-                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                  color = if (isSelected) pillTextColor.copy(alpha = 0.85f) else palette.textMuted,
+                  maxLines = 1
                 )
               }
             }
           }
         }
       }
-    }
 
-    Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
-    AnimatedContent(
-      targetState = selectedTab,
-      transitionSpec = {
-        val forward = targetState.ordinal > initialState.ordinal
-        val enterOffset: (Int) -> Int = { full -> if (forward) full / 4 else -full / 4 }
-        val exitOffset: (Int) -> Int = { full -> if (forward) -full / 4 else full / 4 }
-        (slideInHorizontally(tween(260, easing = FastOutSlowInEasing), enterOffset) +
-          fadeIn(tween(220)))
-          .togetherWith(
-            slideOutHorizontally(tween(220, easing = FastOutSlowInEasing), exitOffset) +
-              fadeOut(tween(180))
-          )
-      },
-      label = "find_your_vybe_tab_content"
-    ) { activeTab ->
-      when (activeTab) {
-        FindYourVybeTab.LINK_UP -> {
-          if (linkUpCandidates.isEmpty()) {
-            FindYourVybeEmptyCard(
-              title = "Discover people on VYBE",
-              subtitle = "Search creators or share a post to start linking up with new connections.",
-              actionLabel = "Explore People",
-              onActionClick = { viewModel.selectTab(MainTab.EXPLORE) },
-              palette = palette
+      AnimatedContent(
+        targetState = selectedTab,
+        transitionSpec = {
+          val forward = targetState.ordinal > initialState.ordinal
+          val enterOffset: (Int) -> Int = { full -> if (forward) full / 4 else -full / 4 }
+          val exitOffset: (Int) -> Int = { full -> if (forward) -full / 4 else full / 4 }
+          (slideInHorizontally(tween(240, easing = FastOutSlowInEasing), enterOffset) +
+            fadeIn(tween(200)))
+            .togetherWith(
+              slideOutHorizontally(tween(200, easing = FastOutSlowInEasing), exitOffset) +
+                fadeOut(tween(160))
             )
-          } else {
-            LazyRow(
-              contentPadding = PaddingValues(horizontal = 16.dp),
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-              modifier = Modifier
-                .fillMaxWidth()
-                .testTag("find_your_vybe_link_up_row")
-            ) {
-              items(linkUpCandidates.take(12), key = { "linkup_${it.user.id}" }) { item ->
-                val u = item.user
-                FindYourVybeCard(
-                  candidate = item,
-                  isSuggestMode = false,
-                  isFollowing = followingUserIds.contains(u.id),
-                  isFollowRequested = requestedFollowUserIds.contains(u.id) || u.isFollowRequestedByMe,
-                  hasIncomingRequest = incomingRequestIds.contains(u.id) || u.hasPendingFollowRequestForMe,
-                  palette = palette,
-                  onOpenProfile = { viewModel.openUserProfile(u) },
-                  onToggleFollow = { viewModel.toggleFollowUser(u.id) },
-                  onRespondRequest = { approve -> viewModel.respondToFollowRequest(u.id, approve) },
-                  onDismiss = null
-                )
-              }
-            }
-          }
-        }
-
-        FindYourVybeTab.SUGGEST -> {
-          if (suggestCandidates.isEmpty()) {
-            FindYourVybeEmptyCard(
-              title = if (dismissedSuggestionIds.isNotEmpty()) {
-                "You're all caught up on suggestions"
-              } else {
-                "Personalized suggestions appear here"
-              },
-              subtitle = if (dismissedSuggestionIds.isNotEmpty()) {
-                "Dismissed profiles stay hidden so you never see repeated suggestions."
-              } else {
-                "As more people join or share interests with you, tailored recommendations will appear."
-              },
-              actionLabel = if (dismissedSuggestionIds.isNotEmpty()) "Reset Dismissed" else "Explore People",
-              onActionClick = {
-                if (dismissedSuggestionIds.isNotEmpty()) {
-                  viewModel.restoreDismissedSuggestions()
-                } else {
-                  viewModel.selectTab(MainTab.EXPLORE)
+        },
+        label = "find_your_vybe_tab_content"
+      ) { activeTab ->
+        when (activeTab) {
+          FindYourVybeTab.LINK_UP -> {
+            if (linkUpCandidates.isEmpty()) {
+              FindYourVybeEmptyCard(
+                title = "Discover people on VYBE",
+                subtitle = "Search creators or share a post to link up.",
+                actionLabel = "Explore",
+                onActionClick = { viewModel.selectTab(MainTab.EXPLORE) },
+                palette = palette
+              )
+            } else {
+              LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("find_your_vybe_link_up_row")
+              ) {
+                items(linkUpCandidates.take(12), key = { "linkup_${it.user.id}" }) { item ->
+                  val u = item.user
+                  FindYourVybeCard(
+                    candidate = item,
+                    isSuggestMode = false,
+                    isFollowing = followingUserIds.contains(u.id),
+                    isFollowRequested = requestedFollowUserIds.contains(u.id) || u.isFollowRequestedByMe,
+                    hasIncomingRequest = incomingRequestIds.contains(u.id) || u.hasPendingFollowRequestForMe,
+                    palette = palette,
+                    onOpenProfile = { viewModel.openUserProfile(u) },
+                    onToggleFollow = { viewModel.toggleFollowUser(u.id) },
+                    onRespondRequest = { approve -> viewModel.respondToFollowRequest(u.id, approve) },
+                    onDismiss = null
+                  )
                 }
-              },
-              palette = palette
-            )
-          } else {
-            LazyRow(
-              contentPadding = PaddingValues(horizontal = 16.dp),
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-              modifier = Modifier
-                .fillMaxWidth()
-                .testTag("find_your_vybe_suggest_row")
-            ) {
-              items(suggestCandidates.take(12), key = { "suggest_${it.user.id}" }) { item ->
-                val u = item.user
-                FindYourVybeCard(
-                  candidate = item,
-                  isSuggestMode = true,
-                  isFollowing = followingUserIds.contains(u.id),
-                  isFollowRequested = requestedFollowUserIds.contains(u.id) || u.isFollowRequestedByMe,
-                  hasIncomingRequest = incomingRequestIds.contains(u.id) || u.hasPendingFollowRequestForMe,
-                  palette = palette,
-                  onOpenProfile = { viewModel.openUserProfile(u) },
-                  onToggleFollow = { viewModel.toggleFollowUser(u.id) },
-                  onRespondRequest = { approve -> viewModel.respondToFollowRequest(u.id, approve) },
-                  onDismiss = { viewModel.dismissSuggestedUser(u.id) }
-                )
+              }
+            }
+          }
+
+          FindYourVybeTab.LINK_REQUESTS -> {
+            if (incomingRequests.isEmpty()) {
+              FindYourVybeEmptyCard(
+                title = "No pending link requests",
+                subtitle = "Incoming requests to connect with your VYBE will appear here.",
+                actionLabel = "Explore",
+                onActionClick = { viewModel.selectTab(MainTab.EXPLORE) },
+                palette = palette
+              )
+            } else {
+              LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("find_your_vybe_requests_row")
+              ) {
+                items(incomingRequests, key = { "req_${it.user.id}" }) { item ->
+                  val u = item.user
+                  FindYourVybeCard(
+                    candidate = item,
+                    isSuggestMode = false,
+                    isFollowing = followingUserIds.contains(u.id),
+                    isFollowRequested = requestedFollowUserIds.contains(u.id) || u.isFollowRequestedByMe,
+                    hasIncomingRequest = true,
+                    palette = palette,
+                    onOpenProfile = { viewModel.openUserProfile(u) },
+                    onToggleFollow = { viewModel.toggleFollowUser(u.id) },
+                    onRespondRequest = { approve -> viewModel.respondToFollowRequest(u.id, approve) },
+                    onDismiss = null
+                  )
+                }
+              }
+            }
+          }
+
+          FindYourVybeTab.SUGGEST -> {
+            if (suggestCandidates.isEmpty()) {
+              FindYourVybeEmptyCard(
+                title = if (dismissedSuggestionIds.isNotEmpty()) {
+                  "You're all caught up"
+                } else {
+                  "Suggestions appear here"
+                },
+                subtitle = if (dismissedSuggestionIds.isNotEmpty()) {
+                  "Dismissed profiles remain hidden."
+                } else {
+                  "Personalized picks based on your network."
+                },
+                actionLabel = if (dismissedSuggestionIds.isNotEmpty()) "Reset" else "Explore",
+                onActionClick = {
+                  if (dismissedSuggestionIds.isNotEmpty()) {
+                    viewModel.restoreDismissedSuggestions()
+                  } else {
+                    viewModel.selectTab(MainTab.EXPLORE)
+                  }
+                },
+                palette = palette
+              )
+            } else {
+              LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("find_your_vybe_suggest_row")
+              ) {
+                items(suggestCandidates.take(12), key = { "suggest_${it.user.id}" }) { item ->
+                  val u = item.user
+                  FindYourVybeCard(
+                    candidate = item,
+                    isSuggestMode = true,
+                    isFollowing = followingUserIds.contains(u.id),
+                    isFollowRequested = requestedFollowUserIds.contains(u.id) || u.isFollowRequestedByMe,
+                    hasIncomingRequest = incomingRequestIds.contains(u.id) || u.hasPendingFollowRequestForMe,
+                    palette = palette,
+                    onOpenProfile = { viewModel.openUserProfile(u) },
+                    onToggleFollow = { viewModel.toggleFollowUser(u.id) },
+                    onRespondRequest = { approve -> viewModel.respondToFollowRequest(u.id, approve) },
+                    onDismiss = { viewModel.dismissSuggestedUser(u.id) }
+                  )
+                }
               }
             }
           }
         }
       }
-    }
     }
     HorizontalDivider(thickness = 0.6.dp, color = palette.border)
   }
@@ -550,6 +557,7 @@ fun FindYourVybeSection(
     FindYourVybeSeeAllDialog(
       initialTab = selectedTab,
       linkUpCandidates = linkUpCandidates,
+      incomingRequests = incomingRequests,
       suggestCandidates = suggestCandidates,
       followingUserIds = followingUserIds,
       requestedFollowUserIds = requestedFollowUserIds,
@@ -584,12 +592,12 @@ private fun FindYourVybeCard(
   val user = candidate.user
 
   Surface(
-    color = palette.elevated,
-    shape = RoundedCornerShape(VybeTokens.Radius.lg),
-    border = BorderStroke(1.dp, palette.border),
+    color = palette.card,
+    shape = RoundedCornerShape(VybeTokens.Radius.md),
+    border = BorderStroke(0.8.dp, palette.border),
     modifier = Modifier
-      .width(208.dp)
-      .clip(RoundedCornerShape(VybeTokens.Radius.lg))
+      .width(156.dp)
+      .clip(RoundedCornerShape(VybeTokens.Radius.md))
       .clickable { onOpenProfile() }
       .testTag("find_your_vybe_card_${user.id}")
   ) {
@@ -602,37 +610,29 @@ private fun FindYourVybeCard(
             .size(48.dp)
             .testTag("find_your_vybe_dismiss_${user.id}")
         ) {
-          Box(
-            modifier = Modifier
-              .size(26.dp)
-              .clip(CircleShape)
-              .background(palette.card),
-            contentAlignment = Alignment.Center
-          ) {
-            Icon(
-              imageVector = Icons.Default.Close,
-              contentDescription = "Dismiss ${user.displayName}",
-              tint = palette.textSecondary,
-              modifier = Modifier.size(14.dp)
-            )
-          }
+          Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = "Dismiss ${user.displayName}",
+            tint = palette.textMuted,
+            modifier = Modifier.size(14.dp)
+          )
         }
       }
 
       Column(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 14.dp, vertical = 14.dp),
+          .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
       ) {
         VybeAvatar(
           user = user,
-          size = 60.dp,
+          size = 48.dp,
           showPulseDot = true,
           onClick = onOpenProfile
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
           verticalAlignment = Alignment.CenterVertically,
@@ -642,21 +642,21 @@ private fun FindYourVybeCard(
           Text(
             text = user.displayName.ifBlank { user.username },
             fontFamily = PlusJakartaSansFontFamily,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
           )
-          VerificationBadge(user = user, iconSize = 15.dp)
+          VerificationBadge(user = user, iconSize = 14.dp)
           if (user.isPrivate) {
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(3.dp))
             Icon(
               imageVector = Icons.Default.Lock,
               contentDescription = "Private account",
               tint = palette.textSecondary,
-              modifier = Modifier.size(12.dp)
+              modifier = Modifier.size(11.dp)
             )
           }
         }
@@ -665,54 +665,30 @@ private fun FindYourVybeCard(
           text = "@${user.username}",
           fontSize = 11.sp,
           fontWeight = FontWeight.Medium,
-          color = palette.accent,
+          color = palette.textSecondary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-          text = user.bio.trim().ifBlank {
-            if (user.isPrivate) "Private VYBE profile" else "On VYBE • Tap to view profile"
-          },
-          fontSize = 11.sp,
-          lineHeight = 15.sp,
-          color = palette.textSecondary,
+          text = candidate.discoveryReason,
+          fontSize = 10.sp,
+          fontWeight = FontWeight.Medium,
+          color = palette.textMuted,
           textAlign = TextAlign.Center,
-          maxLines = 2,
-          minLines = 2,
+          maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Surface(
-          color = if (candidate.mutualUsers.isNotEmpty()) palette.accent.copy(alpha = 0.14f) else palette.card,
-          shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          border = BorderStroke(
-            1.dp,
-            if (candidate.mutualUsers.isNotEmpty()) palette.accent.copy(alpha = 0.35f) else palette.border
-          )
-        ) {
-          Text(
-            text = candidate.discoveryReason,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (candidate.mutualUsers.isNotEmpty()) palette.accent else palette.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-          )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
         if (hasIncomingRequest) {
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
           ) {
             val acceptContent = contrastingContentColor(palette.accent)
             Button(
@@ -722,26 +698,29 @@ private fun FindYourVybeCard(
                 contentColor = acceptContent
               ),
               shape = RoundedCornerShape(VybeTokens.Radius.pill),
-              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
               modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 48.dp)
                 .testTag("find_your_vybe_accept_${user.id}")
             ) {
-              Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = acceptContent)
-              Spacer(modifier = Modifier.width(4.dp))
-              Text("Accept", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = acceptContent)
+              Text("Accept", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = acceptContent, maxLines = 1)
             }
             OutlinedButton(
               onClick = { onRespondRequest(false) },
-              border = BorderStroke(1.dp, palette.border),
-              shape = RoundedCornerShape(VybeTokens.Radius.md),
-              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+              border = BorderStroke(0.8.dp, palette.border),
+              shape = RoundedCornerShape(VybeTokens.Radius.pill),
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
               modifier = Modifier
                 .heightIn(min = 48.dp)
                 .testTag("find_your_vybe_decline_${user.id}")
             ) {
-              Text("Decline", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+              Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Decline ${user.displayName}",
+                tint = palette.textSecondary,
+                modifier = Modifier.size(14.dp)
+              )
             }
           }
         } else {
@@ -823,6 +802,7 @@ private fun FindYourVybeEmptyCard(
 private fun FindYourVybeSeeAllDialog(
   initialTab: FindYourVybeTab,
   linkUpCandidates: List<VybeDiscoveryCandidate>,
+  incomingRequests: List<VybeDiscoveryCandidate>,
   suggestCandidates: List<VybeDiscoveryCandidate>,
   followingUserIds: Set<String>,
   requestedFollowUserIds: Set<String>,
@@ -852,7 +832,7 @@ private fun FindYourVybeSeeAllDialog(
       topBar = {
         VybeSubScreenTopBar(
           title = "Find Your Vybe",
-          subtitle = "Link Up & Personalized Suggestions",
+          subtitle = "Link Up, Requests & Suggestions",
           onBackClick = onClose,
           backTestTag = "find_your_vybe_see_all_back",
           actions = {
@@ -918,9 +898,10 @@ private fun FindYourVybeSeeAllDialog(
                   Text(
                     text = tab.title,
                     fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) contrastingContentColor(palette.accent) else palette.textSecondary
+                    color = if (selected) contrastingContentColor(palette.accent) else palette.textSecondary,
+                    maxLines = 1
                   )
                 }
               }
@@ -930,7 +911,11 @@ private fun FindYourVybeSeeAllDialog(
 
         HorizontalDivider(thickness = 0.8.dp, color = palette.border)
 
-        val rawList = if (activeTab == FindYourVybeTab.LINK_UP) linkUpCandidates else suggestCandidates
+        val rawList = when (activeTab) {
+          FindYourVybeTab.LINK_UP -> linkUpCandidates
+          FindYourVybeTab.LINK_REQUESTS -> incomingRequests
+          FindYourVybeTab.SUGGEST -> suggestCandidates
+        }
         val cleanQuery = filterQuery.trim().lowercase()
         val displayedList = remember(rawList, cleanQuery) {
           if (cleanQuery.isBlank()) rawList

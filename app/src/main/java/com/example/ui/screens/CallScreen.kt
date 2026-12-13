@@ -189,7 +189,7 @@ fun CallScreen(viewModel: VybeViewModel) {
           .padding(top = 84.dp, end = 16.dp)
           .size(width = 112.dp, height = 158.dp)
           .clip(RoundedCornerShape(VybeTokens.Radius.lg))
-          .border(1.5.dp, VybeSocialVioletBright.copy(alpha = 0.85f), RoundedCornerShape(VybeTokens.Radius.lg))
+          .border(1.5.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(VybeTokens.Radius.lg))
           .background(ObsidianSurface)
       } else {
         Modifier.fillMaxSize()
@@ -235,7 +235,7 @@ fun CallScreen(viewModel: VybeViewModel) {
             Icon(
               imageVector = if (call.isVideo) Icons.Default.Videocam else Icons.Default.Call,
               contentDescription = null,
-              tint = VybeSocialVioletBright,
+              tint = Color.White,
               modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -332,7 +332,7 @@ fun CallScreen(viewModel: VybeViewModel) {
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
               ) {
-                Text("Grant", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = VybeSocialVioletBright)
+                Text("Grant", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
               }
             }
           }
@@ -346,7 +346,7 @@ fun CallScreen(viewModel: VybeViewModel) {
         Surface(
           color = ObsidianSurface.copy(alpha = 0.85f),
           shape = RoundedCornerShape(VybeTokens.Radius.lg),
-          border = BorderStroke(1.dp, VybeSocialVioletBright.copy(alpha = 0.45f)),
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
           modifier = Modifier.padding(16.dp)
         ) {
           Row(
@@ -388,8 +388,8 @@ fun CallScreen(viewModel: VybeViewModel) {
             modifier = Modifier
               .size(124.dp)
               .clip(CircleShape)
-              .background(VybeSocialViolet.copy(alpha = 0.22f))
-              .border(1.5.dp, VybeSocialVioletBright.copy(alpha = 0.4f), CircleShape),
+              .background(ObsidianElevated)
+              .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center
           ) {
             VybeAvatar(user = call.peerUser, size = 102.dp)
@@ -503,13 +503,13 @@ fun CallScreen(viewModel: VybeViewModel) {
               modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(if (call.isSpeakerOn) VybeSocialViolet else ObsidianElevated)
+                .background(if (call.isSpeakerOn) Color.White else ObsidianElevated)
                 .testTag("call_speaker_button")
             ) {
               Icon(
                 imageVector = if (call.isSpeakerOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.Default.PhoneInTalk,
                 contentDescription = if (call.isSpeakerOn) "Speaker On" else "Earpiece",
-                tint = Color.White
+                tint = if (call.isSpeakerOn) Color.Black else Color.White
               )
             }
 
