@@ -2345,6 +2345,19 @@ export async function markNotificationReadInSupabase(notificationId: string): Pr
   }
 }
 
+export async function markAllNotificationsReadInSupabase(userId: string): Promise<void> {
+  if (!UUID_REGEX.test(userId)) return;
+  try {
+    await authedFetch(`${SUPABASE_URL}/rest/v1/notifications?recipient_id=eq.${encodeURIComponent(userId)}&is_read=eq.false`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_read: true })
+    });
+  } catch {
+    // ignore
+  }
+}
+
+
 export async function fetchLiveCommunities(currentUserId?: string): Promise<Community[]> {
   try {
     const hdrs = await getOptionalRestHeaders(false);

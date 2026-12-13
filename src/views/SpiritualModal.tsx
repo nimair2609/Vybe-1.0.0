@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Feather, X, Wind, Volume2, Plus, Check } from 'lucide-react';
+import { Feather, X, Check } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
 
 export const SpiritualModal: React.FC = () => {
@@ -35,51 +35,64 @@ export const SpiritualModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-fade-in">
-      <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#0a0f1d] border border-[#262E4A] rounded-3xl shadow-2xl p-6 text-white no-scrollbar space-y-6">
-        
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+      onClick={closeModal}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Spiritual Sanctuary and Breath"
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl shadow-2xl p-6 text-[var(--vybe-text)] no-scrollbar space-y-6"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#262E4A]">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--vybe-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[#2DD4BF]/10 text-[#2DD4BF] border border-[#2DD4BF]/30">
+            <div className="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/30">
               <Feather className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold brand-font text-white">Spiritual Sanctuary & Breath</h2>
-              <p className="text-xs text-gray-400">Box breathing, mindful reflections & intentions</p>
+              <h2 className="text-base font-bold brand-font text-[var(--vybe-text)]">Spiritual Sanctuary & Breath</h2>
+              <p className="text-xs text-[var(--vybe-text-secondary)]">Box breathing, mindful reflections & intentions</p>
             </div>
           </div>
-          <button onClick={closeModal} className="p-2 text-gray-400 hover:text-white rounded-lg">
+          <button
+            type="button"
+            onClick={closeModal}
+            aria-label="Close"
+            className="p-2 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] rounded-full transition-colors cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* 4-4-4-4 Box Breathing Orb Visualizer */}
-        <div className="p-6 rounded-2xl bg-[#060714] border border-[#262E4A] text-center space-y-4 relative overflow-hidden">
+        <div className="p-6 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-center space-y-4 relative overflow-hidden">
           <div className="flex items-center justify-center py-6">
             <div className="relative flex items-center justify-center">
-              {/* Outer pulsing ring */}
-              <div className={`w-36 h-36 rounded-full transition-all duration-1000 flex items-center justify-center ${
-                phase === 'Inhale Peace' 
-                  ? 'scale-125 bg-gradient-to-tr from-[#00C6FF]/30 to-[#2DD4BF]/40 ring-8 ring-[#2DD4BF]/30'
-                  : phase === 'Hold Stillness'
-                    ? 'scale-125 bg-gradient-to-tr from-[#8B5CF6]/30 to-[#00C6FF]/40 ring-8 ring-[#8B5CF6]/30'
-                    : phase === 'Release Tension'
-                      ? 'scale-90 bg-gradient-to-tr from-[#2DD4BF]/20 to-[#060714] ring-4 ring-[#2DD4BF]/20'
-                      : 'scale-90 bg-gradient-to-tr from-[#1A1F36] to-[#060714] ring-2 ring-white/10'
-              }`}>
-                {/* Core counter */}
+              <div
+                className={`w-36 h-36 rounded-full transition-all duration-1000 flex items-center justify-center ${
+                  phase === 'Inhale Peace'
+                    ? 'scale-125 bg-teal-500/20 ring-8 ring-teal-500/25'
+                    : phase === 'Hold Stillness'
+                      ? 'scale-125 bg-[var(--vybe-active-violet)]/20 ring-8 ring-[var(--vybe-active-violet)]/25'
+                      : phase === 'Release Tension'
+                        ? 'scale-90 bg-teal-500/10 ring-4 ring-teal-500/15'
+                        : 'scale-90 bg-[var(--vybe-surface)] ring-2 ring-[var(--vybe-border)]'
+                }`}
+              >
                 <div className="flex flex-col items-center">
-                  <span className="text-3xl font-black font-mono text-white">{secondsLeft}</span>
-                  <span className="text-[10px] tracking-wider text-gray-300 uppercase font-semibold">Seconds</span>
+                  <span className="text-3xl font-black font-mono text-[var(--vybe-text)]">{secondsLeft}</span>
+                  <span className="text-[10px] tracking-wider text-[var(--vybe-text-secondary)] uppercase font-semibold">Seconds</span>
                 </div>
               </div>
             </div>
           </div>
 
           <div>
-            <h3 className="text-base font-bold text-[#2DD4BF] tracking-wide">{phase}</h3>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <h3 className="text-base font-bold text-teal-400 tracking-wide">{phase}</h3>
+            <p className="text-xs text-[var(--vybe-text-secondary)] mt-0.5">
               Follow the rhythmic 4-4-4-4 breath to reset your nervous system
             </p>
           </div>
@@ -87,14 +100,14 @@ export const SpiritualModal: React.FC = () => {
 
         {/* Daily Reflection Quote */}
         {reflections[0] && (
-          <div className="p-5 rounded-2xl bg-[#101322] border border-[#262E4A] space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFB703]">
-              Daily Reflection • {reflections[0].theme}
+          <div className="p-5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] space-y-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+              Daily Reflection · {reflections[0].theme}
             </span>
-            <p className="text-xs text-gray-100 italic leading-relaxed">
+            <p className="text-xs text-[var(--vybe-text)] italic leading-relaxed">
               "{reflections[0].quote}"
             </p>
-            <p className="text-[11px] text-gray-400 font-semibold text-right">
+            <p className="text-[11px] text-[var(--vybe-text-secondary)] font-semibold text-right">
               — {reflections[0].traditionOrAuthor}
             </p>
           </div>
@@ -102,21 +115,21 @@ export const SpiritualModal: React.FC = () => {
 
         {/* Intentions & Gratitude Tracker */}
         <div className="space-y-3">
-          <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+          <h4 className="text-xs font-bold text-[var(--vybe-text-secondary)] uppercase tracking-wider">
             Daily Intentions & Gratitude
           </h4>
 
           <form onSubmit={handleAdd} className="flex gap-2">
-            <input 
+            <input
               type="text"
               value={newIntentionInput}
               onChange={(e) => setNewIntentionInput(e.target.value)}
               placeholder="Set a mindful intention for today..."
-              className="flex-1 px-3.5 py-2 rounded-xl bg-[#060714] border border-[#262E4A] text-xs text-white focus:outline-none focus:border-[#2DD4BF]"
+              className="flex-1 px-3.5 py-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-xs text-[var(--vybe-text)] focus:outline-none focus:border-teal-400 placeholder:text-[var(--vybe-text-muted)]"
             />
             <button
               type="submit"
-              className="px-3.5 py-2 rounded-xl bg-[#2DD4BF] text-[#060714] font-bold text-xs"
+              className="px-4 py-2 rounded-xl bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold text-xs cursor-pointer"
             >
               Add
             </button>
@@ -124,27 +137,28 @@ export const SpiritualModal: React.FC = () => {
 
           <div className="space-y-2">
             {intentions.map(item => (
-              <div 
+              <div
                 key={item.id}
                 onClick={() => toggleIntention(item.id)}
-                className="flex items-center gap-3 p-3 rounded-xl bg-[#101322] border border-[#262E4A] cursor-pointer hover:border-[#2DD4BF]/50 transition-colors"
+                className="flex items-center gap-3 p-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] cursor-pointer hover:border-[var(--vybe-text-secondary)] transition-colors"
               >
-                <div className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all ${
-                  item.isFulfilled 
-                    ? 'bg-[#2DD4BF] border-[#2DD4BF] text-[#060714]' 
-                    : 'border-gray-500 bg-[#060714]'
-                }`}>
+                <div
+                  className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all ${
+                    item.isFulfilled
+                      ? 'bg-teal-400 border-teal-400 text-black'
+                      : 'border-[var(--vybe-border)] bg-[var(--vybe-surface)]'
+                  }`}
+                >
                   {item.isFulfilled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 </div>
-                <span className={`text-xs flex-1 ${item.isFulfilled ? 'line-through text-gray-400' : 'text-gray-200 font-medium'}`}>
+                <span className={`text-xs flex-1 ${item.isFulfilled ? 'line-through text-[var(--vybe-text-muted)]' : 'text-[var(--vybe-text)] font-medium'}`}>
                   {item.text}
                 </span>
-                <span className="text-[10px] text-gray-500">{item.timestamp}</span>
+                <span className="text-[10px] text-[var(--vybe-text-muted)]">{item.timestamp}</span>
               </div>
             ))}
           </div>
         </div>
-
       </div>
     </div>
   );

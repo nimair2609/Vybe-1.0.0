@@ -66,6 +66,7 @@ import {
   signChatMediaUrlIfNeeded,
   fetchLiveNotifications,
   markNotificationReadInSupabase,
+  markAllNotificationsReadInSupabase,
   fetchLiveCommunities,
   toggleJoinCommunityInSupabase,
   fetchLiveUnloadRooms,
@@ -341,6 +342,7 @@ interface VybeContextType {
   // Notifications
   notifications: NotificationItem[];
   markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
 
   // Calls
   callState: CallState;
@@ -2551,6 +2553,13 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     markNotificationReadInSupabase(id);
   };
 
+  const markAllNotificationsRead = () => {
+    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    if (currentUser?.id) {
+      markAllNotificationsReadInSupabase(currentUser.id);
+    }
+  };
+
   // Calls & Audio
   const startCall = (peerUser: User, isVideo: boolean) => {
     if (!requireAuth('Sign in to start a call.')) return;
@@ -2750,6 +2759,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshConversations,
         notifications,
         markNotificationRead,
+        markAllNotificationsRead,
         callState,
         startCall,
         acceptCall,

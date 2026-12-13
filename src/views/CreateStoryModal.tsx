@@ -246,19 +246,19 @@ export const CreateStoryModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col bg-[#101322] border border-[#262E4A] rounded-3xl shadow-2xl overflow-hidden text-white">
+      <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl shadow-2xl overflow-hidden text-[var(--vybe-text)]">
         {/* Top Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#262E4A] shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--vybe-border)] shrink-0">
           <button
             type="button"
             onClick={closeModal}
             aria-label="Close story creator"
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white"
+            className="p-1.5 rounded-lg text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]"
           >
             <X className="w-5 h-5" />
           </button>
-          <h3 className="font-bold text-sm text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#D946EF]" />
+          <h3 className="font-bold text-sm text-[var(--vybe-text)] flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[var(--vybe-active-violet)]" />
             Create Story
           </h3>
           <div className="w-8" />
@@ -267,7 +267,7 @@ export const CreateStoryModal: React.FC = () => {
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5 no-scrollbar">
           {/* Mode Switcher */}
-          <div className="grid grid-cols-3 gap-1.5 bg-[#060714] p-1 rounded-xl border border-[#262E4A]">
+          <div className="grid grid-cols-3 gap-1.5 bg-[var(--vybe-elevated)] p-1 rounded-xl border border-[var(--vybe-border)]">
             {([
               { id: 'PHOTO', label: 'Photo', icon: ImageIcon },
               { id: 'VIDEO', label: 'Video', icon: Video },
@@ -286,8 +286,8 @@ export const CreateStoryModal: React.FC = () => {
                   }}
                   className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
                     active
-                      ? 'bg-gradient-to-r from-[#8B5CF6] to-[#00C6FF] text-white keep-white shadow'
-                      : 'text-gray-400 hover:text-white'
+                      ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] shadow'
+                      : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
                   }`}
                 >
                   <IconComp className="w-3.5 h-3.5" />
@@ -300,7 +300,7 @@ export const CreateStoryModal: React.FC = () => {
           {/* Live Story Preview Stage */}
           <div
             className={`relative h-60 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xl transition-all ${
-              mode === 'TEXT' ? `bg-gradient-to-tr ${selectedBg} p-5` : 'bg-[#060714] border border-[#262E4A]'
+              mode === 'TEXT' ? `bg-gradient-to-tr ${selectedBg} p-5` : 'bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]'
             }`}
           >
             {mode === 'TEXT' ? (
@@ -413,10 +413,10 @@ export const CreateStoryModal: React.FC = () => {
 
           {/* Stories 2.0 Transform & Crop Controls (Photo/Video) */}
           {mode !== 'TEXT' && mediaPreviewUrl && (
-            <div className="p-3 rounded-2xl bg-[#0B0E1D] border border-[#262E4A] space-y-2.5">
+            <div className="p-3 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] space-y-2.5">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className="text-[11px] font-bold text-gray-300 flex items-center gap-1.5">
-                  <Crop className="w-3.5 h-3.5 text-[#00C6FF]" /> Frame & Transform
+                <span className="text-[11px] font-bold text-[var(--vybe-text-secondary)] flex items-center gap-1.5">
+                  <Crop className="w-3.5 h-3.5 text-[var(--vybe-active-violet)]" /> Frame & Transform
                 </span>
                 <div className="flex items-center gap-1">
                   {(['9:16', '4:5', '1:1'] as AspectPreset[]).map(preset => (
@@ -425,7 +425,9 @@ export const CreateStoryModal: React.FC = () => {
                       type="button"
                       onClick={() => setAspectPreset(preset)}
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        aspectPreset === preset ? 'bg-[#8B5CF6] text-white' : 'bg-[#1A1F36] text-gray-400'
+                        aspectPreset === preset
+                          ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
+                          : 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                       }`}
                     >
                       {preset}
@@ -434,15 +436,15 @@ export const CreateStoryModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setRotationDeg(prev => (prev + 90) % 360)}
-                    className="px-2 py-0.5 rounded bg-[#1A1F36] text-gray-200 text-[10px] font-bold inline-flex items-center gap-1"
+                    className="px-2 py-0.5 rounded bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] text-[10px] font-bold inline-flex items-center gap-1"
                   >
                     <RotateCw className="w-3 h-3" /> {rotationDeg}°
                   </button>
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-[11px] text-gray-300">
-                <ZoomIn className="w-3.5 h-3.5 text-[#8B5CF6] shrink-0" />
+              <label className="flex items-center gap-2 text-[11px] text-[var(--vybe-text-secondary)]">
+                <ZoomIn className="w-3.5 h-3.5 text-[var(--vybe-active-violet)] shrink-0" />
                 <span className="w-10">Zoom</span>
                 <input
                   type="range"
@@ -451,15 +453,15 @@ export const CreateStoryModal: React.FC = () => {
                   step={0.05}
                   value={scale}
                   onChange={e => setScale(Number(e.target.value))}
-                  className="flex-1 accent-[#8B5CF6]"
+                  className="flex-1 accent-[var(--vybe-accent)]"
                 />
                 <span className="w-9 text-right font-mono">{scale.toFixed(1)}x</span>
               </label>
 
               {mode === 'VIDEO' && (
-                <div className="space-y-1.5 pt-1 border-t border-[#262E4A]">
-                  <span className="text-[11px] font-bold text-gray-300 flex items-center gap-1.5">
-                    <Scissors className="w-3.5 h-3.5 text-[#D946EF]" /> Trim ({(trimStartMs / 1000).toFixed(1)}s – {(trimEndMs / 1000).toFixed(1)}s)
+                <div className="space-y-1.5 pt-1 border-t border-[var(--vybe-border)]">
+                  <span className="text-[11px] font-bold text-[var(--vybe-text-secondary)] flex items-center gap-1.5">
+                    <Scissors className="w-3.5 h-3.5 text-[var(--vybe-active-violet)]" /> Trim ({(trimStartMs / 1000).toFixed(1)}s – {(trimEndMs / 1000).toFixed(1)}s)
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -469,7 +471,7 @@ export const CreateStoryModal: React.FC = () => {
                       step={250}
                       value={trimStartMs}
                       onChange={e => setTrimStartMs(Number(e.target.value))}
-                      className="accent-[#00C6FF]"
+                      className="accent-[var(--vybe-accent)]"
                     />
                     <input
                       type="range"
@@ -478,7 +480,7 @@ export const CreateStoryModal: React.FC = () => {
                       step={250}
                       value={trimEndMs}
                       onChange={e => setTrimEndMs(Number(e.target.value))}
-                      className="accent-[#D946EF]"
+                      className="accent-[var(--vybe-active-violet)]"
                     />
                   </div>
                 </div>
@@ -487,13 +489,13 @@ export const CreateStoryModal: React.FC = () => {
           )}
 
           {/* Text / Sticker Overlays */}
-          <div className="p-3 rounded-2xl bg-[#0B0E1D] border border-[#262E4A] space-y-2">
+          <div className="p-3 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-gray-300">Stickers & Text Overlays</span>
+              <span className="text-[11px] font-bold text-[var(--vybe-text-secondary)]">Stickers & Text Overlays</span>
               <select
                 value={overlayDraftPos}
                 onChange={e => setOverlayDraftPos(e.target.value as any)}
-                className="bg-[#1A1F36] border border-[#262E4A] rounded px-2 py-0.5 text-[10px] text-white"
+                className="bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded px-2 py-0.5 text-[10px] text-[var(--vybe-text)]"
               >
                 <option value="TOP">Top</option>
                 <option value="CENTER">Center</option>
@@ -513,13 +515,13 @@ export const CreateStoryModal: React.FC = () => {
                 value={overlayDraftText}
                 onChange={e => setOverlayDraftText(e.target.value)}
                 placeholder="Add floating sticker or text..."
-                className="flex-1 px-2.5 py-1.5 bg-[#060714] border border-[#262E4A] rounded-lg text-xs text-white focus:outline-none"
+                className="flex-1 px-2.5 py-1.5 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-lg text-xs text-[var(--vybe-text)] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleAddOverlay}
                 disabled={!overlayDraftText.trim()}
-                className="p-1.5 rounded-lg bg-[#8B5CF6] text-white disabled:opacity-40"
+                className="p-1.5 rounded-lg bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40 cursor-pointer"
                 aria-label="Add overlay"
               >
                 <Plus className="w-4 h-4" />
@@ -530,14 +532,14 @@ export const CreateStoryModal: React.FC = () => {
                 {overlays.map(ov => (
                   <span
                     key={ov.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1A1F36] text-[10px] text-white"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[10px] text-[var(--vybe-text)]"
                   >
                     <span>{ov.text}</span>
                     <button
                       type="button"
                       onClick={() => setOverlays(prev => prev.filter(item => item.id !== ov.id))}
                       aria-label="Remove overlay"
-                      className="text-gray-400 hover:text-red-400"
+                      className="text-[var(--vybe-text-secondary)] hover:text-red-400"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -548,16 +550,16 @@ export const CreateStoryModal: React.FC = () => {
           </div>
 
           {/* Live Audio Catalog & Volume Mix */}
-          <div className="p-3 rounded-2xl bg-[#0B0E1D] border border-[#262E4A] space-y-2">
+          <div className="p-3 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-gray-300 flex items-center gap-1.5">
-                <Music className="w-3.5 h-3.5 text-[#00C6FF]" /> VYBE Audio Catalog
+              <span className="text-[11px] font-bold text-[var(--vybe-text-secondary)] flex items-center gap-1.5">
+                <Music className="w-3.5 h-3.5 text-[var(--vybe-active-violet)]" /> VYBE Audio Catalog
               </span>
               {selectedTrack && (selectedTrack.streamUrl || selectedTrack.audioUrl) && (
                 <button
                   type="button"
                   onClick={() => toggleTrackPreview(selectedTrack.id, selectedTrack.streamUrl || selectedTrack.audioUrl)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1A1F36] text-[10px] font-bold text-[#00C6FF]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[10px] font-bold text-[var(--vybe-active-violet)]"
                 >
                   {previewPlayingId === selectedTrack.id ? <Square className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
                   <span>{previewPlayingId === selectedTrack.id ? 'Stop' : 'Preview'}</span>
@@ -568,7 +570,7 @@ export const CreateStoryModal: React.FC = () => {
             <select
               value={selectedAudioId}
               onChange={e => setSelectedAudioId(e.target.value)}
-              className="w-full bg-[#060714] border border-[#262E4A] rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+              className="w-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-lg px-2.5 py-2 text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)]"
             >
               <option value="">No background track</option>
               {audioTracks.map(track => (
@@ -579,16 +581,16 @@ export const CreateStoryModal: React.FC = () => {
             </select>
 
             {audioTracks.length === 0 && (
-              <p className="text-[10px] text-gray-400">
+              <p className="text-[10px] text-[var(--vybe-text-secondary)]">
                 No audio tracks published yet in Supabase catalog. Admins can add tracks in Super Admin.
               </p>
             )}
 
             {(selectedTrack || mode === 'VIDEO') && (
-              <div className="space-y-1.5 pt-1 border-t border-[#262E4A]">
+              <div className="space-y-1.5 pt-1 border-t border-[var(--vybe-border)]">
                 {selectedTrack && (
-                  <label className="flex items-center gap-2 text-[10px] text-gray-300">
-                    <Volume2 className="w-3.5 h-3.5 text-[#00C6FF] shrink-0" />
+                  <label className="flex items-center gap-2 text-[10px] text-[var(--vybe-text-secondary)]">
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--vybe-active-violet)] shrink-0" />
                     <span className="w-16">Track Vol</span>
                     <input
                       type="range"
@@ -596,14 +598,14 @@ export const CreateStoryModal: React.FC = () => {
                       max={100}
                       value={audioVolume}
                       onChange={e => setAudioVolume(Number(e.target.value))}
-                      className="flex-1 accent-[#00C6FF]"
+                      className="flex-1 accent-[var(--vybe-accent)]"
                     />
                     <span className="w-8 text-right">{audioVolume}%</span>
                   </label>
                 )}
                 {mode === 'VIDEO' && (
-                  <label className="flex items-center gap-2 text-[10px] text-gray-300">
-                    <Volume2 className="w-3.5 h-3.5 text-[#8B5CF6] shrink-0" />
+                  <label className="flex items-center gap-2 text-[10px] text-[var(--vybe-text-secondary)]">
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--vybe-active-violet)] shrink-0" />
                     <span className="w-16">Video Vol</span>
                     <input
                       type="range"
@@ -611,7 +613,7 @@ export const CreateStoryModal: React.FC = () => {
                       max={100}
                       value={storyVolume}
                       onChange={e => setStoryVolume(Number(e.target.value))}
-                      className="flex-1 accent-[#8B5CF6]"
+                      className="flex-1 accent-[var(--vybe-active-violet)]"
                     />
                     <span className="w-8 text-right">{storyVolume}%</span>
                   </label>
@@ -642,15 +644,15 @@ export const CreateStoryModal: React.FC = () => {
               setValidationError(null);
             }}
             placeholder={mode === 'TEXT' ? 'Share a quick thought or question...' : 'Add an optional caption...'}
-            className="w-full px-3.5 py-2.5 bg-[#060714] border border-[#262E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+            className="w-full px-3.5 py-2.5 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)]"
           />
 
-          <div className="flex items-center justify-between text-xs text-gray-300">
+          <div className="flex items-center justify-between text-xs text-[var(--vybe-text-secondary)]">
             <span>Default Audience:</span>
             <select
               value={audience}
               onChange={(e) => setAudience(e.target.value as any)}
-              className="bg-[#060714] border border-[#262E4A] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
+              className="bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--vybe-text)] focus:outline-none"
             >
               <option value="Public">Public</option>
               <option value="LINKUPS">LINKUPS</option>
@@ -661,13 +663,13 @@ export const CreateStoryModal: React.FC = () => {
 
         {/* Bottom Action Bar */}
         <div
-          className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-[#0B0E1D] border-t border-[#262E4A] grid grid-cols-2 gap-2.5"
+          className="shrink-0 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-[var(--vybe-surface)] border-t border-[var(--vybe-border)] grid grid-cols-2 gap-2.5"
         >
           <button
             type="button"
             disabled={!canSubmit}
             onClick={() => publishWithAudience('VYBE Matches')}
-            className="min-h-[48px] px-3.5 rounded-2xl bg-[#171717] hover:bg-[#202020] border border-[#292929] disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-2 transition-all shadow-sm"
+            className="min-h-[48px] px-3.5 rounded-2xl bg-[var(--vybe-elevated)] hover:bg-[var(--vybe-border)] border border-[var(--vybe-border)] disabled:opacity-40 text-xs font-bold text-[var(--vybe-text)] flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
           >
             <Users className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="truncate">Matches (1)</span>
@@ -677,7 +679,7 @@ export const CreateStoryModal: React.FC = () => {
             type="button"
             disabled={!canSubmit}
             onClick={() => publishWithAudience(audience)}
-            className="min-h-[48px] px-3.5 rounded-2xl bg-gradient-to-r from-[#00C6FF] via-[#2563EB] to-[#9333EA] disabled:opacity-40 text-white keep-white font-extrabold text-xs shadow-xl flex items-center justify-center gap-2 transition-all hover:opacity-95"
+            className="min-h-[48px] px-3.5 rounded-2xl bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40 font-extrabold text-xs shadow-xl flex items-center justify-center gap-2 transition-all hover:opacity-95 cursor-pointer"
           >
             <Send className="w-4 h-4 shrink-0" />
             <span className="truncate">{isPublishing ? 'Sharing...' : 'Share Story →'}</span>

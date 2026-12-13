@@ -283,7 +283,7 @@ export const StoryViewerModal: React.FC = () => {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="relative w-full max-w-sm h-[92dvh] max-h-[720px] flex flex-col justify-between bg-[#080B18] border border-[#262E4A] rounded-3xl overflow-hidden shadow-2xl">
+      <div className="relative w-full max-w-sm h-[92dvh] max-h-[720px] flex flex-col justify-between bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl overflow-hidden shadow-2xl">
         {/* Progress Segments */}
         <div className="absolute top-3 inset-x-3 flex items-center gap-1.5 z-30">
           {stories.map((s: any, idx: number) => (
@@ -367,14 +367,14 @@ export const StoryViewerModal: React.FC = () => {
           className={`w-full h-full flex items-center justify-center text-center relative overflow-hidden ${
             currentStory.textBackgroundColor
               ? `bg-gradient-to-tr ${currentStory.textBackgroundColor} p-6`
-              : 'bg-[#060714]'
+              : 'bg-[var(--vybe-surface)]'
           }`}
         >
           {hasExternalMedia ? (
             <>
               {(isBuffering || !isMediaReady) && !mediaError && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/45">
-                  <Loader2 className="w-8 h-8 text-[#00C6FF] animate-spin" />
+                  <Loader2 className="w-8 h-8 text-[var(--vybe-text)] animate-spin" />
                   <span className="text-[11px] font-medium text-white/80 keep-white">Loading story...</span>
                 </div>
               )}
@@ -489,7 +489,7 @@ export const StoryViewerModal: React.FC = () => {
         <div className="absolute bottom-16 inset-x-4 z-30 flex items-center justify-between gap-2">
           {currentStory.musicTrackTitle ? (
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-white keep-white text-[11px] min-w-0">
-              <Music className="w-3.5 h-3.5 text-[#00C6FF] animate-pulse shrink-0" />
+              <Music className="w-3.5 h-3.5 text-[var(--vybe-active-violet)] animate-pulse shrink-0" />
               <span className="truncate max-w-[160px]">{currentStory.musicTrackTitle}</span>
             </div>
           ) : (
@@ -504,7 +504,7 @@ export const StoryViewerModal: React.FC = () => {
                 aria-label="View story viewers"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 hover:bg-black/85 text-white keep-white text-[11px] font-bold backdrop-blur-md"
               >
-                <Eye className="w-3.5 h-3.5 text-[#00C6FF]" />
+                <Eye className="w-3.5 h-3.5 text-[var(--vybe-active-violet)]" />
                 <span>{liveViewsCount}</span>
               </button>
             )}
@@ -524,18 +524,18 @@ export const StoryViewerModal: React.FC = () => {
         {isStoryOwner && showViewersSheet && (
           <div
             onClick={e => e.stopPropagation()}
-            className="absolute inset-x-0 bottom-0 h-[55%] z-40 bg-[#101322] border-t border-[#262E4A] rounded-t-3xl p-4 flex flex-col text-white"
+            className="absolute inset-x-0 bottom-0 h-[55%] z-40 bg-[var(--vybe-surface)] border-t border-[var(--vybe-border)] rounded-t-3xl p-4 flex flex-col text-[var(--vybe-text)]"
           >
-            <div className="flex items-center justify-between pb-2.5 border-b border-[#262E4A]">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[var(--vybe-border)]">
               <h4 className="text-xs font-extrabold flex items-center gap-1.5">
-                <Eye className="w-4 h-4 text-[#00C6FF]" />
+                <Eye className="w-4 h-4 text-[var(--vybe-active-violet)]" />
                 Story Viewers ({liveViewsCount})
               </h4>
               <button
                 type="button"
                 onClick={() => setShowViewersSheet(false)}
                 aria-label="Close viewers sheet"
-                className="p-1 text-gray-400 hover:text-white"
+                className="p-1 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -555,7 +555,7 @@ export const StoryViewerModal: React.FC = () => {
                       closeStoryViewer();
                       openUserProfile({ id: v.viewerId, username: v.username, displayName: v.displayName } as any);
                     }}
-                    className="flex items-center justify-between p-2 rounded-xl bg-[#1A1F36] cursor-pointer hover:bg-[#232A47]"
+                    className="flex items-center justify-between p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] cursor-pointer hover:border-[var(--vybe-text-secondary)]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <VybeAvatar src={v.avatarUrl} name={v.displayName} size={32} className="w-8 h-8 shrink-0" />
@@ -576,57 +576,57 @@ export const StoryViewerModal: React.FC = () => {
         {showCommentsSheet && (
           <div
             onClick={e => e.stopPropagation()}
-            className="absolute inset-x-0 bottom-0 h-[58%] z-40 bg-[#101322] border-t border-[#262E4A] rounded-t-3xl p-4 flex flex-col text-white"
+            className="absolute inset-x-0 bottom-0 h-[58%] z-40 bg-[var(--vybe-surface)] border-t border-[var(--vybe-border)] rounded-t-3xl p-4 flex flex-col text-[var(--vybe-text)]"
           >
-            <div className="flex items-center justify-between pb-2.5 border-b border-[#262E4A]">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[var(--vybe-border)]">
               <h4 className="text-xs font-extrabold flex items-center gap-1.5">
-                <MessageCircle className="w-4 h-4 text-[#D946EF]" />
+                <MessageCircle className="w-4 h-4 text-[var(--vybe-active-violet)]" />
                 Story Comments
               </h4>
               <button
                 type="button"
                 onClick={() => setShowCommentsSheet(false)}
                 aria-label="Close comments sheet"
-                className="p-1 text-gray-400 hover:text-white"
+                className="p-1 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto py-2 space-y-2 no-scrollbar">
               {commentsLoading ? (
-                <div className="flex items-center justify-center py-8 text-xs text-gray-400 gap-2">
+                <div className="flex items-center justify-center py-8 text-xs text-[var(--vybe-text-secondary)] gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" /> Loading comments...
                 </div>
               ) : commentsList.length === 0 ? (
-                <p className="text-xs text-gray-400 text-center py-8">No story comments yet. Start one below!</p>
+                <p className="text-xs text-[var(--vybe-text-secondary)] text-center py-8">No story comments yet. Start one below!</p>
               ) : (
                 commentsList.map(c => (
-                  <div key={c.id} className="flex items-start gap-2 p-2 rounded-xl bg-[#1A1F36]">
+                  <div key={c.id} className="flex items-start gap-2 p-2 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
                     <VybeAvatar src={c.author.avatarUrl} name={c.author.displayName} size={28} className="w-7 h-7 shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-bold truncate">{c.author.displayName}</span>
-                        <span className="text-[10px] text-gray-400 shrink-0">{c.timestamp}</span>
+                        <span className="text-[10px] text-[var(--vybe-text-secondary)] shrink-0">{c.timestamp}</span>
                       </div>
-                      <p className="text-xs text-gray-200 mt-0.5 break-words">{c.content}</p>
+                      <p className="text-xs text-[var(--vybe-text)] mt-0.5 break-words">{c.content}</p>
                     </div>
                   </div>
                 ))
               )}
             </div>
-            <form onSubmit={handleAddStoryComment} className="pt-2 border-t border-[#262E4A] flex items-center gap-2">
+            <form onSubmit={handleAddStoryComment} className="pt-2 border-t border-[var(--vybe-border)] flex items-center gap-2">
               <input
                 type="text"
                 value={commentDraft}
                 onChange={e => setCommentDraft(e.target.value)}
                 placeholder="Write a story comment..."
-                className="flex-1 px-3 py-2 rounded-full bg-[#060714] border border-[#262E4A] text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                className="flex-1 px-3 py-2 rounded-full bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)]"
               />
               <button
                 type="submit"
                 disabled={commentSubmitting || !commentDraft.trim()}
                 aria-label="Submit story comment"
-                className="p-2 rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#00C6FF] text-white disabled:opacity-40"
+                className="p-2 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
@@ -646,13 +646,13 @@ export const StoryViewerModal: React.FC = () => {
             onBlur={() => setIsReplyFocused(false)}
             onChange={(e) => setReplyText(e.target.value)}
             placeholder={isStoryOwner ? 'Open Comments above or add a reaction...' : `Reply to ${currentStory.author.displayName}...`}
-            className="flex-1 px-3.5 py-2 bg-[#1A1F36] border border-white/15 rounded-full text-xs text-white keep-white placeholder-gray-400 focus:outline-none focus:border-[#00C6FF]"
+            className="flex-1 px-3.5 py-2 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-full text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
           />
           {replyText.trim() && (
             <button
               type="submit"
               aria-label="Send story reply"
-              className="p-2 rounded-full bg-gradient-to-r from-[#00C6FF] to-[#8B5CF6] text-white keep-white"
+              className="p-2 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] cursor-pointer"
             >
               <Send className="w-4 h-4" />
             </button>

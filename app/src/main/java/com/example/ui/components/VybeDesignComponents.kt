@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -23,7 +24,13 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,9 +42,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -511,6 +520,53 @@ fun VybeNotificationBellButton(
   testTag: String = "home_notifications_button"
 ) {
   val palette = LocalVybePalette.current
+  val reducedMotion = rememberVybeReducedMotion()
+  val rotation = remember { Animatable(0f) }
+  val scale = remember { Animatable(1f) }
+  var prevCount by remember { mutableIntStateOf(-1) }
+
+  LaunchedEffect(unreadCount) {
+    if (reducedMotion) {
+      prevCount = unreadCount
+      return@LaunchedEffect
+    }
+    if (prevCount == -1) {
+      if (unreadCount > 0) {
+        coroutineScope {
+          launch {
+            scale.animateTo(1.12f, tween(150))
+            scale.animateTo(1.0f, tween(180))
+          }
+          // 1 gentle bell swing on session restore/login with unread
+          rotation.animateTo(12f, tween(90))
+          rotation.animateTo(-12f, tween(110))
+          rotation.animateTo(6f, tween(90))
+          rotation.animateTo(-4f, tween(80))
+          rotation.animateTo(0f, tween(70))
+        }
+      }
+    } else if (unreadCount > prevCount) {
+      coroutineScope {
+        launch {
+          scale.animateTo(1.16f, tween(150))
+          scale.animateTo(1.0f, tween(180))
+        }
+        // 2 gentle bell swings on genuinely new notification arrival
+        repeat(2) {
+          rotation.animateTo(14f, tween(90))
+          rotation.animateTo(-14f, tween(110))
+          rotation.animateTo(7f, tween(90))
+          rotation.animateTo(-5f, tween(80))
+          rotation.animateTo(0f, tween(70))
+        }
+      }
+    } else if (unreadCount == 0) {
+      rotation.snapTo(0f)
+      scale.snapTo(1f)
+    }
+    prevCount = unreadCount
+  }
+
   Box(
     contentAlignment = Alignment.Center,
     modifier = Modifier
@@ -523,6 +579,12 @@ fun VybeNotificationBellButton(
       contentAlignment = Alignment.Center,
       modifier = Modifier
         .size(38.dp)
+        .graphicsLayer {
+          rotationZ = rotation.value
+          scaleX = scale.value
+          scaleY = scale.value
+          transformOrigin = TransformOrigin(0.5f, 0.15f)
+        }
         .clip(CircleShape)
         .background(palette.elevated)
         .border(0.8.dp, palette.border, CircleShape)

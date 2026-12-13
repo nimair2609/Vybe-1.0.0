@@ -501,7 +501,7 @@ export const ProfileView: React.FC = () => {
       )}
 
       {/* Cover Banner */}
-      <div className="h-44 sm:h-52 w-full relative bg-[#101010] overflow-hidden border-b border-[#242424]">
+      <div className="h-44 sm:h-52 w-full relative bg-[var(--vybe-surface)] overflow-hidden border-b border-[var(--vybe-border)]">
         {targetUser.coverUrl ? (
           <OptimizedImage
             src={targetUser.coverUrl}
@@ -612,7 +612,7 @@ export const ProfileView: React.FC = () => {
               <button
                 type="button"
                 onClick={openEditDrawer}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#101010] border border-[#242424] hover:border-white/40 text-xs font-semibold text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)]/50 text-xs font-semibold text-[var(--vybe-text)] transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Edit Profile</span>
@@ -620,7 +620,7 @@ export const ProfileView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openModal('VERIFICATION_CENTER')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#101010] border border-[#242424] hover:border-white/40 text-xs font-semibold text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--vybe-surface)] border border-[var(--vybe-border)] hover:border-[var(--vybe-accent)]/50 text-xs font-semibold text-[var(--vybe-text)] transition-colors"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verification</span>
@@ -642,9 +642,9 @@ export const ProfileView: React.FC = () => {
                     onClick={() => toggleFollowUser(targetUser.id)}
                     className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
                       isFollowingPeer
-                        ? 'bg-[#101010] border border-[#242424] text-white'
+                        ? 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)]'
                         : isFollowRequested
-                          ? 'bg-[#101010] border border-[#242424] text-[var(--vybe-text-secondary)]'
+                          ? 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                           : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                     }`}
                   >
@@ -913,7 +913,7 @@ export const ProfileView: React.FC = () => {
                     <div
                       key={p.id}
                       onClick={() => (isVideoTile ? openReels(p.id) : openSharedPostModal(p.id))}
-                      className="aspect-square bg-[#101010] border border-[#242424] rounded-xl overflow-hidden relative group cursor-pointer"
+                      className="aspect-square bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl overflow-hidden relative group cursor-pointer"
                     >
                       {p.mediaUrls[0] ? (
                         isVideoTile ? (

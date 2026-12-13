@@ -317,25 +317,25 @@ export const AdminConsoleModal: React.FC = () => {
 
   if (!adminToken) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl animate-fade-in">
-        <div className="w-full max-w-md bg-[#0E091D] border border-[#262E4A] rounded-3xl p-7 text-white shadow-2xl space-y-5">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-2xl animate-fade-in">
+        <div className="w-full max-w-md bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl p-7 text-[var(--vybe-text)] shadow-2xl space-y-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-2xl bg-[#8B5CF6]/20 border border-[#8B5CF6]/30">
-                <Shield className="w-6 h-6 text-[#C77DFF]" />
+              <div className="p-2.5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)]">
+                <Shield className="w-6 h-6 text-amber-400" />
               </div>
               <div>
-                <h2 className="text-base font-black tracking-wide">ADMIN SIGN IN</h2>
-                <p className="text-[11px] text-gray-400">Verified Supabase Admin JWT Required</p>
+                <h2 className="text-base font-black tracking-wide text-[var(--vybe-text)]">ADMIN SIGN IN</h2>
+                <p className="text-[11px] text-[var(--vybe-text-secondary)]">Verified Supabase Admin JWT Required</p>
               </div>
             </div>
-            <button onClick={closeModal} className="p-2 text-gray-400 hover:text-white rounded-xl">
+            <button onClick={closeModal} className="p-2 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] rounded-xl">
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {authError && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{authError}</span>
             </div>
@@ -343,31 +343,31 @@ export const AdminConsoleModal: React.FC = () => {
 
           <form onSubmit={handleAdminSignIn} className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-gray-300 block mb-1">Administrator Email</label>
+              <label className="text-xs font-semibold text-[var(--vybe-text-secondary)] block mb-1">Administrator Email</label>
               <input
                 type="email"
                 value={adminEmail}
                 onChange={e => setAdminEmail(e.target.value)}
                 required
                 placeholder="admin@vybe.app"
-                className="w-full px-3.5 py-2.5 bg-[#0A0713] border border-[#262E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                className="w-full px-3.5 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-gray-300 block mb-1">Password</label>
+              <label className="text-xs font-semibold text-[var(--vybe-text-secondary)] block mb-1">Password</label>
               <input
                 type="password"
                 value={passwordInput}
                 onChange={e => setPasswordInput(e.target.value)}
                 required
                 placeholder="••••••••••••"
-                className="w-full px-3.5 py-2.5 bg-[#0A0713] border border-[#262E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                className="w-full px-3.5 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
               />
             </div>
             <button
               type="submit"
               disabled={isSigningIn}
-              className="w-full py-2.5 bg-gradient-to-r from-[#8B5CF6] to-[#00C6FF] text-white font-bold text-xs rounded-xl shadow-lg disabled:opacity-50"
+              className="w-full py-2.5 bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold text-xs rounded-xl shadow-lg hover:opacity-90 transition disabled:opacity-50"
             >
               {isSigningIn ? 'Verifying Admin Role...' : 'Sign In as Administrator'}
             </button>
@@ -379,43 +379,43 @@ export const AdminConsoleModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-2xl animate-fade-in">
-      <div className="relative w-full max-w-6xl h-[92vh] flex flex-col bg-[#0A0713] border border-[#262E4A] rounded-3xl shadow-2xl overflow-hidden text-white">
+      <div className="relative w-full max-w-6xl h-[92vh] flex flex-col bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl shadow-2xl overflow-hidden text-[var(--vybe-text)]">
 
         {/* Top Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1E1638] bg-[#0E091D]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--vybe-border)] bg-[var(--vybe-surface)]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-gradient-to-tr from-[#8B5CF6]/20 to-[#00C6FF]/20 border border-[#8B5CF6]/30 text-[#8B5CF6]">
-              <Shield className="w-6 h-6 text-[#C77DFF]" />
+            <div className="p-2.5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)]">
+              <Shield className="w-6 h-6 text-amber-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-black tracking-wider text-white">VYBE CENTRAL ADMIN</h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30">
+                <h1 className="text-lg font-black tracking-wider text-[var(--vybe-text)]">VYBE CENTRAL ADMIN</h1>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   {adminRole}
                 </span>
               </div>
-              <p className="text-xs text-gray-400">Authenticated: {adminEmail || 'Administrator'}</p>
+              <p className="text-xs text-[var(--vybe-text-secondary)]">Authenticated: {adminEmail || 'Administrator'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => loadLiveAdminData(true)}
               disabled={isLoadingData}
-              className="px-3 py-2 rounded-xl bg-[#140E26] hover:bg-[#1D1438] border border-[#262E4A] text-xs font-semibold flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl bg-[var(--vybe-elevated)] hover:bg-[var(--vybe-border)] border border-[var(--vybe-border)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-[var(--vybe-text)]"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingData ? 'animate-spin text-[#00C6FF]' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingData ? 'animate-spin text-[var(--vybe-active-violet)]' : ''}`} />
               <span>Sync</span>
             </button>
             <button
               onClick={handleAdminSignOut}
               title="Sign Out"
-              className="p-2 text-red-400 hover:text-red-300 rounded-xl bg-red-500/10 border border-red-500/20"
+              className="p-2 text-red-400 hover:text-red-300 rounded-xl bg-red-500/10 border border-red-500/20 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
             <button
               onClick={closeModal}
-              className="p-2 text-gray-400 hover:text-white rounded-xl bg-[#140E26] hover:bg-[#1D1438] border border-[#262E4A] transition"
+              className="p-2 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] rounded-xl bg-[var(--vybe-elevated)] hover:bg-[var(--vybe-border)] border border-[var(--vybe-border)] transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -424,7 +424,7 @@ export const AdminConsoleModal: React.FC = () => {
 
         {/* Feedback Banner */}
         {feedback && (
-          <div className="px-6 py-2.5 bg-[#8B5CF6]/20 border-b border-[#8B5CF6]/40 text-sm font-semibold text-[#E9D5FF] flex items-center justify-between">
+          <div className="px-6 py-2.5 bg-[var(--vybe-elevated)] border-b border-[var(--vybe-border)] text-sm font-semibold text-[var(--vybe-text)] flex items-center justify-between">
             <span>{feedback}</span>
             <button onClick={() => setFeedback(null)}><X className="w-4 h-4" /></button>
           </div>
@@ -434,7 +434,7 @@ export const AdminConsoleModal: React.FC = () => {
         <div className="flex flex-1 overflow-hidden">
 
           {/* Navigation Rail */}
-          <div className="w-64 border-r border-[#1E1638] bg-[#0E091D]/80 p-3 overflow-y-auto space-y-1 shrink-0 no-scrollbar">
+          <div className="w-64 border-r border-[var(--vybe-border)] bg-[var(--vybe-surface)] p-3 overflow-y-auto space-y-1 shrink-0 no-scrollbar">
             {[
               { id: 'overview', label: '1. Overview', icon: BarChart3 },
               { id: 'users', label: '2. User Management', icon: Users },
@@ -452,10 +452,10 @@ export const AdminConsoleModal: React.FC = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveSection(tab.id as AdminSection)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     isActive
-                      ? 'bg-[#8B5CF6] text-white shadow-lg shadow-[#8B5CF6]/25'
-                      : 'text-gray-400 hover:text-gray-200 hover:bg-[#16102C]'
+                      ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold shadow'
+                      : 'text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -473,14 +473,14 @@ export const AdminConsoleModal: React.FC = () => {
           </div>
 
           {/* Content Panel */}
-          <div className="flex-1 p-6 overflow-y-auto no-scrollbar bg-[#0A0713]">
+          <div className="flex-1 p-6 overflow-y-auto no-scrollbar bg-[var(--vybe-bg)]">
 
             {/* OVERVIEW */}
             {activeSection === 'overview' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Platform Health & Key Metrics</h2>
-                  <p className="text-xs text-gray-400">Live counts fetched directly from Supabase</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Platform Health & Key Metrics</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Live counts fetched directly from Supabase</p>
                 </div>
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -489,75 +489,75 @@ export const AdminConsoleModal: React.FC = () => {
                       label: 'Registered Users',
                       val: String(overviewStats?.totalUsers ?? users.length),
                       change: overviewStats ? `DAU ${overviewStats.activeDailyUsers} · WAU ${overviewStats.activeWeeklyUsers}` : 'Live Supabase rows',
-                      color: '#00C6FF'
+                      colorClass: 'text-[var(--vybe-text)]'
                     },
                     {
                       label: 'Published Posts',
                       val: String(overviewStats?.totalPosts ?? posts.length),
                       change: overviewStats ? `${overviewStats.totalStories} stories · ${overviewStats.totalComments} comments` : 'Live database feed',
-                      color: '#FBBF24'
+                      colorClass: 'text-amber-400'
                     },
                     {
                       label: 'Pending Verifications',
                       val: String(overviewStats?.pendingVerifications ?? verificationQueue.length),
                       change: 'Awaiting review',
-                      color: '#FFB703'
+                      colorClass: 'text-amber-500'
                     },
                     {
                       label: 'Open Safety Reports',
                       val: String(overviewStats?.openReports ?? reportsQueue.length),
                       change: 'Active queue',
-                      color: '#EF4444'
+                      colorClass: 'text-red-500'
                     },
                     {
                       label: 'Active Push Devices',
                       val: String(overviewStats?.activeDevices ?? pushStats?.activeTokensCount ?? 0),
                       change: 'Registered FCM tokens',
-                      color: '#22C55E'
+                      colorClass: 'text-emerald-500'
                     },
                     {
                       label: 'Audit Trail Records',
                       val: String(auditLogs.length),
                       change: 'Immutable admin logs',
-                      color: '#8B5CF6'
+                      colorClass: 'text-[var(--vybe-active-violet)]'
                     }
                   ].map((stat, i) => (
-                    <div key={i} className="p-4 rounded-2xl bg-[#120D22] border border-[#221840]">
-                      <span className="text-[11px] font-medium text-gray-400 block">{stat.label}</span>
-                      <span className="text-2xl font-black mt-1 block" style={{ color: stat.color }}>{stat.val}</span>
-                      <span className="text-[10px] text-gray-500 mt-1 block">{stat.change}</span>
+                    <div key={i} className="p-4 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)]">
+                      <span className="text-[11px] font-medium text-[var(--vybe-text-secondary)] block">{stat.label}</span>
+                      <span className={`text-2xl font-black mt-1 block ${stat.colorClass}`}>{stat.val}</span>
+                      <span className="text-[10px] text-[var(--vybe-text-muted)] mt-1 block">{stat.change}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#120D22] border border-[#221840] space-y-4">
+                <div className="p-5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-[#FFB703]" />
+                    <h3 className="text-sm font-bold text-[var(--vybe-text)] flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-500" />
                       Moderation Queues
                     </h3>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl bg-[#191130] border border-[#2A1E4A] flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-white block">Verification Queue ({verificationQueue.length})</span>
-                        <span className="text-[11px] text-gray-400">Creator & business badge applications</span>
+                        <span className="text-xs font-bold text-[var(--vybe-text)] block">Verification Queue ({verificationQueue.length})</span>
+                        <span className="text-[11px] text-[var(--vybe-text-secondary)]">Creator & business badge applications</span>
                       </div>
                       <button
                         onClick={() => setActiveSection('verifications')}
-                        className="px-3 py-1 rounded-lg bg-[#8B5CF6] text-white text-xs font-bold"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-xs font-bold"
                       >
                         Review
                       </button>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-[#191130] border border-[#2A1E4A] flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-white block">Safety Reports ({reportsQueue.length})</span>
-                        <span className="text-[11px] text-gray-400">Open user & content reports</span>
+                        <span className="text-xs font-bold text-[var(--vybe-text)] block">Safety Reports ({reportsQueue.length})</span>
+                        <span className="text-[11px] text-[var(--vybe-text-secondary)]">Open user & content reports</span>
                       </div>
                       <button
                         onClick={() => setActiveSection('reports')}
-                        className="px-3 py-1 rounded-lg bg-[#EF4444] text-white text-xs font-bold"
+                        className="px-3 py-1.5 rounded-lg bg-[#EF4444] text-white keep-white text-xs font-bold"
                       >
                         Inspect
                       </button>
@@ -572,29 +572,29 @@ export const AdminConsoleModal: React.FC = () => {
               <div className="space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-white">Registered User Directory</h2>
-                    <p className="text-xs text-gray-400">Live Supabase profiles ({users.length})</p>
+                    <h2 className="text-xl font-bold text-[var(--vybe-text)]">Registered User Directory</h2>
+                    <p className="text-xs text-[var(--vybe-text-secondary)]">Live Supabase profiles ({users.length})</p>
                   </div>
                   <div className="relative w-72">
-                    <Search className="w-4 h-4 absolute left-3 top-3 text-gray-400" />
+                    <Search className="w-4 h-4 absolute left-3 top-3 text-[var(--vybe-text-muted)]" />
                     <input
                       type="text"
                       placeholder="Search by username or ID..."
                       value={userQuery}
                       onChange={e => setUserQuery(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 bg-[#120D22] border border-[#221840] rounded-xl text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#8B5CF6]"
+                      className="w-full pl-9 pr-3 py-2 bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
                     />
                   </div>
                 </div>
 
                 {users.length === 0 ? (
-                  <div className="text-center py-12 bg-[#100B20] rounded-2xl border border-[#1E1638] text-xs text-gray-400">
+                  <div className="text-center py-12 bg-[var(--vybe-surface)] rounded-2xl border border-[var(--vybe-border)] text-xs text-[var(--vybe-text-secondary)]">
                     No profiles loaded yet.
                   </div>
                 ) : (
-                  <div className="border border-[#1E1638] rounded-2xl overflow-hidden bg-[#100B20]">
+                  <div className="border border-[var(--vybe-border)] rounded-2xl overflow-hidden bg-[var(--vybe-surface)]">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#17102C] text-gray-400 uppercase text-[10px] tracking-wider border-b border-[#221840]">
+                      <thead className="bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] uppercase text-[10px] tracking-wider border-b border-[var(--vybe-border)]">
                         <tr>
                           <th className="p-3.5">User</th>
                           <th className="p-3.5">Public ID</th>
@@ -603,7 +603,7 @@ export const AdminConsoleModal: React.FC = () => {
                           <th className="p-3.5 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1A1233]">
+                      <tbody className="divide-y divide-[var(--vybe-border)]">
                         {users
                           .filter(u =>
                             !userQuery ||
@@ -611,18 +611,18 @@ export const AdminConsoleModal: React.FC = () => {
                             u.displayName.toLowerCase().includes(userQuery.toLowerCase())
                           )
                           .map(u => (
-                            <tr key={u.id} className="hover:bg-[#160F2C] transition">
+                            <tr key={u.id} className="hover:bg-[var(--vybe-elevated)] transition">
                               <td className="p-3.5 flex items-center gap-2.5">
-                                <VybeAvatar src={u.avatarUrl} name={u.displayName} username={u.username} size={32} className="w-8 h-8 border border-[#262E4A]" />
+                                <VybeAvatar src={u.avatarUrl} name={u.displayName} username={u.username} size={32} className="w-8 h-8 border border-[var(--vybe-border)]" />
                                 <div>
-                                  <span className="font-bold text-white block">{u.displayName}</span>
-                                  <span className="text-[11px] text-gray-400">@{u.username}</span>
+                                  <span className="font-bold text-[var(--vybe-text)] block">{u.displayName}</span>
+                                  <span className="text-[11px] text-[var(--vybe-text-secondary)]">@{u.username}</span>
                                 </div>
                               </td>
-                              <td className="p-3.5 font-mono text-gray-300">{u.publicVybeId}</td>
+                              <td className="p-3.5 font-mono text-[var(--vybe-text-secondary)]">{u.publicVybeId}</td>
                               <td className="p-3.5">
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  u.role === 'ADMIN' ? 'bg-[#FFB703]/20 text-[#FFB703]' : 'bg-gray-800 text-gray-300'
+                                  u.role === 'ADMIN' ? 'bg-amber-500/20 text-amber-500' : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)]'
                                 }`}>
                                   {u.role || 'USER'}
                                 </span>
@@ -632,7 +632,7 @@ export const AdminConsoleModal: React.FC = () => {
                                   {u.isVerified && <OfficialBadge badge="VERIFIED_BLUE" size="sm" />}
                                   {u.isVip && <OfficialBadge badge="VIP_GOLD" size="sm" />}
                                   {u.isWorker && <OfficialBadge badge="WORKER_GREEN" size="sm" />}
-                                  {!u.isVerified && !u.isVip && !u.isWorker && <span className="text-gray-500">—</span>}
+                                  {!u.isVerified && !u.isVip && !u.isWorker && <span className="text-[var(--vybe-text-muted)]">—</span>}
                                 </div>
                               </td>
                               <td className="p-3.5 text-right">
@@ -641,7 +641,7 @@ export const AdminConsoleModal: React.FC = () => {
                                     setSelectedUserForBadge(u.id);
                                     setActiveSection('badges');
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-[#C77DFF] hover:bg-[#8B5CF6]/30 font-semibold"
+                                  className="px-2.5 py-1 rounded-lg bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)] hover:border-[var(--vybe-accent)] font-semibold"
                                 >
                                   Edit Badges
                                 </button>
@@ -659,50 +659,50 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'verifications' && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Official Verification Applications</h2>
-                  <p className="text-xs text-gray-400">Backed by Supabase admin_review_verification_request RPC</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Official Verification Applications</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Backed by Supabase admin_review_verification_request RPC</p>
                 </div>
 
                 {verificationQueue.length === 0 ? (
-                  <div className="text-center py-16 bg-[#100B20] rounded-2xl border border-[#1E1638]">
-                    <CheckCircle2 className="w-10 h-10 text-[#22C55E] mx-auto mb-2" />
-                    <p className="text-sm font-bold text-white">No pending applications</p>
-                    <p className="text-xs text-gray-400 mt-1">All submitted verification requests have been reviewed.</p>
+                  <div className="text-center py-16 bg-[var(--vybe-surface)] rounded-2xl border border-[var(--vybe-border)]">
+                    <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+                    <p className="text-sm font-bold text-[var(--vybe-text)]">No pending applications</p>
+                    <p className="text-xs text-[var(--vybe-text-secondary)] mt-1">All submitted verification requests have been reviewed.</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {verificationQueue.map(item => (
                       <div
                         key={item.id}
-                        className="p-5 rounded-2xl bg-[#120D22] border border-[#221840] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                        className="p-5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] flex flex-col md:flex-row md:items-center justify-between gap-4"
                       >
                         <div className="flex items-start gap-3.5">
-                          <VybeAvatar src={item.avatarUrl} name={item.displayName} username={item.username} size={48} className="w-12 h-12 border border-[#2A1E4A]" />
+                          <VybeAvatar src={item.avatarUrl} name={item.displayName} username={item.username} size={48} className="w-12 h-12 border border-[var(--vybe-border)]" />
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-white text-sm">{item.displayName}</span>
-                              <span className="text-xs text-gray-400 font-mono">@{item.username}</span>
+                              <span className="font-bold text-[var(--vybe-text)] text-sm">{item.displayName}</span>
+                              <span className="text-xs text-[var(--vybe-text-secondary)] font-mono">@{item.username}</span>
                               <OfficialBadge badge={item.badge} size="sm" />
                             </div>
-                            <span className="text-xs font-semibold text-[#00C6FF] block mt-0.5">{item.category}</span>
-                            <p className="text-xs text-gray-300 mt-1 bg-[#191130] p-2 rounded-lg border border-[#261B42]">
-                              <span className="text-gray-400 font-semibold">Proof: </span>
+                            <span className="text-xs font-semibold text-[var(--vybe-active-violet)] block mt-0.5">{item.category}</span>
+                            <p className="text-xs text-[var(--vybe-text-secondary)] mt-1 bg-[var(--vybe-elevated)] p-2 rounded-lg border border-[var(--vybe-border)]">
+                              <span className="text-[var(--vybe-text)] font-semibold">Proof: </span>
                               {item.proof}
                             </p>
-                            <span className="text-[10px] text-gray-500 block mt-1">Submitted: {item.submittedAt}</span>
+                            <span className="text-[10px] text-[var(--vybe-text-muted)] block mt-1">Submitted: {item.submittedAt}</span>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             onClick={() => handleReviewVerification(item, 'REJECTED')}
-                            className="px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold hover:bg-red-500/20 transition"
+                            className="px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold hover:bg-red-500/20 transition"
                           >
                             Decline
                           </button>
                           <button
                             onClick={() => handleReviewVerification(item, 'APPROVED')}
-                            className="px-4 py-2 rounded-xl bg-[#22C55E] text-white text-xs font-bold hover:bg-[#16A34A] shadow-lg shadow-[#22C55E]/20 transition flex items-center gap-1.5"
+                            className="px-4 py-2 rounded-xl bg-[#22C55E] text-white keep-white text-xs font-bold hover:bg-[#16A34A] shadow-lg shadow-[#22C55E]/20 transition flex items-center gap-1.5"
                           >
                             <Check className="w-4 h-4" />
                             Approve Badge
@@ -719,17 +719,17 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'badges' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Direct Badge Grant & Revocation</h2>
-                  <p className="text-xs text-gray-400">Audited via Supabase admin_assign_badge RPC</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Direct Badge Grant & Revocation</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Audited via Supabase admin_assign_badge RPC</p>
                 </div>
 
-                <form onSubmit={handleAssignBadge} className="p-6 rounded-2xl bg-[#120D22] border border-[#221840] space-y-4 max-w-xl">
+                <form onSubmit={handleAssignBadge} className="p-6 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-4 max-w-xl">
                   <div>
-                    <label className="text-xs font-bold text-gray-300 block mb-1.5">Target User</label>
+                    <label className="text-xs font-bold text-[var(--vybe-text-secondary)] block mb-1.5">Target User</label>
                     <select
                       value={selectedUserForBadge}
                       onChange={e => setSelectedUserForBadge(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[#191130] border border-[#2A1E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                      className="w-full px-3.5 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)]"
                     >
                       {users.map(u => (
                         <option key={u.id} value={u.id}>{u.displayName} (@{u.username})</option>
@@ -738,7 +738,7 @@ export const AdminConsoleModal: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-gray-300 block mb-1.5">Official Badge Tier</label>
+                    <label className="text-xs font-bold text-[var(--vybe-text-secondary)] block mb-1.5">Official Badge Tier</label>
                     <div className="grid grid-cols-2 gap-2.5">
                       {[
                         { id: 'VERIFIED_BLUE', name: 'VYBE Verified (Blue)', desc: 'Notable figures & artists' },
@@ -751,12 +751,12 @@ export const AdminConsoleModal: React.FC = () => {
                           onClick={() => setAssignBadgeType(b.id as OfficialVybeBadge)}
                           className={`p-3 rounded-xl border cursor-pointer transition ${
                             assignBadgeType === b.id
-                              ? 'bg-[#8B5CF6]/20 border-[#8B5CF6] text-white'
-                              : 'bg-[#191130] border-[#2A1E4A] text-gray-400 hover:text-white'
+                              ? 'bg-[var(--vybe-accent)] border-transparent text-[var(--vybe-on-accent)]'
+                              : 'bg-[var(--vybe-elevated)] border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
                           }`}
                         >
                           <span className="font-bold text-xs block">{b.name}</span>
-                          <span className="text-[10px] text-gray-500 block">{b.desc}</span>
+                          <span className={`text-[10px] block ${assignBadgeType === b.id ? 'opacity-80' : 'text-[var(--vybe-text-muted)]'}`}>{b.desc}</span>
                         </div>
                       ))}
                     </div>
@@ -767,7 +767,7 @@ export const AdminConsoleModal: React.FC = () => {
                       type="button"
                       onClick={() => setBadgeGrantMode(true)}
                       className={`flex-1 py-2 rounded-xl text-xs font-bold border ${
-                        badgeGrantMode ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-[#191130] border-[#2A1E4A] text-gray-400'
+                        badgeGrantMode ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-[var(--vybe-elevated)] border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                       }`}
                     >
                       Grant Badge
@@ -776,7 +776,7 @@ export const AdminConsoleModal: React.FC = () => {
                       type="button"
                       onClick={() => setBadgeGrantMode(false)}
                       className={`flex-1 py-2 rounded-xl text-xs font-bold border ${
-                        !badgeGrantMode ? 'bg-red-500/20 border-red-500/40 text-red-300' : 'bg-[#191130] border-[#2A1E4A] text-gray-400'
+                        !badgeGrantMode ? 'bg-red-500/20 border-red-500/40 text-red-400' : 'bg-[var(--vybe-elevated)] border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                       }`}
                     >
                       Revoke Badge
@@ -785,11 +785,11 @@ export const AdminConsoleModal: React.FC = () => {
 
                   {assignBadgeType === 'VIP_GOLD' && badgeGrantMode && (
                     <div>
-                      <label className="text-xs font-bold text-gray-300 block mb-1.5">VIP Expiration Period</label>
+                      <label className="text-xs font-bold text-[var(--vybe-text-secondary)] block mb-1.5">VIP Expiration Period</label>
                       <select
                         value={vipDuration}
                         onChange={e => setVipDuration(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#191130] border border-[#2A1E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                        className="w-full px-3.5 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)]"
                       >
                         <option value="30">30 Days</option>
                         <option value="90">90 Days</option>
@@ -802,7 +802,7 @@ export const AdminConsoleModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isSubmittingBadge || !selectedUserForBadge}
-                    className="w-full py-2.5 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-lg shadow-[#8B5CF6]/25 transition"
+                    className="w-full py-2.5 bg-[var(--vybe-accent)] hover:opacity-90 disabled:opacity-50 text-[var(--vybe-on-accent)] font-bold text-xs rounded-full shadow-lg transition"
                   >
                     {isSubmittingBadge ? 'Submitting RPC...' : 'Confirm Badge Action'}
                   </button>
@@ -814,45 +814,45 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'reports' && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Content & Safety Moderation</h2>
-                  <p className="text-xs text-gray-400">Live reports queue from Supabase public.reports</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Content & Safety Moderation</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Live reports queue from Supabase public.reports</p>
                 </div>
 
                 {reportsQueue.length === 0 ? (
-                  <div className="text-center py-16 bg-[#100B20] rounded-2xl border border-[#1E1638]">
-                    <CheckCircle2 className="w-10 h-10 text-[#22C55E] mx-auto mb-2" />
-                    <p className="text-sm font-bold text-white">Clean inbox — 0 pending incident reports</p>
+                  <div className="text-center py-16 bg-[var(--vybe-surface)] rounded-2xl border border-[var(--vybe-border)]">
+                    <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+                    <p className="text-sm font-bold text-[var(--vybe-text)]">Clean inbox — 0 pending incident reports</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {reportsQueue.map(rep => (
-                      <div key={rep.id} className="p-5 rounded-2xl bg-[#120D22] border border-[#221840] space-y-3">
+                      <div key={rep.id} className="p-5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/30">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30">
                             {rep.targetType} • {rep.status}
                           </span>
-                          <span className="text-[10px] text-gray-500">{rep.createdAt}</span>
+                          <span className="text-[10px] text-[var(--vybe-text-muted)]">{rep.createdAt}</span>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-300">
-                            <span className="text-gray-400 font-semibold">Target: </span>
-                            <span className="text-white font-mono">{rep.targetId}</span> • Reported by {rep.reporterUsername}
+                          <p className="text-xs text-[var(--vybe-text-secondary)]">
+                            <span className="font-semibold">Target: </span>
+                            <span className="text-[var(--vybe-text)] font-mono">{rep.targetId}</span> • Reported by {rep.reporterUsername}
                           </p>
-                          <p className="text-xs text-red-200 mt-1 bg-red-950/30 p-2.5 rounded-xl border border-red-900/40">
+                          <p className="text-xs text-red-400 mt-1 bg-red-500/10 p-2.5 rounded-xl border border-red-500/20">
                             {rep.reason}
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#1F1738]">
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--vybe-border)]">
                           <button
                             onClick={() => handleResolveReport(rep, 'DISMISSED')}
-                            className="px-3 py-1.5 rounded-lg bg-[#191130] border border-[#2A1E4A] text-gray-300 hover:text-white text-xs font-semibold"
+                            className="px-3 py-1.5 rounded-lg bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] text-xs font-semibold"
                           >
                             Dismiss
                           </button>
                           {rep.targetType === 'POST' && (
                             <button
                               onClick={() => handleResolveReport(rep, 'CONTENT_REMOVED')}
-                              className="px-3 py-1.5 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-200 hover:bg-orange-500/30 text-xs font-semibold"
+                              className="px-3 py-1.5 rounded-lg bg-orange-500/15 border border-orange-500/35 text-orange-400 hover:bg-orange-500/25 text-xs font-semibold"
                             >
                               Remove Content
                             </button>
@@ -860,7 +860,7 @@ export const AdminConsoleModal: React.FC = () => {
                           {rep.targetType === 'USER' && (
                             <button
                               onClick={() => handleResolveReport(rep, 'USER_SUSPENDED')}
-                              className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                              className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white keep-white text-xs font-bold"
                             >
                               Suspend User
                             </button>
@@ -877,27 +877,27 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'content' && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Content Library Moderation</h2>
-                  <p className="text-xs text-gray-400">Live posts and videos fetched from Supabase ({posts.length})</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Content Library Moderation</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Live posts and videos fetched from Supabase ({posts.length})</p>
                 </div>
                 {posts.length === 0 ? (
-                  <div className="text-center py-12 bg-[#100B20] rounded-2xl border border-[#1E1638] text-xs text-gray-400">
+                  <div className="text-center py-12 bg-[var(--vybe-surface)] rounded-2xl border border-[var(--vybe-border)] text-xs text-[var(--vybe-text-secondary)]">
                     No posts loaded yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {posts.slice(0, 12).map(p => (
-                      <div key={p.id} className="p-3.5 rounded-2xl bg-[#120D22] border border-[#221840] space-y-2.5">
+                      <div key={p.id} className="p-3.5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-2.5">
                         <div className="flex items-center gap-2">
                           <VybeAvatar src={p.author.avatarUrl} name={p.author.displayName} username={p.author.username} size={24} className="w-6 h-6" />
-                          <span className="text-xs font-bold text-white truncate">@{p.author.username}</span>
-                          <span className="text-[10px] text-gray-400 ml-auto">{p.moodZone || 'GENERAL'}</span>
+                          <span className="text-xs font-bold text-[var(--vybe-text)] truncate">@{p.author.username}</span>
+                          <span className="text-[10px] text-[var(--vybe-text-muted)] ml-auto">{p.moodZone || 'GENERAL'}</span>
                         </div>
                         {p.mediaUrls[0] && (
-                          <img src={p.mediaUrls[0]} alt="Post media" className="w-full h-32 object-cover rounded-xl border border-[#1F1738]" />
+                          <img src={p.mediaUrls[0]} alt="Post media" className="w-full h-32 object-cover rounded-xl border border-[var(--vybe-border)]" />
                         )}
-                        <p className="text-xs text-gray-300 line-clamp-2">{p.caption}</p>
-                        <div className="flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-[#1C1436]">
+                        <p className="text-xs text-[var(--vybe-text-secondary)] line-clamp-2">{p.caption}</p>
+                        <div className="flex items-center justify-between text-[11px] text-[var(--vybe-text-secondary)] pt-2 border-t border-[var(--vybe-border)]">
                           <span>{p.likesCount} loves • {p.commentsCount} comments</span>
                           <button
                             onClick={() => handleArchivePost(p.id)}
@@ -918,28 +918,28 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'health' && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Infrastructure & Push Diagnostics</h2>
-                  <p className="text-xs text-gray-400">Live status queried from /api/v1/admin/push-stats & Supabase endpoint</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Infrastructure & Push Diagnostics</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Live status queried from /api/v1/admin/push-stats & Supabase endpoint</p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-[#120D22] border border-[#221840] space-y-2">
+                  <div className="p-4 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-white">Supabase REST & Auth</span>
+                      <span className="font-bold text-xs text-[var(--vybe-text)]">Supabase REST & Auth</span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#22C55E]/20 text-[#22C55E]">
                         CONNECTED
                       </span>
                     </div>
-                    <p className="text-[10px] text-gray-400 font-mono truncate">{SUPABASE_URL}</p>
+                    <p className="text-[10px] text-[var(--vybe-text-secondary)] font-mono truncate">{SUPABASE_URL}</p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#120D22] border border-[#221840] space-y-2">
+                  <div className="p-4 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-white">Push Notification Gateway</span>
+                      <span className="font-bold text-xs text-[var(--vybe-text)]">Push Notification Gateway</span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#22C55E]/20 text-[#22C55E]">
                         {pushStats?.fcmConfigured ? 'FCM CONFIGURED' : 'REALTIME STANDBY'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400">
-                      Registered active device tokens: <strong className="text-[#00C6FF]">{pushStats?.activeTokensCount ?? 0}</strong>
+                    <p className="text-[11px] text-[var(--vybe-text-secondary)]">
+                      Registered active device tokens: <strong className="text-[var(--vybe-text)]">{pushStats?.activeTokensCount ?? 0}</strong>
                     </p>
                   </div>
                 </div>
@@ -950,36 +950,36 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'notifications' && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-bold text-white">System Broadcast Notification</h2>
-                  <p className="text-xs text-gray-400">Authenticated dispatch via /api/v1/admin/broadcast-push</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">System Broadcast Notification</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Authenticated dispatch via /api/v1/admin/broadcast-push</p>
                 </div>
-                <form onSubmit={handleSendBroadcast} className="p-6 rounded-2xl bg-[#120D22] border border-[#221840] space-y-4 max-w-xl">
+                <form onSubmit={handleSendBroadcast} className="p-6 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] space-y-4 max-w-xl">
                   <div>
-                    <label className="text-xs font-bold text-gray-300 block mb-1">Broadcast Title</label>
+                    <label className="text-xs font-bold text-[var(--vybe-text-secondary)] block mb-1">Broadcast Title</label>
                     <input
                       type="text"
                       placeholder="e.g. VYBE Platform Announcement"
                       value={broadcastTitle}
                       onChange={e => setBroadcastTitle(e.target.value)}
                       required
-                      className="w-full px-3.5 py-2.5 bg-[#191130] border border-[#2A1E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                      className="w-full px-3.5 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-gray-300 block mb-1">Push Message Body</label>
+                    <label className="text-xs font-bold text-[var(--vybe-text-secondary)] block mb-1">Push Message Body</label>
                     <textarea
                       rows={3}
                       placeholder="Enter the announcement body..."
                       value={broadcastMessage}
                       onChange={e => setBroadcastMessage(e.target.value)}
                       required
-                      className="w-full px-3.5 py-2.5 bg-[#191130] border border-[#2A1E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                      className="w-full px-3.5 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] placeholder-[var(--vybe-text-muted)] focus:outline-none focus:border-[var(--vybe-accent)]"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={broadcastSending}
-                    className="w-full py-2.5 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-lg shadow-[#8B5CF6]/25 transition flex items-center justify-center gap-2"
+                    className="w-full py-2.5 bg-[var(--vybe-accent)] hover:opacity-90 disabled:opacity-50 text-[var(--vybe-on-accent)] font-bold text-xs rounded-full shadow-lg transition flex items-center justify-center gap-2"
                   >
                     <Send className="w-4 h-4" />
                     {broadcastSending ? 'Dispatching Push...' : 'Send Global Broadcast Push'}
@@ -992,17 +992,17 @@ export const AdminConsoleModal: React.FC = () => {
             {activeSection === 'audit' && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Security & Audit Event Trail</h2>
-                  <p className="text-xs text-gray-400">Live records from Supabase public.admin_audit_logs</p>
+                  <h2 className="text-xl font-bold text-[var(--vybe-text)]">Security & Audit Event Trail</h2>
+                  <p className="text-xs text-[var(--vybe-text-secondary)]">Live records from Supabase public.admin_audit_logs</p>
                 </div>
                 {auditLogs.length === 0 ? (
-                  <div className="text-center py-12 bg-[#100B20] rounded-2xl border border-[#1E1638] text-xs text-gray-400">
+                  <div className="text-center py-12 bg-[var(--vybe-surface)] rounded-2xl border border-[var(--vybe-border)] text-xs text-[var(--vybe-text-secondary)]">
                     No audit log entries recorded yet.
                   </div>
                 ) : (
-                  <div className="border border-[#1E1638] rounded-2xl overflow-hidden bg-[#100B20]">
+                  <div className="border border-[var(--vybe-border)] rounded-2xl overflow-hidden bg-[var(--vybe-surface)]">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#17102C] text-gray-400 uppercase text-[10px] tracking-wider border-b border-[#221840]">
+                      <thead className="bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] uppercase text-[10px] tracking-wider border-b border-[var(--vybe-border)]">
                         <tr>
                           <th className="p-3.5">Action</th>
                           <th className="p-3.5">Admin</th>
@@ -1011,14 +1011,14 @@ export const AdminConsoleModal: React.FC = () => {
                           <th className="p-3.5 text-right">Timestamp</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1A1233]">
+                      <tbody className="divide-y divide-[var(--vybe-border)]">
                         {auditLogs.map(log => (
-                          <tr key={log.id} className="hover:bg-[#160F2C]">
-                            <td className="p-3.5 font-mono font-bold text-[#8B5CF6]">{log.action}</td>
-                            <td className="p-3.5 font-semibold text-gray-300">{log.adminEmail}</td>
-                            <td className="p-3.5 font-mono text-gray-400">{log.targetType}:{log.targetId}</td>
-                            <td className="p-3.5 text-gray-300">{log.details}</td>
-                            <td className="p-3.5 text-right text-gray-500 font-mono text-[10px]">{log.createdAt}</td>
+                          <tr key={log.id} className="hover:bg-[var(--vybe-elevated)]">
+                            <td className="p-3.5 font-mono font-bold text-[var(--vybe-active-violet)]">{log.action}</td>
+                            <td className="p-3.5 font-semibold text-[var(--vybe-text)]">{log.adminEmail}</td>
+                            <td className="p-3.5 font-mono text-[var(--vybe-text-secondary)]">{log.targetType}:{log.targetId}</td>
+                            <td className="p-3.5 text-[var(--vybe-text-secondary)]">{log.details}</td>
+                            <td className="p-3.5 text-right text-[var(--vybe-text-muted)] font-mono text-[10px]">{log.createdAt}</td>
                           </tr>
                         ))}
                       </tbody>

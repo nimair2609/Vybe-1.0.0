@@ -323,9 +323,9 @@ export const ExploreView: React.FC = () => {
             onClick={() => toggleFollowUser(creator.id)}
             className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
               isFollowing
-                ? 'bg-[#171717] border border-[#242424] text-white'
+                ? 'bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)]'
                 : isRequested
-                  ? 'bg-[#171717] border border-[#242424] text-[var(--vybe-text-secondary)]'
+                  ? 'bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                   : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
             }`}
           >
@@ -348,10 +348,10 @@ export const ExploreView: React.FC = () => {
       {list.map(p => {
         const isReelOrVideo = p.isVybesReel || p.mediaType === 'VIDEO' || p.mediaType === 'REEL';
         return (
-        <div
+          <div
           key={p.id}
           onClick={() => (isReelOrVideo ? openReels(p.id) : openSharedPostModal(p.id))}
-          className="aspect-square bg-[#101010] border border-[#242424] rounded-2xl overflow-hidden relative group cursor-pointer"
+          className="aspect-square bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl overflow-hidden relative group cursor-pointer"
         >
           {p.mediaUrls[0] ? (
             isReelOrVideo ? (
@@ -372,7 +372,7 @@ export const ExploreView: React.FC = () => {
             )
           ) : (
             <div className="w-full h-full bg-[#101010] p-4 flex items-center justify-center text-center">
-              <p className="text-xs font-semibold text-white/85 line-clamp-4 leading-relaxed">
+              <p className="text-xs font-semibold text-white/90 keep-white line-clamp-4 leading-relaxed">
                 {p.caption || p.author.displayName}
               </p>
             </div>
@@ -380,7 +380,7 @@ export const ExploreView: React.FC = () => {
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent p-3 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               {isReelOrVideo ? (
-                <span className="p-1.5 rounded-full bg-black/60 border border-white/15 text-white">
+                <span className="p-1.5 rounded-full bg-black/60 border border-white/15 text-white keep-white">
                   <Play className="w-3 h-3 fill-current" />
                 </span>
               ) : <span />}
@@ -400,9 +400,9 @@ export const ExploreView: React.FC = () => {
                 />
               </div>
             </div>
-            <div className="text-white text-xs">
-              <p className="font-bold truncate text-white">{p.author.displayName}</p>
-              <p className="text-[10px] text-[#A1A1A1] line-clamp-1">{p.caption}</p>
+            <div className="text-white keep-white text-xs">
+              <p className="font-bold truncate text-white keep-white">{p.author.displayName}</p>
+              <p className="text-[10px] text-white/75 keep-white line-clamp-1">{p.caption}</p>
             </div>
           </div>
         </div>
@@ -508,17 +508,17 @@ export const ExploreView: React.FC = () => {
                 key={feature.id}
                 type="button"
                 onClick={feature.action}
-                className={`p-3.5 rounded-2xl bg-[#101010] border text-left transition-colors flex items-center gap-3 min-h-[68px] ${
+                className={`p-3.5 rounded-2xl bg-[var(--vybe-surface)] border text-left transition-colors flex items-center gap-3 min-h-[68px] ${
                   isHighlighted
-                    ? 'border-white'
-                    : 'border-[#242424] hover:border-white/35'
+                    ? 'border-[var(--vybe-accent)]'
+                    : 'border-[var(--vybe-border)] hover:border-[var(--vybe-accent)]/50'
                 }`}
               >
-                <div className="w-10 h-10 rounded-xl bg-[#171717] border border-[#242424] flex items-center justify-center text-white shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-center justify-center text-[var(--vybe-text)] shrink-0">
                   <IconComp className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-black tracking-wide text-white leading-tight break-words">
+                  <p className="text-xs font-black tracking-wide text-[var(--vybe-text)] leading-tight break-words">
                     {feature.title}
                   </p>
                   <p className="text-[11px] text-[var(--vybe-text-secondary)] mt-0.5 leading-snug">
@@ -533,17 +533,17 @@ export const ExploreView: React.FC = () => {
 
       {/* Live UNLOAD Room Preview Banner */}
       {primaryUnloadRoom && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#101010] border border-[#242424] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="relative flex items-center justify-center p-3 rounded-xl bg-[#171717] border border-[#242424] text-white shrink-0">
+            <div className="relative flex items-center justify-center p-3 rounded-xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)] shrink-0">
               <Radio className="w-6 h-6 animate-pulse" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded-full bg-white text-black text-[10px] font-black uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] text-[10px] font-black uppercase tracking-wider">
                   LIVE
                 </span>
-                <h3 className="font-bold text-sm text-white">{primaryUnloadRoom.title}</h3>
+                <h3 className="font-bold text-sm text-[var(--vybe-text)]">{primaryUnloadRoom.title}</h3>
               </div>
               <p className="text-xs text-[var(--vybe-text-secondary)] mt-0.5">
                 {primaryUnloadRoom.hostName} · {primaryUnloadRoom.activeListenersCount.toLocaleString()} listeners · {primaryUnloadRoom.topicTag}
@@ -656,7 +656,7 @@ export const ExploreView: React.FC = () => {
                       className={`px-3.5 py-1.5 rounded-xl text-[11px] font-bold shrink-0 ${
                         comm.isJoined
                           ? 'bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)]'
-                          : 'bg-[var(--vybe-accent)] text-white keep-white'
+                          : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                       }`}
                     >
                       {comm.isJoined ? 'Joined' : 'Join'}
@@ -715,7 +715,7 @@ export const ExploreView: React.FC = () => {
                   onClick={() => setSelectedFilter(filter)}
                   className={`px-3.5 py-2 rounded-full text-xs font-bold transition-colors ${
                     active
-                      ? 'bg-[var(--vybe-accent)] text-white keep-white'
+                      ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                       : 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)]'
                   }`}
                 >
@@ -755,7 +755,7 @@ export const ExploreView: React.FC = () => {
                     onClick={() => setSelectedCity(city)}
                     className={`px-3 py-1.5 rounded-full text-[11px] font-semibold ${
                       selectedCity === city
-                        ? 'bg-[var(--vybe-accent)] text-white keep-white'
+                        ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                         : 'bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                     }`}
                   >
@@ -775,7 +775,7 @@ export const ExploreView: React.FC = () => {
                   onClick={() => setSelectedInterest(interest)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${
                     selectedInterest === interest
-                      ? 'bg-[var(--vybe-accent)] text-white keep-white'
+                      ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                       : 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]'
                   }`}
                 >
@@ -866,7 +866,7 @@ export const ExploreView: React.FC = () => {
                           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
                             comm.isJoined
                               ? 'bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text)]'
-                              : 'bg-[var(--vybe-accent)] text-white keep-white'
+                              : 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)]'
                           }`}
                         >
                           {comm.isJoined ? 'Joined' : 'Join Circle'}

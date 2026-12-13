@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Users, Mic, MicOff, Send, X, Volume2, Sparkles } from 'lucide-react';
+import { Shield, Users, Mic, MicOff, Send, X, Sparkles } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
 
 export const UnloadModal: React.FC = () => {
@@ -13,21 +13,21 @@ export const UnloadModal: React.FC = () => {
 
   if (!room) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-fade-in">
-        <div className="relative w-full max-w-md bg-[#0a0f1d] border border-[#262E4A] rounded-3xl shadow-2xl p-6 text-white text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center mx-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+        <div className="relative w-full max-w-md bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl shadow-2xl p-6 text-[var(--vybe-text)] text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--vybe-elevated)] text-[var(--vybe-text)] border border-[var(--vybe-border)] flex items-center justify-center mx-auto">
             <Users className="w-6 h-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-bold text-base text-white">No Active Unload Rooms</h3>
-            <p className="text-xs text-gray-400">
+            <h3 className="font-bold text-base text-[var(--vybe-text)]">No Active Unload Rooms</h3>
+            <p className="text-xs text-[var(--vybe-text-secondary)]">
               There are no live Unload rooms available right now. Check back soon.
             </p>
           </div>
           <button
             type="button"
             onClick={closeModal}
-            className="w-full py-2.5 rounded-xl bg-[#1A1F36] hover:bg-[#262E4A] text-white text-xs font-bold transition-colors"
+            className="w-full py-2.5 rounded-xl bg-[var(--vybe-elevated)] hover:bg-[var(--vybe-border)] text-[var(--vybe-text)] text-xs font-bold transition-colors cursor-pointer"
           >
             Close
           </button>
@@ -45,46 +45,59 @@ export const UnloadModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-fade-in">
-      <div className="relative w-full max-w-xl h-[85vh] flex flex-col bg-[#0a0f1d] border border-[#262E4A] rounded-3xl shadow-2xl overflow-hidden text-white">
-        
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in" onClick={closeModal}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Unload Voice Room"
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-xl h-[85vh] flex flex-col bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl shadow-2xl overflow-hidden text-[var(--vybe-text)]"
+      >
         {/* Header */}
-        <div className="p-4 bg-[#060714] border-b border-[#262E4A] flex items-center justify-between">
+        <div className="p-4 bg-[var(--vybe-surface)] border-b border-[var(--vybe-border)] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <div className="p-2 rounded-xl bg-[var(--vybe-elevated)] text-[var(--vybe-text)] border border-[var(--vybe-border)]">
               <Users className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-white">{room.title}</h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-gray-300">{room.roomCode}</span>
+                <h3 className="font-bold text-sm text-[var(--vybe-text)]">{room.title}</h3>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[var(--vybe-text-secondary)]">
+                  {room.roomCode}
+                </span>
               </div>
-              <p className="text-[11px] text-gray-400">
+              <p className="text-[11px] text-[var(--vybe-text-secondary)]">
                 {room.activeListenersCount} active listeners • {room.mode}
               </p>
             </div>
           </div>
-          <button onClick={closeModal} className="p-2 text-gray-400 hover:text-white rounded-lg">
+          <button
+            type="button"
+            onClick={closeModal}
+            aria-label="Close"
+            className="p-2 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] rounded-full transition-colors cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Zero-Recording Safety Banner */}
-        <div className="p-2.5 px-4 bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-300 text-[11px] flex items-center gap-2">
+        <div className="p-2.5 px-4 bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-400 text-[11px] flex items-center gap-2">
           <Shield className="w-4 h-4 shrink-0 text-emerald-400" />
           <span>{room.safetyNotice}</span>
         </div>
 
         {/* Room Switcher Pills */}
-        <div className="p-2 px-4 bg-[#060714]/60 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-[#262E4A]/40">
+        <div className="p-2 px-4 bg-[var(--vybe-surface)] flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--vybe-border)]">
           {unloadRooms.map(r => (
             <button
               key={r.id}
+              type="button"
               onClick={() => joinUnloadRoom(r)}
-              className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 r.id === room.id 
-                  ? 'bg-gradient-to-r from-[#8B5CF6] to-[#00C6FF] text-white' 
-                  : 'bg-[#1A1F36] text-gray-400 hover:text-white'
+                  ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold' 
+                  : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] border border-[var(--vybe-border)]'
               }`}
             >
               #{r.topicTag}
@@ -93,10 +106,10 @@ export const UnloadModal: React.FC = () => {
         </div>
 
         {/* Message Stream */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#060714]/30 no-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[var(--vybe-bg)]/40 no-scrollbar">
           {room.recentMessages.length === 0 ? (
-            <div className="text-center py-12 text-gray-400 text-xs space-y-2">
-              <Sparkles className="w-6 h-6 mx-auto text-[#00C6FF] opacity-60" />
+            <div className="text-center py-12 text-[var(--vybe-text-secondary)] text-xs space-y-2">
+              <Sparkles className="w-6 h-6 mx-auto text-[var(--vybe-active-violet)] opacity-80" />
               <p>The space is quiet. Speak your truth or listen in silence.</p>
             </div>
           ) : (
@@ -104,10 +117,10 @@ export const UnloadModal: React.FC = () => {
               <div key={msg.id} className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}>
                 <div className={`max-w-[85%] p-3 rounded-2xl text-xs ${
                   msg.isMe 
-                    ? 'bg-gradient-to-r from-[#8B5CF6] to-[#00C6FF] text-white rounded-br-xs' 
-                    : 'bg-[#101322] border border-[#262E4A] text-gray-200 rounded-bl-xs'
+                    ? 'bg-[var(--vybe-elevated)] border border-[var(--vybe-accent)]/40 text-[var(--vybe-text)] rounded-br-xs' 
+                    : 'bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] rounded-bl-xs'
                 }`}>
-                  <div className="flex items-center justify-between gap-4 mb-1 text-[10px] opacity-75">
+                  <div className="flex items-center justify-between gap-4 mb-1 text-[10px] text-[var(--vybe-text-secondary)]">
                     <span className="font-bold">{msg.senderName}</span>
                     <span>{msg.timestamp}</span>
                   </div>
@@ -119,23 +132,24 @@ export const UnloadModal: React.FC = () => {
         </div>
 
         {/* Bottom Voice & Text Bar */}
-        <div className="p-3 bg-[#060714] border-t border-[#262E4A] space-y-2">
+        <div className="p-3 bg-[var(--vybe-surface)] border-t border-[var(--vybe-border)] space-y-2">
           <div className="flex items-center justify-between text-xs px-1">
-            <label className="flex items-center gap-2 cursor-pointer text-gray-300">
+            <label className="flex items-center gap-2 cursor-pointer text-[var(--vybe-text-secondary)]">
               <input 
                 type="checkbox" 
                 checked={isAnonymous} 
                 onChange={(e) => setIsAnonymous(e.target.checked)}
-                className="rounded accent-[#8B5CF6]" 
+                className="rounded accent-[var(--vybe-accent)]" 
               />
               <span className="text-[11px]">Send anonymously</span>
             </label>
             <button
+              type="button"
               onClick={() => setIsMicMuted(!isMicMuted)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
                 isMicMuted 
-                  ? 'bg-red-500/10 border-red-500/30 text-red-300' 
-                  : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 animate-pulse'
+                  ? 'bg-red-500/10 border-red-500/30 text-red-400' 
+                  : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400 animate-pulse'
               }`}
             >
               {isMicMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
@@ -149,12 +163,12 @@ export const UnloadModal: React.FC = () => {
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               placeholder="Unload whatever is on your chest safely..."
-              className="flex-1 px-4 py-2.5 bg-[#101322] border border-[#262E4A] rounded-xl text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+              className="flex-1 px-4 py-2.5 bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] rounded-xl text-xs text-[var(--vybe-text)] focus:outline-none focus:border-[var(--vybe-accent)] placeholder:text-[var(--vybe-text-muted)]"
             />
             <button
               type="submit"
               disabled={!messageText.trim()}
-              className="p-2.5 bg-gradient-to-r from-[#00C6FF] to-[#8B5CF6] disabled:opacity-40 text-white rounded-xl shadow"
+              className="p-2.5 bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] disabled:opacity-40 rounded-xl shadow cursor-pointer transition-opacity"
             >
               <Send className="w-4 h-4" />
             </button>

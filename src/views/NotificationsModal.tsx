@@ -1,5 +1,5 @@
-import React from 'react';
-import { Bell, X, MessageCircle, Sparkles, CheckCircle2, Heart, UserPlus } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Bell, X, MessageCircle, Sparkles, CheckCircle2, Heart, UserPlus, Check } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
 import { VybeEmptyState } from '../components/VybeDesignSystem';
 import { VybeAvatar } from '../components/OptimizedImage';
@@ -10,6 +10,7 @@ export const NotificationsModal: React.FC = () => {
     conversations,
     notifications,
     markNotificationRead,
+    markAllNotificationsRead,
     openUserProfile,
     openSharedPostModal,
     allUsers,
@@ -19,10 +20,25 @@ export const NotificationsModal: React.FC = () => {
     openModal
   } = useVybe();
 
+  const [filterUnreadOnly, setFilterUnreadOnly] = useState<boolean>(false);
+
   const unreadConversations = conversations.filter(c => (c.unreadCount || 0) > 0);
   const hasUpdate = Boolean(updateInfo?.isNewerThanInstalled);
 
-  const hasAnyNotifications =
+  const unreadNotifsCount = useMemo(() => {
+    return notifications.filter(n => !n.isRead).length;
+  }, [notifications]);
+
+  const totalUnreadCount = unreadNotifsCount + unreadConversations.length;
+
+  const filteredNotifications = useMemo(() => {
+    if (filterUnreadOnly) {
+      return notifications.filter(n => !n.isRead);
+    }
+    return notifications;
+  }, [notifications, filterUnreadOnly]);
+
+  const hasAnyItems =
     notifications.length > 0 || unreadConversations.length > 0 || hasUpdate;
 
   const handleOpenNotification = (notif: (typeof notifications)[number]) => {
@@ -60,51 +76,100 @@ export const NotificationsModal: React.FC = () => {
         aria-modal="true"
         aria-label="Notifications"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto bg-[#101010] border border-[#242424] rounded-2xl shadow-2xl p-6 text-[var(--vybe-text)] no-scrollbar space-y-4"
+        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-2xl shadow-2xl p-5 text-[var(--vybe-text)] no-scrollbar space-y-4"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#242424]">
-          <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-white" />
-            <h2 className="text-base font-bold brand-font text-white">Notifications</h2>
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--vybe-border)]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-center justify-center text-[var(--vybe-text)]">
+              <Bell className="w-4 h-4 stroke-[2]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold brand-font text-[var(--vybe-text)]">Notifications</h2>
+              <p className="text-[11px] text-[var(--vybe-text-secondary)]">
+                {totalUnreadCount > 0 ? `${totalUnreadCount} unread updates` : 'All caught up'}
+              </p>
+            </div>
           </div>
+          <div className="flex items-center gap-1">
+            {unreadNotifsCount > 0 && (
+              <button
+                type="button"
+                onClick={markAllNotificationsRead}
+                data-testid="mark_all_read_button"
+                className="px-2.5 py-1 rounded-full text-xs font-semibold text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] transition-colors flex items-center gap-1"
+                title="Mark all notifications as read"
+              >
+                <Check className="w-3 h-3 text-[var(--vybe-active-violet)]" />
+                <span>Mark All Read</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Close notifications"
+              className="p-1.5 text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] hover:bg-[var(--vybe-elevated)] rounded-full transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Filter Tabs (All / Unread) - Matching Android NotificationCenterScreen */}
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={closeModal}
-            aria-label="Close notifications"
-            className="p-1.5 text-[var(--vybe-text-secondary)] hover:text-white hover:bg-[#171717] rounded-full"
+            onClick={() => setFilterUnreadOnly(false)}
+            data-testid="filter_all_notifications"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+              !filterUnreadOnly
+                ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold'
+                : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] border border-[var(--vybe-border)] hover:text-[var(--vybe-text)]'
+            }`}
           >
-            <X className="w-5 h-5" />
+            All ({notifications.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterUnreadOnly(true)}
+            data-testid="filter_unread_notifications"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+              filterUnreadOnly
+                ? 'bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold'
+                : 'bg-[var(--vybe-elevated)] text-[var(--vybe-text-secondary)] border border-[var(--vybe-border)] hover:text-[var(--vybe-text)]'
+            }`}
+          >
+            Unread ({unreadNotifsCount})
           </button>
         </div>
 
         {/* Real Session Notifications List */}
-        {!hasAnyNotifications ? (
+        {!hasAnyItems || (filterUnreadOnly && filteredNotifications.length === 0 && unreadConversations.length === 0) ? (
           <VybeEmptyState
             icon={CheckCircle2}
-            title="You're all caught up"
-            subtitle="Activity, unread direct messages, and release alerts will appear here automatically."
+            title={filterUnreadOnly ? "No unread notifications" : "You're all caught up"}
+            subtitle="Activity, direct messages, and release alerts will appear here automatically."
           />
         ) : (
           <div className="space-y-2.5">
-            {hasUpdate && updateInfo && (
+            {hasUpdate && updateInfo && !filterUnreadOnly && (
               <button
                 type="button"
                 onClick={() => {
                   closeModal();
                   openModal('GITHUB_UPDATES');
                 }}
-                className="w-full text-left p-3.5 rounded-2xl bg-[#171717] border border-[#242424] flex items-start gap-3 hover:border-white/30 transition-colors"
+                className="w-full text-left p-3.5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-start gap-3 hover:border-[var(--vybe-text-secondary)] transition-colors"
               >
-                <div className="p-2.5 rounded-xl bg-[#101010] border border-[#242424] text-white shrink-0 mt-0.5">
+                <div className="p-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] shrink-0 mt-0.5">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-white truncate">
+                    <h4 className="text-xs font-bold text-[var(--vybe-text)] truncate">
                       New VYBE Release {updateInfo.tagName}
                     </h4>
-                    <span className="text-[10px] text-white font-bold shrink-0">Update</span>
+                    <span className="text-[10px] text-[var(--vybe-active-violet)] font-bold shrink-0">Update</span>
                   </div>
                   <p className="text-[11px] text-[var(--vybe-text-secondary)] mt-0.5 line-clamp-2">
                     {updateInfo.name || 'Tap to view release notes and download APK.'}
@@ -122,14 +187,14 @@ export const NotificationsModal: React.FC = () => {
                   setSelectedTab('INBOX');
                   closeModal();
                 }}
-                className="w-full text-left p-3.5 rounded-2xl bg-[#171717] border border-[#242424] flex items-start gap-3 hover:border-white/30 transition-colors"
+                className="w-full text-left p-3.5 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] flex items-start gap-3 hover:border-[var(--vybe-text-secondary)] transition-colors"
               >
-                <div className="p-2.5 rounded-xl bg-[#101010] border border-[#242424] text-white shrink-0 mt-0.5">
+                <div className="p-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] shrink-0 mt-0.5">
                   <MessageCircle className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-white truncate">
+                    <h4 className="text-xs font-bold text-[var(--vybe-text)] truncate">
                       {conv.unreadCount} unread from {conv.peerUser.displayName}
                     </h4>
                     <span className="text-[10px] text-[var(--vybe-text-muted)] shrink-0">
@@ -143,15 +208,15 @@ export const NotificationsModal: React.FC = () => {
               </button>
             ))}
 
-            {notifications.map(notif => (
+            {filteredNotifications.map(notif => (
               <button
                 key={notif.id}
                 type="button"
                 onClick={() => handleOpenNotification(notif)}
                 className={`w-full text-left p-3.5 rounded-2xl border flex items-start gap-3 transition-colors ${
                   notif.isRead
-                    ? 'bg-[#101010] border-[#242424] opacity-85 hover:border-white/30'
-                    : 'bg-[#171717] border-white/25 hover:border-white/40'
+                    ? 'bg-[var(--vybe-surface)] border-[var(--vybe-border)] opacity-85 hover:border-[var(--vybe-text-secondary)]'
+                    : 'bg-[var(--vybe-elevated)] border-[var(--vybe-accent)]/40 hover:border-[var(--vybe-accent)]'
                 }`}
               >
                 {notif.actorAvatarUrl || notif.actorDisplayName ? (
@@ -162,7 +227,7 @@ export const NotificationsModal: React.FC = () => {
                     className="w-9 h-9 shrink-0"
                   />
                 ) : (
-                  <div className="p-2 rounded-xl bg-[#101010] border border-[#242424] text-white shrink-0 mt-0.5">
+                  <div className="p-2 rounded-xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] text-[var(--vybe-text)] shrink-0 mt-0.5">
                     {notif.type === 'FOLLOW' ? (
                       <UserPlus className="w-4 h-4" />
                     ) : notif.type === 'LIKE' || notif.type === 'REACTION' ? (
@@ -174,10 +239,12 @@ export const NotificationsModal: React.FC = () => {
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-white truncate">{notif.title}</h4>
+                    <h4 className="text-xs font-bold text-[var(--vybe-text)] truncate">{notif.title}</h4>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] text-[var(--vybe-text-muted)]">{notif.timestamp}</span>
-                      {!notif.isRead && <span className="w-2 h-2 rounded-full bg-white" />}
+                      {!notif.isRead && (
+                        <span className="w-2 h-2 rounded-full bg-[var(--vybe-accent)]" />
+                      )}
                     </div>
                   </div>
                   <p className="text-[11px] text-[var(--vybe-text-secondary)] mt-0.5 line-clamp-2">{notif.body}</p>
