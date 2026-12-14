@@ -20,7 +20,26 @@ android {
     versionName = "1.3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = "GOOGLE_MAPS_API_KEY_DEFAULT_VALUE"
+    val resolvedMapsApiKey = run {
+      val envFile = rootProject.file(".env")
+      val fromDotEnv = if (envFile.exists()) {
+        envFile.readLines()
+          .map { it.trim() }
+          .firstOrNull { it.startsWith("GOOGLE_MAPS_API_KEY=") }
+          ?.substringAfter("GOOGLE_MAPS_API_KEY=")
+          ?.trim()
+          ?.removeSurrounding("\"")
+          ?.removeSurrounding("'")
+          ?.takeIf { it.isNotBlank() && !it.contains("placeholder", ignoreCase = true) }
+      } else null
+      val fromProp = project.findProperty("GOOGLE_MAPS_API_KEY")?.toString()?.trim()
+        ?.takeIf { it.isNotBlank() && !it.contains("placeholder", ignoreCase = true) }
+      val fromEnv = System.getenv("GOOGLE_MAPS_API_KEY")?.trim()
+        ?.takeIf { it.isNotBlank() && !it.contains("placeholder", ignoreCase = true) }
+      fromDotEnv ?: fromProp ?: fromEnv ?: ""
+    }
+    manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = resolvedMapsApiKey
+    buildConfigField("String", "GOOGLE_MAPS_API_KEY", "\"${resolvedMapsApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     buildConfigField("String", "GOOGLE_API_KEY", "\"${project.findProperty("GOOGLE_API_KEY") ?: System.getenv("GOOGLE_API_KEY") ?: ""}\"")
   }
 
@@ -109,6 +128,7 @@ secrets {
   ignoreList.add("VYBE_API_BASE_URL")
   ignoreList.add("VYBE_WEBRTC_SIGNALING_URL")
   ignoreList.add("GOOGLE_API_KEY")
+  ignoreList.add("GOOGLE_MAPS_API_KEY")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }

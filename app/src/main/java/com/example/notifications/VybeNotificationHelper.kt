@@ -42,7 +42,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * Instagram-grade System Notification Engine for VYBE.
@@ -447,6 +449,26 @@ object VybeNotificationHelper {
     channelId: String = CHANNEL_ID_PRIMARY,
     dedupeKey: String? = null
   ) {
+    ioScope.launch {
+      showNotificationNow(
+        context = context,
+        title = title,
+        body = body,
+        data = data,
+        channelId = channelId,
+        dedupeKey = dedupeKey
+      )
+    }
+  }
+
+  suspend fun showNotificationNow(
+    context: Context,
+    title: String,
+    body: String,
+    data: Map<String, String> = emptyMap(),
+    channelId: String = CHANNEL_ID_PRIMARY,
+    dedupeKey: String? = null
+  ) {
     val appCtx = context.applicationContext
     initNotificationChannels(appCtx)
 
@@ -490,7 +512,7 @@ object VybeNotificationHelper {
       return
     }
 
-    ioScope.launch {
+    withContext(Dispatchers.IO) {
       try {
         val actorUsername = data["actor_username"]?.trim()?.removePrefix("@").orEmpty()
         val actorDisplayName = data["actor_display_name"]?.trim().orEmpty()
@@ -1017,12 +1039,20 @@ object VybeNotificationHelper {
     ).build()
   }
 
+  private val fastImageClient by lazy {
+    SupabaseNetworkClient.okHttpClient.newBuilder()
+      .callTimeout(3, TimeUnit.SECONDS)
+      .connectTimeout(2, TimeUnit.SECONDS)
+      .readTimeout(2, TimeUnit.SECONDS)
+      .build()
+  }
+
   private fun loadCircularAvatarBitmap(avatarUrl: String, fallbackName: String): Bitmap {
     if (avatarUrl.startsWith("http", ignoreCase = true)) {
       avatarCache.get(avatarUrl)?.let { return it }
       try {
         val req = Request.Builder().url(avatarUrl).build()
-        SupabaseNetworkClient.okHttpClient.newCall(req).execute().use { resp ->
+        fastImageClient.newCall(req).execute().use { resp ->
           if (resp.isSuccessful) {
             val bytes = resp.body?.bytes()
             if (bytes != null && bytes.isNotEmpty()) {
@@ -1048,7 +1078,7 @@ object VybeNotificationHelper {
     mediaBitmapCache.get(mediaUrl)?.let { return it }
     return try {
       val req = Request.Builder().url(mediaUrl).build()
-      SupabaseNetworkClient.okHttpClient.newCall(req).execute().use { resp ->
+      fastImageClient.newCall(req).execute().use { resp ->
         if (!resp.isSuccessful) return null
         val bytes = resp.body?.bytes() ?: return null
         if (bytes.isEmpty()) return null

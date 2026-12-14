@@ -53,10 +53,24 @@ jobs:
       - name: Prepare Environment and Google Services
         env:
           GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          CI_GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          CI_GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
         run: |
           if [ ! -f .env ]; then
             echo "Creating .env from .env.example..."
             cp .env.example .env
+          fi
+          if [ -n "$CI_GOOGLE_MAPS_API_KEY" ]; then
+            echo "Applying GOOGLE_MAPS_API_KEY from GitHub Secrets..."
+            grep -v '^GOOGLE_MAPS_API_KEY=' .env > .env.tmp || true
+            printf 'GOOGLE_MAPS_API_KEY=%s\n' "$CI_GOOGLE_MAPS_API_KEY" >> .env.tmp
+            mv .env.tmp .env
+          fi
+          if [ -n "$CI_GOOGLE_API_KEY" ]; then
+            echo "Applying GOOGLE_API_KEY from GitHub Secrets..."
+            grep -v '^GOOGLE_API_KEY=' .env > .env.tmp || true
+            printf 'GOOGLE_API_KEY=%s\n' "$CI_GOOGLE_API_KEY" >> .env.tmp
+            mv .env.tmp .env
           fi
           if [ -n "$GOOGLE_SERVICES_B64" ]; then
             echo "Decoding app/google-services.json from GOOGLE_SERVICES_JSON_B64 secret..."

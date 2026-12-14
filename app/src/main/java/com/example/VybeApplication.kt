@@ -31,12 +31,24 @@ class VybeApplication : Application(), ImageLoaderFactory {
   override fun onCreate() {
     super.onCreate()
 
-    // 0. Initialize single application-level media & image cache manager
+    // 0. Initialize single application-level media & image cache manager and local/session stores
     try {
       VybeCacheManager.init(this)
       Coil.setImageLoader(VybeCacheManager.getImageLoader(this))
     } catch (e: Throwable) {
       Log.w("VybeApplication", "VybeCacheManager init notice: ${e.message}")
+    }
+    try {
+      val um = getSystemService(android.content.Context.USER_SERVICE) as? android.os.UserManager
+      val isUnlocked = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+        um?.isUserUnlocked ?: true
+      } else true
+      if (isUnlocked) {
+        com.example.data.session.SessionManager.getInstance(this)
+        com.example.data.local.VybeLocalStore.getInstance(this)
+      }
+    } catch (e: Throwable) {
+      Log.w("VybeApplication", "Local store init notice: ${e.message}")
     }
 
     // 1. Initialize FirebaseApp with fallback options to ensure FCM token acquisition works
@@ -45,16 +57,22 @@ class VybeApplication : Application(), ImageLoaderFactory {
       if (FirebaseApp.getApps(this).isEmpty()) {
         try {
           FirebaseApp.initializeApp(this)
-        } catch (_: Throwable) {
-          val fallbackBuilder = FirebaseOptions.Builder()
-            .setApplicationId("1:675799521050:android:e80aea6e02d0b1dda47ea3")
-            .setProjectId("vybe-1c966")
-            .setGcmSenderId("675799521050")
-          if (BuildConfig.GOOGLE_API_KEY.isNotBlank()) {
-            fallbackBuilder.setApiKey(BuildConfig.GOOGLE_API_KEY)
-          }
-          FirebaseApp.initializeApp(this, fallbackBuilder.build())
+        } catch (_: Throwable) {}
+      }
+      val existingApp = FirebaseApp.getApps(this).firstOrNull()
+      val currentKey = existingApp?.options?.apiKey.orEmpty()
+      val needsKeyFallback = existingApp == null ||
+        ((currentKey.isBlank() || currentKey == "API_KEY_FROM_BUILD_CONFIG") && BuildConfig.GOOGLE_API_KEY.isNotBlank())
+      if (needsKeyFallback) {
+        try { existingApp?.delete() } catch (_: Throwable) {}
+        val fallbackBuilder = FirebaseOptions.Builder()
+          .setApplicationId("1:675799521050:android:e80aea6e02d0b1dda47ea3")
+          .setProjectId("vybe-1c966")
+          .setGcmSenderId("675799521050")
+        if (BuildConfig.GOOGLE_API_KEY.isNotBlank()) {
+          fallbackBuilder.setApiKey(BuildConfig.GOOGLE_API_KEY)
         }
+        FirebaseApp.initializeApp(this, fallbackBuilder.build())
       }
     } catch (e: Throwable) {
       Log.w("VybeApplication", "FirebaseApp init fallback notice: ${e.message}")

@@ -4003,17 +4003,23 @@ class SupabaseRepository {
           .post(jsonBody)
           .build()
         SupabaseNetworkClient.okHttpClient.newCall(edgeReq).execute().use { resp ->
+          val respStr = resp.body?.string().orEmpty()
           if (resp.isSuccessful) {
-            val respStr = resp.body?.string().orEmpty()
             val parsed = try { JSONObject(respStr) } catch (_: Exception) { null }
             val fcmConfigured = parsed?.optBoolean("fcmConfigured", true) ?: true
             val delivered = parsed?.optInt("delivered", 0) ?: 0
             if (fcmConfigured && (delivered > 0 || parsed?.optBoolean("success", false) == true)) {
               dispatched = true
+            } else {
+              Log.w(TAG, "[FCM] push-dispatch did not deliver: fcmConfigured=$fcmConfigured, delivered=$delivered, reason=${parsed?.optString("error").orEmpty()}")
             }
+          } else {
+            Log.w(TAG, "[FCM] push-dispatch HTTP ${resp.code}: ${respStr.take(150)}")
           }
         }
-      } catch (_: Exception) {}
+      } catch (e: Exception) {
+        Log.w(TAG, "[FCM] push-dispatch exception: ${e.message}")
+      }
     }
 
     // 2. Fallback to hosted VYBE Cloud Run push endpoint (`/api/v1/push/send`)

@@ -3603,7 +3603,8 @@ class VybeRepository private constructor() {
                       actorDisplayName = user.displayName,
                       actorAvatarUrl = user.avatarUrl,
                       mediaUrl = previewImageUrl,
-                      groupName = c.groupName
+                      groupName = c.groupName,
+                      accessToken = token
                     )
                   }
                 }
@@ -3783,6 +3784,63 @@ class VybeRepository private constructor() {
               } else c
             }
             VybeLocalStore.get()?.saveConversations(_conversations.value)
+            if (!target.mediaType.equals("CALL_LOG", ignoreCase = true)) {
+              val recipientIds = (conv.groupMembers.map { it.id } + listOf(conv.peerUser.id))
+                .map { it.trim() }
+                .filter { it.isNotBlank() && it != user.id && !_blockedUserIds.value.contains(it) }
+                .distinct()
+              val msgPreview = when (target.mediaType.uppercase()) {
+                "IMAGE" -> if (target.text.isNotBlank()) "Photo: ${target.text}" else "Sent a photo"
+                "VIDEO" -> if (target.text.isNotBlank()) "Video: ${target.text}" else "Sent a video"
+                "AUDIO", "VOICE" -> "Sent a voice message"
+                else -> target.text.ifBlank { "Sent an attachment" }.take(120)
+              }
+              val pushTitle = if (conv.isGroup && !conv.groupName.isNullOrBlank()) {
+                "${user.displayName} in ${conv.groupName}"
+              } else {
+                user.displayName.ifBlank { "@${user.username}" }
+              }
+              val notifKind = if (conv.isGroup) "GROUP_MESSAGE" else "DIRECT_MESSAGE"
+              val safeEventKey = serverMsg.id?.takeIf { it.isNotBlank() }?.let { "msg_$it" }
+                ?: "msg_${System.currentTimeMillis()}_${(1000..9999).random()}"
+              val previewImageUrl = if (target.mediaType.equals("IMAGE", ignoreCase = true)) resolvedMediaUrl else null
+              recipientIds.forEach { recipientId ->
+                ioScope.launch {
+                  VybeRealtimePushManager.sendInstantUserPush(
+                    recipientId = recipientId,
+                    actorId = user.id,
+                    type = notifKind,
+                    title = pushTitle,
+                    body = msgPreview,
+                    targetId = resolvedConvId,
+                    conversationId = resolvedConvId,
+                    eventKey = safeEventKey,
+                    actorUsername = user.username,
+                    actorDisplayName = user.displayName,
+                    actorAvatarUrl = user.avatarUrl,
+                    mediaUrl = previewImageUrl,
+                    groupName = conv.groupName,
+                    accessToken = token
+                  )
+                  supabaseRepo.triggerBackendPush(
+                    recipientId = recipientId,
+                    actorId = user.id,
+                    type = notifKind,
+                    title = pushTitle,
+                    body = msgPreview,
+                    targetId = resolvedConvId,
+                    conversationId = resolvedConvId,
+                    eventKey = safeEventKey,
+                    actorUsername = user.username,
+                    actorDisplayName = user.displayName,
+                    actorAvatarUrl = user.avatarUrl,
+                    mediaUrl = previewImageUrl,
+                    groupName = conv.groupName,
+                    accessToken = token
+                  )
+                }
+              }
+            }
           } else {
             markMessageFailed(resolvedConvId, clientId, peerIdForLookup)
           }
@@ -3948,7 +4006,8 @@ class VybeRepository private constructor() {
             eventKey = safeEventKey,
             actorUsername = me.username,
             actorDisplayName = me.displayName,
-            actorAvatarUrl = me.avatarUrl
+            actorAvatarUrl = me.avatarUrl,
+            accessToken = token
           )
         }
       }
@@ -4222,7 +4281,8 @@ class VybeRepository private constructor() {
         actorUsername = myUser.username,
         actorDisplayName = myUser.displayName,
         actorAvatarUrl = myUser.avatarUrl,
-        groupName = conv?.groupName
+        groupName = conv?.groupName,
+        accessToken = token
       )
     }
 
@@ -4998,6 +5058,7 @@ class VybeRepository private constructor() {
   suspend fun syncBackgroundNotifications(ctx: Context) {
     if (appContext == null) appContext = ctx.applicationContext
     val session = SessionManager.getInstance(ctx)
+    try { VybeLocalStore.getInstance(ctx) } catch (_: Exception) {}
     val myId = session.userId
     if (!session.isLoggedIn || myId.isNullOrBlank()) return
 
@@ -5990,7 +6051,8 @@ class VybeRepository private constructor() {
             eventKey = "call_$serverId",
             actorUsername = meUser?.username,
             actorDisplayName = meUser?.displayName,
-            actorAvatarUrl = meUser?.avatarUrl
+            actorAvatarUrl = meUser?.avatarUrl,
+            accessToken = token
           )
         }
       }
@@ -7329,7 +7391,7 @@ class VybeRepository private constructor() {
     VybeLocalStore.get()?.saveNotifications(enriched)
   }
 
-  private fun reconcileAndDispatchSystemNotifications(
+  private suspend fun reconcileAndDispatchSystemNotifications(
     myId: String,
     notifications: List<NotificationItem>,
     conversations: List<Conversation>
@@ -7393,7 +7455,7 @@ class VybeRepository private constructor() {
         } else {
           VybeNotificationHelper.CHANNEL_ID_PRIMARY
         }
-        VybeNotificationHelper.showNotification(
+        VybeNotificationHelper.showNotificationNow(
           context = ctx,
           title = item.title,
           body = item.message,
@@ -7401,7 +7463,6 @@ class VybeRepository private constructor() {
           channelId = channelId,
           dedupeKey = canonicalKey
         )
-        VybeNotificationHelper.markEventAsNotified(ctx, canonicalKey, listOf("notif_${item.id}"))
       }
     }
 
@@ -7449,7 +7510,7 @@ class VybeRepository private constructor() {
             msgData["media_url"] = latestIncoming.mediaUrl
           }
 
-          VybeNotificationHelper.showNotification(
+          VybeNotificationHelper.showNotificationNow(
             context = ctx,
             title = senderName,
             body = msgBody,

@@ -6,6 +6,8 @@ import com.example.data.session.SessionManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Production Firebase Cloud Messaging Service for VYBE.
@@ -114,7 +116,10 @@ class VybeFirebaseMessagingService : FirebaseMessagingService() {
       } else true
 
       val session = if (isUnlocked) {
-        try { SessionManager.getInstance(applicationContext) } catch (_: Exception) { null }
+        try {
+          com.example.data.local.VybeLocalStore.getInstance(applicationContext)
+          SessionManager.getInstance(applicationContext)
+        } catch (_: Exception) { null }
       } else null
       val currentUserId = session?.userId
       val isLoggedIn = session?.isLoggedIn == true
@@ -248,14 +253,18 @@ class VybeFirebaseMessagingService : FirebaseMessagingService() {
         )
       )
 
-      VybeNotificationHelper.showNotification(
-        context = applicationContext,
-        title = title,
-        body = body,
-        data = enrichedData,
-        channelId = channelId,
-        dedupeKey = dedupeKey
-      )
+      runBlocking {
+        withTimeoutOrNull(8_000L) {
+          VybeNotificationHelper.showNotificationNow(
+            context = applicationContext,
+            title = title,
+            body = body,
+            data = enrichedData,
+            channelId = channelId,
+            dedupeKey = dedupeKey
+          )
+        }
+      }
     } catch (e: Exception) {
       Log.w(TAG, "Incoming FCM message warning: ${e.message}")
     } finally {
