@@ -361,14 +361,7 @@ interface PushDispatchPayload {
   channelId?: string;
 }
 
-const inMemoryDeviceTokens = new Map<string, {
-  userId: string;
-  fcmToken: string;
-  deviceModel: string;
-  platform: string;
-  lastSeenAt: string;
-  isActive: boolean;
-}>();
+
 
 async function relayRealtimeBroadcast(topic: string, payload: Record<string, any>): Promise<boolean> {
   try {
@@ -453,135 +446,113 @@ async function getGoogleAccessToken(sa: any): Promise<string | null> {
   return null;
 }
 
-async function dispatchFcmPush(payload: PushDispatchPayload): Promise<{ successCount: number; failureCount: number }> {
-  const { tokens, topic, title, body, data = {}, channelId = 'vybe_activity_high_v2' } = payload;
+async function dispatchFcmPush(payload: PushDispatchPayload & { recipientId?: string }): Promise<{ successCount: number; failureCount: number }> {
+  const { tokens, topic, title, body, data = {}, channelId = 'vybe_activity_high_v2', recipientId } = payload;
   if ((!tokens || tokens.length === 0) && !topic) {
     return { successCount: 0, failureCount: 0 };
   }
 
   const sa = getFirebaseServiceAccount();
-  const fcmServerKey = process.env.FCM_SERVER_KEY;
-  const isConfigured = Boolean(sa || fcmServerKey);
+  const isConfigured = Boolean(sa);
+  const recipientHash = recipientId 
+    ? crypto.createHash('sha256').update(String(recipientId)).digest('hex')
+    : (data.recipient_id ? crypto.createHash('sha256').update(String(data.recipient_id)).digest('hex') : 'unknown');
 
-  console.log(`[FCM Push] Dispatching to ${tokens.length} devices (topic=${topic || 'none'}): "${title}" - "${body}"`);
+  console.log(`[FCM v1 Push] Dispatching to ${tokens.length} devices (recipientHash=${recipientHash}): "${title}"`);
 
   recentPushLogs.unshift({
     timestamp: new Date().toISOString(),
     title,
     recipientCount: tokens.length,
-    status: isConfigured ? 'Dispatched (FCM + Realtime Live)' : 'Delivered via Realtime Push',
+    status: isConfigured ? 'Dispatched (FCM v1 HTTP)' : 'Not Configured (Missing Service Account)',
     channel: channelId
   });
   if (recentPushLogs.length > 50) recentPushLogs.pop();
 
-  if (sa) {
-    try {
-      const accessToken = await getGoogleAccessToken(sa);
-      if (accessToken) {
-        const projectId = sa.project_id || 'vybe-social-app';
-        let success = 0;
-        let fail = 0;
-
-        const targets: Array<{ token?: string; topic?: string }> = tokens.map(t => ({ token: t }));
-        if (topic && tokens.length === 0) {
-          targets.push({ topic });
-        }
-
-        for (const target of targets) {
-          try {
-            const resolvedEventKey = String(data.event_key || data.notification_id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
-            const resp = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${accessToken}`
-              },
-              body: JSON.stringify({
-                message: {
-                  ...(target.token ? { token: target.token } : { topic: target.topic }),
-                  notification: {
-                    title: String(title),
-                    body: String(body)
-                  },
-                  data: {
-                    ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
-                    title: String(title),
-                    body: String(body),
-                    event_key: resolvedEventKey,
-                    channel_id: String(channelId || 'vybe_activity_high_v2')
-                  },
-                  android: {
-                    priority: 'HIGH',
-                    ttl: '86400s',
-                    direct_boot_ok: true,
-                    notification: {
-                      channel_id: String(channelId || 'vybe_activity_high_v2'),
-                      visibility: 'PUBLIC',
-                      priority: 'MAX',
-                      default_sound: true,
-                      default_vibrate_timings: true,
-                      notification_priority: 'PRIORITY_MAX'
-                    }
-                  }
-                }
-              })
-            });
-            if (resp.ok) {
-              success++;
-            } else {
-              const errBody = await resp.text();
-              console.warn(`[FCM v1] Device push warning: ${resp.status} - ${errBody}`);
-              if (target.token && (errBody.includes('UNREGISTERED') || errBody.includes('INVALID_ARGUMENT'))) {
-                inMemoryDeviceTokens.delete(target.token);
-                supabaseAdmin?.from('user_device_tokens').update({ is_active: false }).eq('fcm_token', target.token);
-              }
-              fail++;
-            }
-          } catch {
-            fail++;
-          }
-        }
-        return { successCount: success, failureCount: fail };
-      }
-    } catch (e: any) {
-      console.error('[FCM v1] Dispatch error:', e.message);
+  if (!sa) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[FCM v1] CRITICAL: FIREBASE_SERVICE_ACCOUNT is missing in production!');
     }
+    return { successCount: 0, failureCount: tokens.length };
   }
 
-  if (fcmServerKey && tokens.length > 0) {
-    try {
-      const resolvedEventKey = String(data.event_key || data.notification_id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
-      const response = await fetch('https://fcm.googleapis.com/fcm/send', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `key=${fcmServerKey}`
-        },
-        body: JSON.stringify({
-          registration_ids: tokens,
-          // Data-only payload prevents Android OS + VybeFirebaseMessagingService from rendering duplicate notifications
-          data: {
-            ...data,
-            title,
-            body,
-            event_key: resolvedEventKey,
-            channel_id: channelId
-          },
-          priority: 'high'
-        })
-      });
-      const resData: any = await response.json();
-      return {
-        successCount: resData.success || 0,
-        failureCount: resData.failure || 0
-      };
-    } catch (e: any) {
-      console.error('[FCM Legacy] Dispatch error:', e.message);
+  try {
+    const accessToken = await getGoogleAccessToken(sa);
+    if (!accessToken) {
+      console.error('[FCM v1] Failed to obtain Google OAuth2 access token.');
       return { successCount: 0, failureCount: tokens.length };
     }
-  }
 
-  return { successCount: tokens.length, failureCount: 0 };
+    const projectId = sa.project_id || 'vybe-social-app';
+    let success = 0;
+    let fail = 0;
+
+    const targets: Array<{ token?: string; topic?: string }> = tokens.map(t => ({ token: t }));
+    if (topic && tokens.length === 0) {
+      targets.push({ topic });
+    }
+
+    for (const target of targets) {
+      try {
+        const resolvedEventKey = String(data.event_key || data.notification_id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+        const resp = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`
+          },
+          body: JSON.stringify({
+            message: {
+              ...(target.token ? { token: target.token } : { topic: target.topic }),
+              notification: {
+                title: String(title),
+                body: String(body)
+              },
+              data: {
+                ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
+                title: String(title),
+                body: String(body),
+                event_key: resolvedEventKey,
+                channel_id: String(channelId || 'vybe_activity_high_v2')
+              },
+              android: {
+                priority: 'HIGH',
+                ttl: '86400s',
+                direct_boot_ok: true,
+                notification: {
+                  channel_id: String(channelId || 'vybe_activity_high_v2'),
+                  visibility: 'PUBLIC',
+                  priority: 'MAX',
+                  default_sound: true,
+                  default_vibrate_timings: true,
+                  notification_priority: 'PRIORITY_MAX'
+                }
+              }
+            }
+          })
+        });
+
+        const respText = await resp.text();
+        if (resp.ok) {
+          success++;
+          console.log(`[FCM v1] Push attempt success: recipientHash=${recipientHash}, googleStatus=${resp.status}`);
+        } else {
+          fail++;
+          console.warn(`[FCM v1] Push attempt fail: recipientHash=${recipientHash}, googleStatus=${resp.status}, googleCode=${respText}`);
+          if (target.token && (respText.includes('UNREGISTERED') || respText.includes('INVALID_ARGUMENT'))) {
+            supabaseAdmin?.from('user_device_tokens').update({ is_active: false }).eq('fcm_token', target.token);
+          }
+        }
+      } catch (err: any) {
+        fail++;
+        console.error(`[FCM v1] Push attempt exception: recipientHash=${recipientHash}, error=${err.message}`);
+      }
+    }
+    return { successCount: success, failureCount: fail };
+  } catch (e: any) {
+    console.error('[FCM v1] Dispatch error:', e.message);
+    return { successCount: 0, failureCount: tokens.length };
+  }
 }
 
 // Device FCM Token Registration Route (Authenticated & Database Verified)
@@ -699,15 +670,6 @@ app.post('/api/v1/push/register-token', async (req: Request, res: Response): Pro
     return;
   }
 
-  inMemoryDeviceTokens.set(fcmToken, {
-    userId: verifiedUserId,
-    fcmToken,
-    deviceModel: cleanModel,
-    platform: cleanPlatform,
-    lastSeenAt: nowIso,
-    isActive: true
-  });
-
   res.status(200).json({ success: true, registered: true, user_id: verifiedUserId });
 });
 
@@ -735,12 +697,6 @@ app.post('/api/v1/push/send', requireAuth, async (req: Request, res: Response): 
     }
 
     const tokenSet = new Set<string>();
-    for (const entry of inMemoryDeviceTokens.values()) {
-      if (entry.isActive && entry.userId === recipientId) {
-        tokenSet.add(entry.fcmToken);
-      }
-    }
-
     if (supabaseAdmin) {
       const { data: tokenRecords } = await supabaseAdmin
         .from('user_device_tokens')
@@ -767,7 +723,8 @@ app.post('/api/v1/push/send', requireAuth, async (req: Request, res: Response): 
       topic: sanitizedUserTopic,
       title,
       body: resolvedBody,
-      data: safeData
+      data: safeData,
+      recipientId
     });
 
     res.status(200).json({
@@ -793,10 +750,6 @@ const handleAdminBroadcastPush = async (req: Request, res: Response): Promise<vo
 
   try {
     const tokenSet = new Set<string>();
-    for (const entry of inMemoryDeviceTokens.values()) {
-      if (entry.isActive && entry.fcmToken) tokenSet.add(entry.fcmToken);
-    }
-
     if (supabaseAdmin) {
       const { data: tokenRecords } = await supabaseAdmin
         .from('user_device_tokens')

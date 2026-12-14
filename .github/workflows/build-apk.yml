@@ -51,20 +51,21 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Prepare Environment and Google Services
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
           if [ ! -f .env ]; then
             echo "Creating .env from .env.example..."
             cp .env.example .env
           fi
-          if [ ! -f app/google-services.json ]; then
-            echo "Creating fallback google-services.json..."
-            cat << 'EOF' > app/google-services.json
-          {
-            "project_info": { "project_number": "109876543210", "project_id": "vybe-social-app", "storage_bucket": "vybe-social-app.appspot.com" },
-            "client": [{ "client_info": { "mobilesdk_app_id": "1:109876543210:android:a1b2c3d4e5f6071829", "android_client_info": { "package_name": "com.aistudio.vybe.nzqpvx" } }, "oauth_client": [], "api_key": [{ "current_key": "AIzaSyVybeProductionReadyAndroidClientKey2026" }], "services": { "appinvite_service": { "other_platform_oauth_client": [] } } }],
-            "configuration_version": "1"
-          }
-          EOF
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            echo "Decoding app/google-services.json from GOOGLE_SERVICES_JSON_B64 secret..."
+            echo "$GOOGLE_SERVICES_B64" | tr -d ' \n\r' | base64 -d > app/google-services.json
+          elif [ -f app/google-services.json ]; then
+            echo "Using existing local app/google-services.json..."
+          else
+            echo "ERROR: GOOGLE_SERVICES_JSON_B64 secret is missing and app/google-services.json does not exist!"
+            exit 1
           fi
 
       - name: Cache Persistent Signing Keystore

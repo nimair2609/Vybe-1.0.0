@@ -6,7 +6,7 @@
     <string name="gcm_defaultSenderId" translatable="false">675799521050</string>
     <string name="project_id" translatable="false">vybe-1c966</string>
     <string name="default_web_client_id" translatable="false">675799521050-vybe.apps.googleusercontent.com</string>
-    <string name="google_api_key" translatable="false">AIzaSyAx9TH2g8SaMMvsDyozinT_w1jHQIskAmU</string>
+    <string name="google_api_key" translatable="false">API_KEY_FROM_BUILD_CONFIG</string>
 
     <!-- VYBE Command Center & Platform Enforcement -->
     <string name="maintenance_title">Scheduled Maintenance</string>

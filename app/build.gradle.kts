@@ -21,17 +21,33 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = "GOOGLE_MAPS_API_KEY_DEFAULT_VALUE"
+    buildConfigField("String", "GOOGLE_API_KEY", "\"${project.findProperty("GOOGLE_API_KEY") ?: System.getenv("GOOGLE_API_KEY") ?: ""}\"")
+  }
+
+  if (!file("google-services.json").exists()) {
+      throw GradleException("ERROR: app/google-services.json is missing! Please provide google-services.json or GOOGLE_SERVICES_JSON_B64 secret in CI.")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      val isReleaseBuild = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+      val ksPath = System.getenv("KEYSTORE_PATH") ?: project.findProperty("KEYSTORE_PATH")?.toString()
+      val sPass = System.getenv("STORE_PASSWORD") ?: project.findProperty("STORE_PASSWORD")?.toString()
+      val kAlias = System.getenv("KEY_ALIAS") ?: project.findProperty("KEY_ALIAS")?.toString()
+      val kPass = System.getenv("KEY_PASSWORD") ?: project.findProperty("KEY_PASSWORD")?.toString()
+
+      if (isReleaseBuild) {
+        if (ksPath.isNullOrBlank() || sPass.isNullOrBlank() || kAlias.isNullOrBlank() || kPass.isNullOrBlank()) {
+          throw GradleException("ERROR: Release signing requires KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD environment variables to be set!")
+        }
+      }
+
+      storeFile = file(ksPath ?: "${rootDir}/my-upload-key.jks")
+      storePassword = sPass ?: ""
+      keyAlias = kAlias ?: ""
+      keyPassword = kPass ?: ""
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")

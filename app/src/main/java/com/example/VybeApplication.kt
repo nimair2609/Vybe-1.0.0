@@ -50,7 +50,7 @@ class VybeApplication : Application(), ImageLoaderFactory {
             .setApplicationId("1:675799521050:android:e80aea6e02d0b1dda47ea3")
             .setProjectId("vybe-1c966")
             .setGcmSenderId("675799521050")
-            .setApiKey("AIzaSyAx9TH2g8SaMMvsDyozinT_w1jHQIskAmU")
+            .setApiKey(BuildConfig.GOOGLE_API_KEY)
             .build()
           FirebaseApp.initializeApp(this, fallbackOptions)
         }
