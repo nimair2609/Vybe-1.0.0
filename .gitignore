@@ -17,6 +17,13 @@ local.properties
 .env
 app/google-services.json
 debug.keystore
+*.jks
+*.keystore
+*.zip
+*.apk
+*.aab
+.aistudio/
+*.tsbuildinfo
 web/node_modules
 web/dist
 web/.env
@@ -24,5 +31,3 @@ web/.env.local
 node_modules/
 dist/
 package-lock.json
-
-

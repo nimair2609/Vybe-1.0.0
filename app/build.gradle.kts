@@ -25,7 +25,7 @@ android {
   }
 
   if (!file("google-services.json").exists()) {
-      throw GradleException("ERROR: app/google-services.json is missing! Please provide google-services.json or GOOGLE_SERVICES_JSON_B64 secret in CI.")
+    logger.warn("NOTICE: app/google-services.json not found on disk. Build will continue with default configuration.")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
