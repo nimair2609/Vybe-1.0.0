@@ -16,10 +16,42 @@ const PORT = process.env.PORT || 3000;
 
 // Security & Middleware
 app.use(helmet({
-  contentSecurityPolicy: false // Allow CDNs for Admin Dashboard (Chart.js, Lucide, Google Fonts, Supabase)
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://unpkg.com"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https:"],
+      connectSrc: ["'self'", "https://*.supabase.co", "wss://*.supabase.co", "https://cppwadedazpbevkfrchg.supabase.co", "wss://cppwadedazpbevkfrchg.supabase.co"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"]
+    }
+  },
+  crossOriginEmbedderPolicy: false
 }));
+
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)
+  : [];
+
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : '*',
+  origin: (origin, callback) => {
+    // Mobile apps and non-browser clients send no Origin header
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    if (process.env.NODE_ENV !== 'production') {
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return callback(null, true);
+      }
+    }
+    // Reject unknown origin in production
+    return callback(null, false);
+  },
   credentials: true
 }));
 app.use(express.json({ limit: '10mb' }));
@@ -314,7 +346,11 @@ app.post('/api/v1/business/verify', requireAdmin, requirePermission('MANAGE_BUSI
 app.post('/api/v1/capsules/expire', async (req: Request, res: Response): Promise<void> => {
   const apiKey = String(req.headers['x-cron-key'] || '');
   const expectedKey = String(process.env.CRON_SECRET_KEY || '');
-  if (!expectedKey || apiKey !== expectedKey) {
+  if (!expectedKey || !apiKey || Buffer.byteLength(apiKey) !== Buffer.byteLength(expectedKey)) {
+    res.status(401).json({ error: 'Unauthorized cron key.' });
+    return;
+  }
+  if (!crypto.timingSafeEqual(Buffer.from(apiKey), Buffer.from(expectedKey))) {
     res.status(401).json({ error: 'Unauthorized cron key.' });
     return;
   }
@@ -2027,12 +2063,16 @@ app.get('/api/v1/admin/grow', requireAdmin, requirePermission('VIEW_DASHBOARD'),
 });
 
 app.post('/api/v1/admin/grow/moderate', requireAdmin, async (req: Request, res: Response): Promise<void> => {
+  const adminUser = (req as any).user;
+  const adminRole = String((req as any).adminRole || '');
+  if (!hasPermission(adminRole, 'MODERATE_GROW') && !hasPermission(adminRole, 'PUBLISH_GROW_PROGRAMS')) {
+    res.status(403).json({ error: 'Forbidden: Missing MODERATE_GROW or PUBLISH_GROW_PROGRAMS permission.' });
+    return;
+  }
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Database service unavailable.' });
     return;
   }
-  const adminUser = (req as any).user;
-  const adminRole = String((req as any).adminRole || '');
   const { entityType, entityId, action } = req.body || {};
   if (!entityId || !UUID_RE.test(String(entityId))) {
     res.status(400).json({ error: 'Valid UUID entityId is required.' });
