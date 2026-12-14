@@ -143,7 +143,8 @@ app.get('/health', (req: Request, res: Response) => {
     product: 'VYBE 3.0 API & Admin Console',
     brand: 'NR Next | NR Group',
     timestamp: new Date().toISOString(),
-    supabaseConnected: Boolean(supabaseAdmin)
+    supabaseConnected: Boolean(supabaseAdmin),
+    fcmConfigured: Boolean(getFirebaseServiceAccount())
   });
 });
 
@@ -873,13 +874,12 @@ app.get('/api/v1/admin/push-stats', requireAdmin, requirePermission('VIEW_DASHBO
       dbDevices = recentDevices || [];
     }
 
-    const memActive = Array.from(inMemoryDeviceTokens.values()).filter(d => d.isActive);
-    const activeTokensCount = Math.max(dbCount, memActive.length);
-    const recentDevices = dbDevices.length > 0 ? dbDevices : memActive.slice(0, 10);
+    const activeTokensCount = dbCount;
+    const recentDevices = dbDevices;
 
     res.status(200).json({
       activeTokensCount,
-      fcmConfigured: Boolean(getFirebaseServiceAccount() || process.env.FCM_SERVER_KEY),
+      fcmConfigured: Boolean(getFirebaseServiceAccount()),
       realtimeConfigured: true,
       recentDevices,
       recentLogs: recentPushLogs
