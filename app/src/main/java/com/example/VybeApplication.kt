@@ -46,13 +46,14 @@ class VybeApplication : Application(), ImageLoaderFactory {
         try {
           FirebaseApp.initializeApp(this)
         } catch (_: Throwable) {
-          val fallbackOptions = FirebaseOptions.Builder()
+          val fallbackBuilder = FirebaseOptions.Builder()
             .setApplicationId("1:675799521050:android:e80aea6e02d0b1dda47ea3")
             .setProjectId("vybe-1c966")
             .setGcmSenderId("675799521050")
-            .setApiKey(BuildConfig.GOOGLE_API_KEY)
-            .build()
-          FirebaseApp.initializeApp(this, fallbackOptions)
+          if (BuildConfig.GOOGLE_API_KEY.isNotBlank()) {
+            fallbackBuilder.setApiKey(BuildConfig.GOOGLE_API_KEY)
+          }
+          FirebaseApp.initializeApp(this, fallbackBuilder.build())
         }
       }
     } catch (e: Throwable) {

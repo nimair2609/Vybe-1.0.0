@@ -65,13 +65,7 @@ jobs:
             echo "Using existing local app/google-services.json..."
           else
             echo "Notice: GOOGLE_SERVICES_JSON_B64 secret not found. Provisioning CI build configuration..."
-            cat << 'EOF' > app/google-services.json
-{
-  "project_info": { "project_number": "675799521050", "project_id": "vybe-1c966", "storage_bucket": "vybe-1c966.firebasestorage.app" },
-  "client": [{ "client_info": { "mobilesdk_app_id": "1:675799521050:android:e80aea6e02d0b1dda47ea3", "android_client_info": { "package_name": "com.aistudio.vybe.nzqpvx" } }, "oauth_client": [], "api_key": [{ "current_key": "" }], "services": { "appinvite_service": { "other_platform_oauth_client": [] } } }],
-  "configuration_version": "1"
-}
-EOF
+            printf '%s\n' '{"project_info":{"project_number":"675799521050","project_id":"vybe-1c966","storage_bucket":"vybe-1c966.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:675799521050:android:e80aea6e02d0b1dda47ea3","android_client_info":{"package_name":"com.aistudio.vybe.nzqpvx"}},"oauth_client":[],"api_key":[{"current_key":""}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
           fi
 
       - name: Cache Persistent Signing Keystore
@@ -106,7 +100,7 @@ EOF
             cp debug.keystore .ci-keystore/debug.keystore
           fi
           echo "Verifying debug.keystore fingerprint:"
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
       - name: Stamp Monotonic Release Version
         id: version

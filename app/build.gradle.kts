@@ -33,20 +33,20 @@ android {
   signingConfigs {
     create("release") {
       val isReleaseBuild = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-      val ksPath = System.getenv("KEYSTORE_PATH") ?: project.findProperty("KEYSTORE_PATH")?.toString()
+      val ksPath = System.getenv("KEYSTORE_PATH") ?: project.findProperty("KEYSTORE_PATH")?.toString() ?: "${rootDir}/my-upload-key.jks"
       val sPass = System.getenv("STORE_PASSWORD") ?: project.findProperty("STORE_PASSWORD")?.toString()
-      val kAlias = System.getenv("KEY_ALIAS") ?: project.findProperty("KEY_ALIAS")?.toString()
+      val kAlias = System.getenv("KEY_ALIAS") ?: project.findProperty("KEY_ALIAS")?.toString() ?: "upload"
       val kPass = System.getenv("KEY_PASSWORD") ?: project.findProperty("KEY_PASSWORD")?.toString()
 
       if (isReleaseBuild) {
-        if (ksPath.isNullOrBlank() || sPass.isNullOrBlank() || kAlias.isNullOrBlank() || kPass.isNullOrBlank()) {
-          throw GradleException("ERROR: Release signing requires KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD environment variables to be set!")
+        if (!file(ksPath).exists() || sPass.isNullOrBlank() || kAlias.isBlank() || kPass.isNullOrBlank()) {
+          throw GradleException("ERROR: Release signing requires a valid keystore (KEYSTORE_PATH or my-upload-key.jks), STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD environment variables.")
         }
       }
 
-      storeFile = file(ksPath ?: "${rootDir}/my-upload-key.jks")
+      storeFile = file(ksPath)
       storePassword = sPass ?: ""
-      keyAlias = kAlias ?: ""
+      keyAlias = kAlias
       keyPassword = kPass ?: ""
     }
     create("debugConfig") {
@@ -108,6 +108,7 @@ secrets {
   ignoreList.add("SMS_GATEWAY_API_KEY")
   ignoreList.add("VYBE_API_BASE_URL")
   ignoreList.add("VYBE_WEBRTC_SIGNALING_URL")
+  ignoreList.add("GOOGLE_API_KEY")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
