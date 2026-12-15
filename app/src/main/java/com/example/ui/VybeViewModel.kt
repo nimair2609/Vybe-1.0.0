@@ -196,8 +196,10 @@ class VybeViewModel : ViewModel() {
   val isLoggedIn = repository.isLoggedIn
   val isOnline = repository.isOnline
   val isSyncingFeed = repository.isSyncingFeed
+  val feedSyncError = repository.feedSyncError
   val hasMoreFeedPosts = repository.hasMoreFeedPosts
   val isLoadingMorePosts = repository.isLoadingMorePosts
+  val loadMoreError = repository.loadMoreError
   val uploadStatus: StateFlow<UploadStatus> = repository.uploadStatus
   val passwordRecoveryState: StateFlow<PasswordRecoveryState> = repository.passwordRecoveryState
   val lastRecoveredEmailHint = repository.lastRecoveredEmailHint
@@ -880,6 +882,27 @@ class VybeViewModel : ViewModel() {
     com.example.data.remote.SupabaseNetworkClient.clearDnsCooldown()
     _feedRefreshTrigger.tryEmit(Unit)
     refreshAllData()
+  }
+
+  suspend fun refreshFeedModule(): Result<Unit> = repository.refreshFeedModule()
+
+  suspend fun refreshGrowModule(): Result<Unit> = repository.refreshGrowModule()
+
+  suspend fun refreshExploreModule(): Result<Unit> = repository.refreshExploreModule()
+
+  suspend fun refreshNotificationsModule(): Result<Unit> = repository.refreshNotificationsModule()
+
+  suspend fun refreshInboxModule(): Result<Unit> = repository.refreshInboxModule()
+
+  suspend fun refreshProfileModule(targetUserId: String? = null): Result<Unit> {
+    val res = repository.refreshProfileModule(targetUserId)
+    val resolvedId = targetUserId ?: repository.currentUser.value?.id
+    if (!resolvedId.isNullOrBlank() && _selectedUserProfile.value?.id == resolvedId) {
+      repository.allUsers.value.firstOrNull { it.id == resolvedId }?.let { fresh ->
+        _selectedUserProfile.value = fresh
+      }
+    }
+    return res
   }
 
   fun loadMoreFeedPosts() {

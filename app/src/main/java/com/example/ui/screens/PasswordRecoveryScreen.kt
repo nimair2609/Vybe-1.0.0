@@ -131,13 +131,10 @@ fun PasswordRecoveryScreen(viewModel: VybeViewModel) {
 
       when (val state = recoveryState) {
         PasswordRecoveryState.ValidatingLink -> {
-          Spacer(Modifier.height(32.dp))
-          CircularProgressIndicator(color = palette.accent)
-          Spacer(Modifier.height(16.dp))
-          Text(
-            text = "Validating your recovery link securely with VYBE Auth...",
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.textSecondary
+          Spacer(Modifier.height(24.dp))
+          com.example.ui.components.VybeSectionLoader(
+            message = "Validating your recovery link securely with VYBE Auth...",
+            testTag = "recovery_validating_orbital"
           )
           Spacer(Modifier.height(24.dp))
           TextButton(

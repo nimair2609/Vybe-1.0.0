@@ -132,10 +132,9 @@ fun NotificationDiagnosticScreen(viewModel: VybeViewModel) {
               contentAlignment = Alignment.Center
             ) {
               if (diagnostics.isSyncing) {
-                CircularProgressIndicator(
-                  modifier = Modifier.size(22.dp),
-                  color = bannerColor,
-                  strokeWidth = 2.dp
+                com.example.ui.components.VybeInlineSpinner(
+                  size = 22.dp,
+                  color = bannerColor
                 )
               } else {
                 Icon(

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -91,10 +90,13 @@ fun SmartReelVideoPlayer(
 
       // Loading / Buffering spinner
       if (!isReady) {
-        CircularProgressIndicator(
-          color = Color.White,
-          strokeWidth = 3.dp,
-          modifier = Modifier.size(36.dp)
+        VybeOrbitalLoader(
+          size = VybeLoaderSize.MEDIUM,
+          ringSizeOverride = 56.dp,
+          showLogo = false,
+          showWordmark = false,
+          darkSurfaceContext = true,
+          testTag = "reel_buffering_orbital"
         )
       }
 

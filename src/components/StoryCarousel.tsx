@@ -4,7 +4,7 @@ import { useVybe } from '../context/VybeContext';
 import { VybeAvatar } from './OptimizedImage';
 
 export const StoryCarousel: React.FC = () => {
-  const { currentUser, stories, openStoryViewer, openModal } = useVybe();
+  const { currentUser, storyAuthorGroups, openStoryViewer, openModal } = useVybe();
 
   return (
     <div className="py-3 px-4 border-b border-[var(--vybe-border)] bg-[var(--vybe-bg)] overflow-x-auto no-scrollbar transition-colors">
@@ -33,37 +33,45 @@ export const StoryCarousel: React.FC = () => {
           </span>
         </button>
 
-        {/* Peer Stories */}
-        {stories.map((story, idx) => {
-          const handleLabel = story.author.username
-            ? `@${story.author.username}`
-            : story.author.displayName.split(' ')[0] || 'member';
+        {/* Peer Stories (Grouped: strictly 1 ring per author) */}
+        {storyAuthorGroups.map((group) => {
+          const handleLabel = group.author.username
+            ? `@${group.author.username}`
+            : group.author.displayName.split(' ')[0] || 'member';
           return (
             <button
               type="button"
-              key={story.id}
-              onClick={() => openStoryViewer(story.author.id, idx)}
+              key={group.authorId}
+              onClick={() => openStoryViewer(group.authorId, 0)}
+              data-testid={`story_ring_${group.author.username || group.authorId}`}
               className="flex flex-col items-center gap-1.5 cursor-pointer group shrink-0"
             >
-              <div
-                className={`w-[58px] h-[58px] rounded-full p-[2px] transition-transform group-hover:scale-[1.03] ${
-                  story.isViewed
-                    ? 'bg-[var(--vybe-border)]'
-                    : 'bg-[var(--vybe-text)]'
-                }`}
-              >
-                <div className="w-full h-full p-[2px] bg-[var(--vybe-bg)] rounded-full flex items-center justify-center">
-                  <VybeAvatar
-                    src={story.author.avatarUrl}
-                    name={story.author.displayName || story.author.username}
-                    size={50}
-                    className="w-[50px] h-[50px]"
-                  />
+              <div className="relative">
+                <div
+                  className={`w-[58px] h-[58px] rounded-full p-[2px] transition-transform group-hover:scale-[1.03] ${
+                    group.hasUnviewed
+                      ? 'bg-gradient-to-tr from-[#3B82F6] via-[#6366F1] to-[#D946EF]'
+                      : 'bg-[var(--vybe-border)]'
+                  }`}
+                >
+                  <div className="w-full h-full p-[2px] bg-[var(--vybe-bg)] rounded-full flex items-center justify-center">
+                    <VybeAvatar
+                      src={group.author.avatarUrl}
+                      name={group.author.displayName || group.author.username}
+                      size={50}
+                      className="w-[50px] h-[50px]"
+                    />
+                  </div>
                 </div>
+                {group.stories.length > 1 && (
+                  <span className="absolute -bottom-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] text-[10px] font-bold text-[var(--vybe-text)] flex items-center justify-center">
+                    {group.stories.length}
+                  </span>
+                )}
               </div>
               <span
                 className={`text-[11px] font-medium truncate max-w-[64px] ${
-                  story.isViewed ? 'text-[var(--vybe-text-muted)]' : 'text-[var(--vybe-text-secondary)]'
+                  group.hasUnviewed ? 'text-[var(--vybe-text)] font-semibold' : 'text-[var(--vybe-text-muted)]'
                 }`}
               >
                 {handleLabel}

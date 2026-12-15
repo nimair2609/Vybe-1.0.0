@@ -578,10 +578,13 @@ fun VybeVideoPlayer(
     )
 
     if (isBuffering && playbackError == null) {
-      CircularProgressIndicator(
-        color = MaterialTheme.colorScheme.primary,
-        strokeWidth = 2.5.dp,
-        modifier = Modifier.size(34.dp)
+      VybeOrbitalLoader(
+        size = VybeLoaderSize.MEDIUM,
+        ringSizeOverride = 52.dp,
+        showLogo = false,
+        showWordmark = false,
+        darkSurfaceContext = true,
+        testTag = "video_player_buffering_orbital"
       )
     }
 

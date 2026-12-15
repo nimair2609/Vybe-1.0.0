@@ -130,7 +130,10 @@ fun VerificationCenterScreen(viewModel: VybeViewModel) {
     ) {
       if (user == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-          CircularProgressIndicator(color = palette.accent)
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_profile),
+            testTag = "verification_loading_orbital"
+          )
         }
         return@Column
       }
@@ -640,7 +643,7 @@ fun VerificationCenterScreen(viewModel: VybeViewModel) {
             )
           ) {
             if (isSubmitting) {
-              CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+              com.example.ui.components.VybeInlineSpinner(color = Color.White, size = 20.dp)
             } else {
               Icon(Icons.Default.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
               Spacer(modifier = Modifier.width(8.dp))

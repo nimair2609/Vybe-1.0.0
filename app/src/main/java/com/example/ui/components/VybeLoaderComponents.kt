@@ -13,11 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WifiOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,52 +59,19 @@ fun rememberVybeShimmerBrush(): Brush {
 
 /**
  * VYBE Full-Screen Loading Overlay:
- * Minimal circular loading animation with pure black background and VYBE branding.
+ * Signature orbital blue-violet ring with travelling particle and unmodified VYBE branding.
  */
 @Composable
 fun VybeFullScreenLoader(
   message: String = "Loading VYBE...",
   modifier: Modifier = Modifier
 ) {
-  val palette = LocalVybePalette.current
-  Box(
-    modifier = modifier
-      .fillMaxSize()
-      .background(Color.Black)
-      .testTag("vybe_full_screen_loader"),
-    contentAlignment = Alignment.Center
-  ) {
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center
-    ) {
-      Box(
-        modifier = Modifier
-          .size(56.dp)
-          .clip(CircleShape)
-          .background(palette.elevated),
-        contentAlignment = Alignment.Center
-      ) {
-        CircularProgressIndicator(
-          color = palette.textPrimary,
-          strokeWidth = 2.5.dp,
-          modifier = Modifier.size(28.dp)
-        )
-      }
-      Spacer(modifier = Modifier.height(16.dp))
-      VybeStylizedWordmark(
-        height = 15.dp,
-        color = palette.textPrimary,
-        letterSpacingRatio = 0.52f
-      )
-      Spacer(modifier = Modifier.height(6.dp))
-      Text(
-        text = message,
-        fontSize = 13.sp,
-        color = palette.textSecondary
-      )
-    }
-  }
+  VybeLoadingOverlay(
+    visible = true,
+    message = message,
+    modifier = modifier,
+    testTag = "vybe_full_screen_loader"
+  )
 }
 
 /**
@@ -627,34 +591,17 @@ fun VybeErrorRetryBanner(
   onRetry: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  val palette = LocalVybePalette.current
-  Column(
+  Box(
     modifier = modifier
       .fillMaxWidth()
-      .padding(horizontal = 24.dp, vertical = 28.dp)
+      .padding(horizontal = 16.dp, vertical = 20.dp)
       .testTag("vybe_error_retry_banner"),
-    horizontalAlignment = Alignment.CenterHorizontally
+    contentAlignment = Alignment.Center
   ) {
-    Icon(
-      imageVector = Icons.Outlined.WifiOff,
-      contentDescription = null,
-      tint = palette.danger,
-      modifier = Modifier.size(30.dp)
-    )
-    Spacer(modifier = Modifier.height(10.dp))
-    Text(
-      text = message,
-      fontSize = 13.sp,
-      color = palette.textSecondary,
-      textAlign = TextAlign.Center,
-      lineHeight = 18.sp
-    )
-    Spacer(modifier = Modifier.height(14.dp))
-    VybePrimaryButton(
-      text = "Retry",
-      icon = Icons.Outlined.Refresh,
-      onClick = onRetry,
-      testTag = "vybe_error_retry_button"
+    VybeLoadingErrorCard(
+      message = message,
+      onRetry = onRetry,
+      testTag = "vybe_error_retry"
     )
   }
 }

@@ -541,10 +541,6 @@ async function dispatchFcmPush(payload: PushDispatchPayload & { recipientId?: st
           body: JSON.stringify({
             message: {
               ...(target.token ? { token: target.token } : { topic: target.topic }),
-              notification: {
-                title: String(title),
-                body: String(body)
-              },
               data: {
                 ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
                 title: String(title),
@@ -555,15 +551,7 @@ async function dispatchFcmPush(payload: PushDispatchPayload & { recipientId?: st
               android: {
                 priority: 'HIGH',
                 ttl: '86400s',
-                direct_boot_ok: true,
-                notification: {
-                  channel_id: String(channelId || 'vybe_activity_high_v2'),
-                  visibility: 'PUBLIC',
-                  priority: 'MAX',
-                  default_sound: true,
-                  default_vibrate_timings: true,
-                  notification_priority: 'PRIORITY_MAX'
-                }
+                direct_boot_ok: true
               }
             }
           })
@@ -577,7 +565,7 @@ async function dispatchFcmPush(payload: PushDispatchPayload & { recipientId?: st
           fail++;
           console.warn(`[FCM v1] Push attempt fail: recipientHash=${recipientHash}, googleStatus=${resp.status}, googleCode=${respText}`);
           if (target.token && (respText.includes('UNREGISTERED') || respText.includes('INVALID_ARGUMENT'))) {
-            supabaseAdmin?.from('user_device_tokens').update({ is_active: false }).eq('fcm_token', target.token);
+            await supabaseAdmin?.from('user_device_tokens').update({ is_active: false, updated_at: new Date().toISOString() }).eq('fcm_token', target.token);
           }
         }
       } catch (err: any) {
@@ -1340,7 +1328,48 @@ app.get('/api/v1/music/tracks/:trackId', async (req: Request, res: Response): Pr
   res.status(200).json({ success: true, track: data });
 });
 
-// VYBE 2.0 Admin Identity & Command Center Routes
+// Live ICE (STUN/TURN) Configuration Route for WebRTC & Android Call Engine
+app.get('/api/v1/calls/ice-servers', requireAuth, (_req: Request, res: Response): void => {
+  const stunUrl = (process.env.STUN_SERVER_URL || 'stun:stun.l.google.com:19302').trim();
+  const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+    { urls: [stunUrl, 'stun:stun1.l.google.com:19302'] }
+  ];
+  const turnUrl = (process.env.TURN_SERVER_URL || '').trim();
+  const turnUser = (process.env.TURN_USERNAME || '').trim();
+  const turnCred = (process.env.TURN_CREDENTIAL || '').trim();
+  if (
+    turnUrl &&
+    !turnUrl.includes('turn.example.com') &&
+    turnUser &&
+    !turnUser.startsWith('placeholder_') &&
+    turnCred &&
+    !turnCred.startsWith('placeholder_')
+  ) {
+    iceServers.push({ urls: turnUrl, username: turnUser, credential: turnCred });
+  }
+  res.status(200).json({
+    success: true,
+    iceServers,
+    turnConfigured: iceServers.length > 1
+  });
+});
+
+// VYBE 2.0 Admin Identity & Session Validation Routes
+app.get('/api/v1/admin/session', requireAdmin, (req: Request, res: Response): void => {
+  const user = (req as any).user;
+  const adminRole = String((req as any).adminRole || 'MODERATOR').toUpperCase();
+  const isSuperAdmin = Boolean((req as any).isSuperAdmin);
+  res.status(200).json({
+    valid: true,
+    userId: user?.id,
+    email: user?.email || 'admin',
+    role: adminRole,
+    isOwner: isSuperAdmin,
+    isSuperAdmin,
+    permissions: (req as any).adminPermissions || getCapabilitiesForRole(adminRole)
+  });
+});
+
 app.get('/api/v1/admin/me', requireAdmin, (req: Request, res: Response): void => {
   const user = (req as any).user;
   const adminRole = String((req as any).adminRole || 'MODERATOR').toUpperCase();
@@ -1751,9 +1780,9 @@ app.get('/api/v1/admin/reports', requireAdmin, requirePermission('VIEW_REPORTS')
   }
   const { data } = await supabaseAdmin
     .from('reports')
-    .select('id,reporter_id,target_type,target_id,reason,status,admin_notes,created_at,reporter:reporter_id(id,username,display_name)')
+    .select('id,reporter_id,target_type,target_id,category,reason,details,evidence_urls,status,admin_notes,resolution_action,reviewed_by,reviewed_at,created_at,reporter:reporter_id(id,username,display_name)')
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(120);
   res.status(200).json({ success: true, reports: data || [] });
 });
 
@@ -1763,35 +1792,50 @@ app.post('/api/v1/admin/report-action', requireAdmin, requirePermission('RESOLVE
     return;
   }
   const adminUser = (req as any).user;
-  const { reportId, action, notes } = req.body || {};
+  const { reportId, action, notes, resolutionAction } = req.body || {};
   if (!reportId || !UUID_RE.test(String(reportId))) {
     res.status(400).json({ error: 'Valid UUID reportId is required.' });
     return;
   }
   const STATUS_MAP: Record<string, string> = {
-    OPEN: 'OPEN',
-    INVESTIGATE: 'INVESTIGATING',
-    INVESTIGATING: 'INVESTIGATING',
+    OPEN: 'SUBMITTED',
+    SUBMITTED: 'SUBMITTED',
+    UNDER_REVIEW: 'UNDER_REVIEW',
+    INVESTIGATE: 'UNDER_REVIEW',
+    INVESTIGATING: 'UNDER_REVIEW',
+    ACTION_TAKEN: 'ACTION_TAKEN',
+    TAKE_ACTION: 'ACTION_TAKEN',
     RESOLVE: 'RESOLVED',
     RESOLVED: 'RESOLVED',
     APPROVE: 'RESOLVED',
-    DISMISS: 'DISMISSED',
-    DISMISSED: 'DISMISSED',
-    REJECT: 'DISMISSED'
+    DISMISS: 'REJECTED',
+    DISMISSED: 'REJECTED',
+    REJECT: 'REJECTED',
+    REJECTED: 'REJECTED'
   };
   const mapped = STATUS_MAP[String(action || '').toUpperCase().trim()];
   if (!mapped) {
     res.status(400).json({ error: 'Unsupported report status/action.' });
     return;
   }
-  await supabaseAdmin.from('reports').update({ status: mapped, admin_notes: notes ? String(notes) : null }).eq('id', reportId);
+  const { error } = await supabaseAdmin.from('reports').update({
+    status: mapped,
+    admin_notes: notes ? String(notes).slice(0, 1000) : null,
+    resolution_action: resolutionAction ? String(resolutionAction).slice(0, 64) : null,
+    reviewed_by: adminUser?.id || null,
+    reviewed_at: new Date().toISOString()
+  }).eq('id', reportId);
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
   await recordServerAuditLog({
     adminId: String(adminUser?.id || ''),
     adminEmail: String(adminUser?.email || 'admin'),
     action: `REPORT_${mapped}`,
     targetType: 'reports',
     targetId: String(reportId),
-    details: { notes: notes || null }
+    details: { status: mapped, notes: notes || null, resolutionAction: resolutionAction || null }
   });
   res.status(200).json({ success: true, reportId, status: mapped });
 });

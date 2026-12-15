@@ -613,10 +613,9 @@ fun UnfilteredScreen(viewModel: VybeViewModel) {
                   .testTag("unfiltered_publish_button")
               ) {
                 if (isPublishingRaw) {
-                  CircularProgressIndicator(
+                  com.example.ui.components.VybeInlineSpinner(
                     color = com.example.ui.components.contrastingContentColor(palette.accent),
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(15.dp)
+                    size = 15.dp
                   )
                 } else {
                   Text(

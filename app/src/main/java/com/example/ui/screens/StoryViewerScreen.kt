@@ -1130,12 +1130,12 @@ private fun StoryCanvas(
     }
 
     if (!isMediaReady && mediaLoadError == null) {
-      CircularProgressIndicator(
-        color = Color.White,
-        strokeWidth = 2.8.dp,
-        modifier = Modifier
-          .size(38.dp)
-          .testTag("story_loading_spinner")
+      com.example.ui.components.VybeOrbitalLoader(
+        size = com.example.ui.components.VybeLoaderSize.MEDIUM,
+        showLogo = true,
+        showWordmark = false,
+        darkSurfaceContext = true,
+        testTag = "story_loading_spinner"
       )
     }
 

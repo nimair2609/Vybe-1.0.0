@@ -219,7 +219,7 @@ fun LocationPickerDialog(
               modifier = Modifier.size(48.dp).testTag("search_location_button")
             ) {
               if (isSearchingPlaces) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = palette.accent)
+                VybeInlineSpinner(size = 18.dp, color = palette.accent)
               } else {
                 Icon(Icons.Default.Search, contentDescription = "Search place", tint = palette.accent)
               }

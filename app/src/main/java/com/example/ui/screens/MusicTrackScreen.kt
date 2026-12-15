@@ -219,14 +219,11 @@ fun MusicTrackScreen(viewModel: VybeViewModel) {
 
       if (isLoading) {
         item {
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(vertical = 24.dp),
-            contentAlignment = Alignment.Center
-          ) {
-            CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(28.dp))
-          }
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_tracks),
+            onRetry = { viewModel.refreshMusicTrackReels() },
+            testTag = "music_track_loading_orbital"
+          )
         }
       } else if (trackReels.isEmpty()) {
         item {

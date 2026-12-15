@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  X, Music, Send, RotateCcw, Loader2, Eye, MessageCircle, Volume2, VolumeX
+  X, Music, Send, RotateCcw, Loader2, Eye, MessageCircle, Volume2, VolumeX, Trash2, Flag
 } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
 import { FingerHeartReaction } from '../components/FingerHeartReaction';
 import { VybeAvatar } from '../components/OptimizedImage';
+import { VybeConfirmDialog } from '../components/VybeDesignSystem';
 import { formatRelativeTimestamp } from '../utils/timestamp';
 import {
   fetchStoryComments,
@@ -18,13 +19,16 @@ const PHOTO_STORY_DURATION_MS = 5500;
 
 export const StoryViewerModal: React.FC = () => {
   const {
-    stories,
+    activeAuthorGroup,
     activeStoryIndex,
     closeStoryViewer,
     nextStory,
     prevStory,
     toggleStoryLike,
     reactToStory,
+    deleteStory,
+    openReportModal,
+    reportModalTarget,
     openUserProfile,
     setInAppNotificationBanner,
     requireAuth,
@@ -33,7 +37,8 @@ export const StoryViewerModal: React.FC = () => {
     sendMessage
   } = useVybe();
 
-  const currentStory = stories[activeStoryIndex] || stories[0];
+  const authorStories = activeAuthorGroup?.stories || [];
+  const currentStory = authorStories[activeStoryIndex] || authorStories[0];
   const isStoryOwner = Boolean(currentUser && currentStory && currentUser.id === currentStory.author.id);
 
   const isVideoStory = Boolean(
@@ -54,6 +59,8 @@ export const StoryViewerModal: React.FC = () => {
   const [isPressPaused, setIsPressPaused] = useState(false);
   const [isReplyFocused, setIsReplyFocused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // Stories 2.0 Drawers: Viewers (owner-only) & Persistent Story Comments
   const [liveViewsCount, setLiveViewsCount] = useState<number>(currentStory?.viewsCount || 0);
@@ -81,6 +88,7 @@ export const StoryViewerModal: React.FC = () => {
     setIsMediaReady(!hasExternalMedia);
     setShowViewersSheet(false);
     setShowCommentsSheet(false);
+    setShowDeleteConfirm(false);
     setViewersList([]);
     setCommentsList([]);
     setLiveViewsCount(currentStory?.viewsCount || 0);
@@ -103,6 +111,8 @@ export const StoryViewerModal: React.FC = () => {
     isReplyFocused ||
     showViewersSheet ||
     showCommentsSheet ||
+    showDeleteConfirm ||
+    Boolean(reportModalTarget) ||
     !isMediaReady ||
     isBuffering ||
     mediaError;
@@ -284,9 +294,9 @@ export const StoryViewerModal: React.FC = () => {
       onTouchEnd={handleTouchEnd}
     >
       <div className="relative w-full max-w-sm h-[92dvh] max-h-[720px] flex flex-col justify-between bg-[var(--vybe-surface)] border border-[var(--vybe-border)] rounded-3xl overflow-hidden shadow-2xl">
-        {/* Progress Segments */}
+        {/* Progress Segments (Strictly active author's stories) */}
         <div className="absolute top-3 inset-x-3 flex items-center gap-1.5 z-30">
-          {stories.map((s: any, idx: number) => (
+          {authorStories.map((s, idx) => (
             <div key={s.id} className="h-1 flex-1 bg-white/25 rounded-full overflow-hidden">
               <div
                 className="h-full bg-white rounded-full transition-[width] duration-75 ease-linear"
@@ -327,22 +337,45 @@ export const StoryViewerModal: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {(isVideoStory || currentStory.audioTrackUrl) && (
               <button
                 type="button"
                 onClick={() => setIsMuted(m => !m)}
                 aria-label={isMuted ? 'Unmute story audio' : 'Mute story audio'}
-                className="p-2 rounded-full bg-black/45 text-white/90 hover:text-white keep-white"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-black/45 text-white/90 hover:text-white keep-white flex items-center justify-center"
               >
                 {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+            )}
+            {isStoryOwner ? (
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                aria-label="Delete story"
+                data-testid="story_delete_button"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-black/45 text-red-400 hover:text-red-300 flex items-center justify-center"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  openReportModal('STORY', currentStory.id, `@${currentStory.author.username}'s story`)
+                }
+                aria-label="Report story"
+                data-testid="story_report_button"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-black/45 text-white/90 hover:text-red-400 keep-white flex items-center justify-center"
+              >
+                <Flag className="w-4 h-4" />
               </button>
             )}
             <button
               type="button"
               onClick={closeStoryViewer}
               aria-label="Close story"
-              className="p-2 rounded-full bg-black/45 text-white/90 hover:text-white keep-white"
+              className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-black/45 text-white/90 hover:text-white keep-white flex items-center justify-center"
             >
               <X className="w-5 h-5" />
             </button>
@@ -669,6 +702,26 @@ export const StoryViewerModal: React.FC = () => {
           />
         </form>
       </div>
+
+      <VybeConfirmDialog
+        open={showDeleteConfirm}
+        title="Delete this story?"
+        description="This story segment will be permanently removed for all viewers."
+        confirmLabel="Delete Story"
+        tone="danger"
+        loading={deleteBusy}
+        onCancel={() => !deleteBusy && setShowDeleteConfirm(false)}
+        onConfirm={async () => {
+          if (deleteBusy) return;
+          setDeleteBusy(true);
+          try {
+            await deleteStory(currentStory.id);
+            setShowDeleteConfirm(false);
+          } finally {
+            setDeleteBusy(false);
+          }
+        }}
+      />
     </div>
   );
 };

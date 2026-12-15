@@ -21,7 +21,12 @@ import {
   LivePulseStatus,
   AudioTrack,
   PlatformConfigState,
-  DEFAULT_PLATFORM_CONFIG
+  DEFAULT_PLATFORM_CONFIG,
+  ReportCategory,
+  ReportTargetType,
+  DoubleTakePrompt,
+  UndoBannerState,
+  WebCallState
 } from '../types';
 import {
   DEFAULT_GITHUB_REPO,
@@ -70,13 +75,37 @@ import {
   fetchLiveCommunities,
   toggleJoinCommunityInSupabase,
   fetchLiveUnloadRooms,
+  createUnloadRoomInSupabase,
+  fetchRoomMessagesInSupabase,
+  sendRoomMessageInSupabase,
   fetchLiveCrossedPaths,
+  createCrossedPathInSupabase,
+  sendCrossedPathRequestInSupabase,
+  fetchLiveDoubleTakes,
+  createDoubleTakeInSupabase,
+  submitDoubleTakeAnswerInSupabase,
   fetchLiveTimeCapsules,
+  createTimeCapsuleInSupabase,
   fetchLiveShops,
   fetchLiveSpiritualIntentions,
   addSpiritualIntentionInSupabase,
   toggleSpiritualIntentionInSupabase,
   fetchPlatformConfigPublic,
+  fetchUserPrivacyAndSafetyContext,
+  hidePostInSupabase,
+  unhidePostInSupabase,
+  muteUserInSupabase,
+  unmuteUserInSupabase,
+  toggleRestrictUserInSupabase,
+  removeFollowerInSupabase,
+  deletePostInSupabase,
+  deleteStoryInSupabase,
+  toggleStoryReactionInSupabase,
+  deleteConversationInSupabase,
+  toggleMuteConversationInSupabase,
+  checkCalleeBusyRpc,
+  createCallSessionInSupabase,
+  updateCallSessionStatusInSupabase,
   formatChatClock,
   formatRelativeTime
 } from '../services/supabaseService';
@@ -84,8 +113,14 @@ import {
   fetchAudioTracksCatalog,
   joinOrRequestCircleRpc,
   createCircleInSupabase,
-  openCircleChatRpc
+  openCircleChatRpc,
+  recordStoryViewRpc
 } from '../services/storiesCirclesService';
+import {
+  StoryAuthorGroup,
+  canViewerSeeStory,
+  groupStoriesByAuthor
+} from '../utils/storyPrivacyGrouping';
 import { validateProfileEditInput } from '../utils/profileValidation';
 import { vybeRealtime, RealtimePushPayload, RealtimeDbChangePayload } from '../services/realtimeService';
 
@@ -137,15 +172,8 @@ const SPIRITUAL_REFLECTIONS_CATALOG: SpiritualReflection[] = [
   }
 ];
 
-interface CallState {
-  isActive: boolean;
-  isIncoming: boolean;
-  peerUser: User | null;
-  isVideo: boolean;
-  isMuted: boolean;
+interface CallState extends WebCallState {
   isSpeakerOn: boolean;
-  isCameraOff: boolean;
-  durationSeconds: number;
 }
 
 export interface ProfileRouteTarget {
@@ -227,10 +255,33 @@ interface VybeContextType {
   followingIds: string[];
   requestedFollowIds: string[];
   blockedIds: string[];
+  hiddenPostIds: string[];
+  mutedUserIds: string[];
+  restrictedUserIds: string[];
+  vybeMatchIds: string[];
   dismissedSuggestionIds: string[];
   toggleFollowUser: (targetUserId: string) => void;
   toggleBlockUser: (targetUserId: string) => Promise<{ ok: boolean; error?: string }>;
-  reportContentOrUser: (targetType: 'USER' | 'POST', targetId: string, reason: string) => Promise<{ ok: boolean; error?: string }>;
+  hidePost: (postId: string) => Promise<void>;
+  unhidePost: (postId: string) => Promise<void>;
+  muteCreator: (user: User) => Promise<void>;
+  unmuteCreator: (userId: string) => Promise<void>;
+  toggleRestrictUser: (targetUserId: string) => Promise<{ ok: boolean; error?: string }>;
+  removeFollower: (followerUserId: string) => Promise<{ ok: boolean; error?: string }>;
+  deletePost: (postId: string) => Promise<{ ok: boolean; error?: string }>;
+  deleteStory: (storyId: string) => Promise<{ ok: boolean; error?: string }>;
+  undoBanner: UndoBannerState | null;
+  dismissUndoBanner: () => void;
+  reportModalTarget: { targetType: ReportTargetType; targetId: string; targetLabel?: string } | null;
+  openReportModal: (targetType: ReportTargetType, targetId: string, targetLabel?: string) => void;
+  closeReportModal: () => void;
+  reportContentOrUser: (
+    targetType: ReportTargetType,
+    targetId: string,
+    reason: string,
+    category?: ReportCategory,
+    details?: string
+  ) => Promise<{ ok: boolean; error?: string; duplicate?: boolean }>;
   dismissSuggestedUser: (targetUserId: string) => void;
   restoreDismissedSuggestions: () => void;
   searchHistory: string[];
@@ -241,6 +292,7 @@ interface VybeContextType {
 
   // Posts & Shared Post Deep Links
   posts: Post[];
+  allPosts: Post[];
   toggleLikePost: (postId: string) => void;
   ensurePostLoved: (postId: string) => void;
   reactToPost: (postId: string, reaction: VybeReaction) => void;
@@ -273,6 +325,8 @@ interface VybeContextType {
 
   // Stories
   stories: Story[];
+  storyAuthorGroups: StoryAuthorGroup[];
+  activeAuthorGroup: StoryAuthorGroup | null;
   activeStoryAuthorId: string | null;
   activeStoryIndex: number;
   openStoryViewer: (authorId: string, index?: number) => void;
@@ -284,19 +338,28 @@ interface VybeContextType {
   createStory: (storyData: Partial<Story>) => Promise<boolean>;
   patchStoryCounts: (storyId: string, patch: { viewsCount?: number; commentsCount?: number }) => void;
 
-  // Crossed Paths
+  // Crossed Paths & Double Take
   crossedPaths: CrossedPathEncounter[];
-  sendConnectionRequest: (id: string) => void;
-  createCrossedPath: (encounter: Partial<CrossedPathEncounter>) => void;
+  sendConnectionRequest: (id: string) => Promise<void>;
+  createCrossedPath: (encounter: Partial<CrossedPathEncounter>) => Promise<void>;
+  doubleTakes: DoubleTakePrompt[];
+  createDoubleTakePrompt: (promptText: string, category?: string) => Promise<{ ok: boolean; error?: string }>;
+  submitDoubleTakeAnswer: (promptId: string, answerText: string) => Promise<{ ok: boolean; error?: string }>;
 
   // Time Capsules
   timeCapsules: TimeCapsule[];
-  createTimeCapsule: (capsule: Partial<TimeCapsule>) => void;
+  createTimeCapsule: (capsule: Partial<TimeCapsule>) => Promise<void>;
 
   // Unload Rooms
   unloadRooms: UnloadRoom[];
   selectedUnloadRoom: UnloadRoom | null;
   joinUnloadRoom: (room: UnloadRoom) => void;
+  createUnloadRoom: (params: {
+    title: string;
+    description: string;
+    topicTag: string;
+    mode: 'VOICE_AND_TEXT' | 'VOICE_ONLY' | 'TEXT_ONLY';
+  }) => Promise<{ ok: boolean; error?: string }>;
   sendUnloadMessage: (roomId: string, text: string, isAnonymous: boolean) => void;
 
   // Spiritual Mode
@@ -337,6 +400,8 @@ interface VybeContextType {
   startConversationWithUser: (peerUser: User) => Promise<{ ok: boolean; conversation?: Conversation; error?: string }>;
   sendMessage: (convId: string, text: string, attachmentFile?: Blob) => Promise<void>;
   retryMessage: (convId: string, messageId: string) => Promise<void>;
+  deleteConversation: (conversationId: string) => Promise<{ ok: boolean; error?: string }>;
+  toggleMuteConversation: (conversationId: string) => Promise<void>;
   refreshConversations: () => Promise<void>;
 
   // Notifications
@@ -346,10 +411,10 @@ interface VybeContextType {
 
   // Calls
   callState: CallState;
-  startCall: (peerUser: User, isVideo: boolean) => void;
-  acceptCall: () => void;
-  declineCall: () => void;
-  endCall: () => void;
+  startCall: (peerUser: User, isVideo: boolean) => Promise<void>;
+  acceptCall: () => Promise<void>;
+  declineCall: () => Promise<void>;
+  endCall: () => Promise<void>;
   toggleCallMute: () => void;
   toggleCallCamera: () => void;
 
@@ -490,6 +555,17 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [requestedFollowIds, setRequestedFollowIds] = useState<string[]>([]);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const [hiddenPostIds, setHiddenPostIds] = useState<string[]>([]);
+  const [mutedUserIds, setMutedUserIds] = useState<string[]>([]);
+  const [restrictedUserIds, setRestrictedUserIds] = useState<string[]>([]);
+  const [vybeMatchIds, setVybeMatchIds] = useState<string[]>([]);
+  const [undoBanner, setUndoBanner] = useState<UndoBannerState | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [reportModalTarget, setReportModalTarget] = useState<{
+    targetType: ReportTargetType;
+    targetId: string;
+    targetLabel?: string;
+  } | null>(null);
 
   const dismissedStorageKey = authUser?.id ? `vybe_dismissed_suggestions_v1_${authUser.id}` : null;
   const [dismissedSuggestionIds, setDismissedSuggestionIds] = useState<string[]>([]);
@@ -543,6 +619,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Live Domain Features (zero mock arrays)
   const [crossedPaths, setCrossedPaths] = useState<CrossedPathEncounter[]>([]);
+  const [doubleTakes, setDoubleTakes] = useState<DoubleTakePrompt[]>([]);
   const [timeCapsules, setTimeCapsules] = useState<TimeCapsule[]>([]);
   const [unloadRooms, setUnloadRooms] = useState<UnloadRoom[]>([]);
   const [selectedUnloadRoom, setSelectedUnloadRoom] = useState<UnloadRoom | null>(null);
@@ -627,8 +704,14 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isMuted: false,
     isSpeakerOn: true,
     isCameraOff: false,
-    durationSeconds: 0
+    durationSeconds: 0,
+    status: 'ENDED'
   });
+  const callStateRef = useRef<CallState>(callState);
+  useEffect(() => {
+    callStateRef.current = callState;
+  }, [callState]);
+  const callRingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [currentAudioTrack, setCurrentAudioTrack] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
@@ -643,6 +726,27 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const dismissBanner = () => setInAppNotificationBanner(null);
   const dismissDmError = () => setDmError(null);
+  const dismissUndoBanner = () => {
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoBanner(null);
+  };
+  const showUndoToast = (banner: Omit<UndoBannerState, 'id'>) => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setUndoBanner({ id: `undo_${Date.now()}`, ...banner });
+    undoTimerRef.current = setTimeout(() => {
+      setUndoBanner(null);
+      undoTimerRef.current = null;
+    }, 6000);
+  };
+
+  const openReportModal = (targetType: ReportTargetType, targetId: string, targetLabel?: string) => {
+    if (!requireAuth('Sign in to submit moderation reports.')) return;
+    setReportModalTarget({ targetType, targetId, targetLabel });
+  };
+  const closeReportModal = () => setReportModalTarget(null);
 
   // Auth helpers
   const openAuthModal = (prompt?: string, mode: 'LOGIN' | 'SIGNUP' | 'RESET' = 'LOGIN') => {
@@ -666,13 +770,16 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const hydrateAuthenticatedUserData = async (session: AuthSessionUser) => {
     vybeCache.setUserId(session.id);
 
-    const [ownProfile, graph, convRes, notifs, capsules, userIntentions] = await Promise.all([
+    const [ownProfile, graph, safetyCtx, convRes, notifs, capsules, userIntentions, livePaths, liveTakes] = await Promise.all([
       fetchMyAuthenticatedProfile(session.id, session.accessToken),
       fetchUserSocialGraph(session.id),
+      fetchUserPrivacyAndSafetyContext(session.id),
       fetchConversationsForUser(session.id),
       fetchLiveNotifications(session.id),
       fetchLiveTimeCapsules(session.id),
-      fetchLiveSpiritualIntentions(session.id)
+      fetchLiveSpiritualIntentions(session.id),
+      fetchLiveCrossedPaths(session.id),
+      fetchLiveDoubleTakes(session.id)
     ]);
 
     if (ownProfile) {
@@ -686,11 +793,17 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setFollowingIds(graph.followingIds);
     setRequestedFollowIds(graph.requestedFollowIds);
     setBlockedIds(graph.blockedIds || []);
+    setHiddenPostIds(safetyCtx.hiddenPostIds);
+    setMutedUserIds(safetyCtx.mutedUserIds);
+    setRestrictedUserIds(safetyCtx.restrictedUserIds);
+    setVybeMatchIds(safetyCtx.vybeMatchIds);
     setConversations(convRes.conversations);
     if (convRes.error) setDmError(convRes.error);
     setNotifications(notifs);
     setTimeCapsules(capsules);
     setIntentions(userIntentions);
+    setCrossedPaths(livePaths);
+    setDoubleTakes(liveTakes);
 
     setPosts(prev =>
       prev.map(p => ({
@@ -699,6 +812,19 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userReaction: graph.reactionsByPostId[p.id],
         isSaved: graph.savedPostIds.includes(p.id)
       }))
+    );
+
+    const viewedSet = new Set(safetyCtx.viewedStoryIds);
+    setStories(prev =>
+      prev.map(s => {
+        const myRx = safetyCtx.storyReactionsByStoryId[s.id];
+        return {
+          ...s,
+          isViewed: s.isViewed || viewedSet.has(s.id),
+          myReaction: myRx || s.myReaction,
+          isLikedByMe: Boolean(myRx || s.isLikedByMe)
+        };
+      })
     );
   };
 
@@ -753,6 +879,10 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setFollowingIds([]);
     setRequestedFollowIds([]);
     setBlockedIds([]);
+    setHiddenPostIds([]);
+    setMutedUserIds([]);
+    setRestrictedUserIds([]);
+    setVybeMatchIds([]);
     setDismissedSuggestionIds([]);
     setSearchHistory([]);
     setConversations([]);
@@ -867,13 +997,14 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthUser(activeSession);
       setIsAuthChecking(false);
 
-      const [liveProfiles, livePosts, liveStories, liveComms, liveRooms, livePaths, liveShops, liveTracks, liveCfg] = await Promise.all([
+      const [liveProfiles, livePosts, liveStories, liveComms, liveRooms, livePaths, liveTakes, liveShops, liveTracks, liveCfg] = await Promise.all([
         fetchLiveProfiles({ forceRefresh, throwOnError: true }),
         fetchLivePosts(undefined, { limit: 20, forceRefresh, throwOnError: true }),
         fetchLiveStories(undefined, { forceRefresh, throwOnError: true }),
         fetchLiveCommunities(activeSession?.id),
         fetchLiveUnloadRooms(),
-        fetchLiveCrossedPaths(),
+        fetchLiveCrossedPaths(activeSession?.id),
+        fetchLiveDoubleTakes(activeSession?.id),
         fetchLiveShops(),
         fetchAudioTracksCatalog(),
         fetchPlatformConfigPublic()
@@ -894,6 +1025,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCommunities(liveComms);
       setUnloadRooms(liveRooms);
       setCrossedPaths(livePaths);
+      setDoubleTakes(liveTakes);
       setShops(liveShops);
       setAudioTracks(liveTracks);
       setPlatformConfig(liveCfg);
@@ -1203,10 +1335,150 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (freshNotifs.length > 0) setNotifications(freshNotifs);
     };
 
+    const handleDbCallSession = async (change: RealtimeDbChangePayload) => {
+      const rec = change.record;
+      if (!rec?.id) return;
+      const callerId = String(rec.caller_id || '');
+      const calleeId = String(rec.callee_id || '');
+      const status = String(rec.status || '').toUpperCase();
+      const myId = authUser.id;
+      if (callerId !== myId && calleeId !== myId) return;
+
+      const currentCall = callStateRef.current;
+
+      // Incoming RINGING call for me
+      if (calleeId === myId && status === 'RINGING') {
+        if (currentCall.isActive && currentCall.sessionId && currentCall.sessionId !== rec.id) {
+          // Already busy in another call
+          updateCallSessionStatusInSupabase({ sessionId: rec.id, status: 'BUSY', endReason: 'Callee busy' });
+          return;
+        }
+        let peer = allUsers.find(u => u.id === callerId) || null;
+        if (!peer) {
+          const prof = await fetchProfileByUsernameOrId({ userId: callerId });
+          if (prof.status === 'FOUND' && prof.user) peer = prof.user;
+        }
+        if (peer) {
+          setCallState({
+            isActive: true,
+            sessionId: rec.id,
+            isIncoming: true,
+            peerUser: peer,
+            isVideo: String(rec.call_type || '').toUpperCase() === 'VIDEO',
+            isMuted: false,
+            isSpeakerOn: true,
+            isCameraOff: false,
+            durationSeconds: 0,
+            status: 'RINGING'
+          });
+        }
+        return;
+      }
+
+      // Updates to my active call session
+      if (currentCall.sessionId === rec.id) {
+        if (status === 'ACCEPTED') {
+          if (callRingTimeoutRef.current) {
+            clearTimeout(callRingTimeoutRef.current);
+            callRingTimeoutRef.current = null;
+          }
+          setCallState(prev => ({ ...prev, isIncoming: false, status: 'CONNECTED' }));
+        } else if (status === 'REJECTED' || status === 'DECLINED') {
+          if (callRingTimeoutRef.current) {
+            clearTimeout(callRingTimeoutRef.current);
+            callRingTimeoutRef.current = null;
+          }
+          setInAppNotificationBanner('Call declined.');
+          setCallState(prev => ({
+            ...prev,
+            isActive: false,
+            isIncoming: false,
+            status: 'DECLINED',
+            sessionId: undefined,
+            peerUser: null
+          }));
+          setActiveModal(prev => (prev === 'CALL_SCREEN' ? null : prev));
+        } else if (status === 'BUSY') {
+          if (callRingTimeoutRef.current) {
+            clearTimeout(callRingTimeoutRef.current);
+            callRingTimeoutRef.current = null;
+          }
+          setInAppNotificationBanner('User is currently on another call.');
+          setCallState(prev => ({
+            ...prev,
+            isActive: false,
+            isIncoming: false,
+            status: 'BUSY',
+            sessionId: undefined,
+            peerUser: null
+          }));
+          setActiveModal(prev => (prev === 'CALL_SCREEN' ? null : prev));
+        } else if (status === 'MISSED' || status === 'ENDED') {
+          if (callRingTimeoutRef.current) {
+            clearTimeout(callRingTimeoutRef.current);
+            callRingTimeoutRef.current = null;
+          }
+          if (status === 'MISSED') {
+            setInAppNotificationBanner('No answer.');
+          }
+          setCallState(prev => ({
+            ...prev,
+            isActive: false,
+            isIncoming: false,
+            status: status === 'MISSED' ? 'MISSED' : 'ENDED',
+            sessionId: undefined,
+            peerUser: null
+          }));
+          setActiveModal(prev => (prev === 'CALL_SCREEN' ? null : prev));
+        }
+      }
+    };
+
+    const handleDbStoryChange = async () => {
+      const freshStories = await fetchLiveStories(undefined, { forceRefresh: true });
+      const safetyCtx = await fetchUserPrivacyAndSafetyContext(authUser.id);
+      const viewedSet = new Set(safetyCtx.viewedStoryIds);
+      setStories(
+        freshStories.map(s => ({
+          ...s,
+          isViewed: s.isViewed || viewedSet.has(s.id),
+          myReaction: safetyCtx.storyReactionsByStoryId[s.id] || s.myReaction,
+          isLikedByMe: Boolean(safetyCtx.storyReactionsByStoryId[s.id] || s.isLikedByMe)
+        }))
+      );
+    };
+
+    const handleDbRoomChange = async (change: RealtimeDbChangePayload) => {
+      if (change.table === 'rooms') {
+        const freshRooms = await fetchLiveUnloadRooms();
+        setUnloadRooms(freshRooms);
+      } else if (change.table === 'room_messages' && change.record?.room_id) {
+        const rid = String(change.record.room_id);
+        const msgs = await fetchRoomMessagesInSupabase(rid, authUser.id);
+        setUnloadRooms(prev => prev.map(r => (r.id === rid ? { ...r, recentMessages: msgs } : r)));
+        setSelectedUnloadRoom(prev => (prev && prev.id === rid ? { ...prev, recentMessages: msgs } : prev));
+      }
+    };
+
+    const handleDbCrossedPathChange = async () => {
+      const freshPaths = await fetchLiveCrossedPaths(authUser.id);
+      setCrossedPaths(freshPaths);
+    };
+
+    const handleDbDoubleTakeChange = async () => {
+      const freshTakes = await fetchLiveDoubleTakes(authUser.id);
+      setDoubleTakes(freshTakes);
+    };
+
     vybeRealtime.connect(authUser.id, authUser.accessToken, {
       onPushEvent: handleRealtimePush,
       onDbMessage: handleDbMessage,
       onDbNotification: handleDbNotification,
+      onDbCallSession: handleDbCallSession,
+      onDbStoryChange: handleDbStoryChange,
+      onDbRoomChange: handleDbRoomChange,
+      onDbCrossedPathChange: handleDbCrossedPathChange,
+      onDbDoubleTakeChange: handleDbDoubleTakeChange,
       onConnectionChange: setIsRealtimeConnected
     });
 
@@ -1250,16 +1522,16 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkForUpdates(undefined, true);
   }, []);
 
-  // Call timer
+  // Call timer (only counts once call is connected)
   useEffect(() => {
     let timer: any;
-    if (callState.isActive && !callState.isIncoming) {
+    if (callState.isActive && !callState.isIncoming && callState.status === 'CONNECTED') {
       timer = setInterval(() => {
         setCallState(prev => ({ ...prev, durationSeconds: prev.durationSeconds + 1 }));
       }, 1000);
     }
     return () => clearInterval(timer);
-  }, [callState.isActive, callState.isIncoming]);
+  }, [callState.isActive, callState.isIncoming, callState.status]);
 
   // Navigation & Profile Actions
   const closeDownloadPage = () => {
@@ -1535,11 +1807,158 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { ok: true };
   };
 
+  const hidePost = async (postId: string): Promise<void> => {
+    if (!requireAuth('Sign in to hide posts from your feed.')) return;
+    if (!currentUser || !postId) return;
+    setHiddenPostIds(prev => (prev.includes(postId) ? prev : [...prev, postId]));
+    const ok = await hidePostInSupabase(currentUser.id, postId);
+    if (!ok) {
+      setHiddenPostIds(prev => prev.filter(id => id !== postId));
+      setInAppNotificationBanner('Could not hide post. Please try again.');
+      return;
+    }
+    showUndoToast({
+      message: 'Post hidden from your feeds',
+      actionLabel: 'Undo',
+      onUndo: () => unhidePost(postId)
+    });
+  };
+
+  const unhidePost = async (postId: string): Promise<void> => {
+    if (!currentUser || !postId) return;
+    setHiddenPostIds(prev => prev.filter(id => id !== postId));
+    dismissUndoBanner();
+    const ok = await unhidePostInSupabase(currentUser.id, postId);
+    if (!ok) {
+      setHiddenPostIds(prev => (prev.includes(postId) ? prev : [...prev, postId]));
+      setInAppNotificationBanner('Could not restore post.');
+    } else {
+      setInAppNotificationBanner('Post restored to your feeds.');
+    }
+  };
+
+  const muteCreator = async (user: User): Promise<void> => {
+    if (!requireAuth('Sign in to mute accounts.')) return;
+    if (!currentUser || !user?.id || user.id === currentUser.id) return;
+    setMutedUserIds(prev => (prev.includes(user.id) ? prev : [...prev, user.id]));
+    const ok = await muteUserInSupabase(currentUser.id, user.id);
+    if (!ok) {
+      setMutedUserIds(prev => prev.filter(id => id !== user.id));
+      setInAppNotificationBanner('Could not mute creator.');
+      return;
+    }
+    showUndoToast({
+      message: `Muted @${user.username}`,
+      actionLabel: 'Undo',
+      onUndo: () => unmuteCreator(user.id)
+    });
+  };
+
+  const unmuteCreator = async (userId: string): Promise<void> => {
+    if (!currentUser || !userId) return;
+    setMutedUserIds(prev => prev.filter(id => id !== userId));
+    dismissUndoBanner();
+    const ok = await unmuteUserInSupabase(currentUser.id, userId);
+    if (!ok) {
+      setMutedUserIds(prev => (prev.includes(userId) ? prev : [...prev, userId]));
+      setInAppNotificationBanner('Could not unmute creator.');
+    } else {
+      setInAppNotificationBanner('Creator unmuted.');
+    }
+  };
+
+  const toggleRestrictUser = async (targetUserId: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to restrict accounts.')) {
+      return { ok: false, error: 'Sign in required.' };
+    }
+    if (!currentUser || !targetUserId || targetUserId === currentUser.id) {
+      return { ok: false, error: 'Invalid target user.' };
+    }
+    const alreadyRestricted = restrictedUserIds.includes(targetUserId);
+    const shouldRestrict = !alreadyRestricted;
+    const ok = await toggleRestrictUserInSupabase({
+      restrictorId: currentUser.id,
+      restrictedId: targetUserId,
+      shouldRestrict
+    });
+    if (!ok) {
+      setInAppNotificationBanner('Could not update restriction setting.');
+      return { ok: false, error: 'Could not update restriction.' };
+    }
+    if (shouldRestrict) {
+      setRestrictedUserIds(prev => (prev.includes(targetUserId) ? prev : [...prev, targetUserId]));
+      setInAppNotificationBanner('Account restricted.');
+    } else {
+      setRestrictedUserIds(prev => prev.filter(id => id !== targetUserId));
+      setInAppNotificationBanner('Account unrestricted.');
+    }
+    return { ok: true };
+  };
+
+  const removeFollower = async (followerUserId: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to manage your followers.')) {
+      return { ok: false, error: 'Sign in required.' };
+    }
+    if (!currentUser || !followerUserId) return { ok: false, error: 'Invalid follower.' };
+    const ok = await removeFollowerInSupabase(currentUser.id, followerUserId);
+    if (!ok) {
+      setInAppNotificationBanner('Could not remove follower.');
+      return { ok: false, error: 'Could not remove follower.' };
+    }
+    setCurrentUser(prev =>
+      prev ? { ...prev, followersCount: Math.max(0, prev.followersCount - 1) } : prev
+    );
+    setAllUsers(prev =>
+      prev.map(u => (u.id === followerUserId ? { ...u, followsMe: false } : u))
+    );
+    setViewedProfileUser(prev =>
+      prev && prev.id === followerUserId ? { ...prev, followsMe: false } : prev
+    );
+    setInAppNotificationBanner('Follower removed.');
+    return { ok: true };
+  };
+
+  const deletePost = async (postId: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to delete posts.')) {
+      return { ok: false, error: 'Sign in required.' };
+    }
+    if (!currentUser) return { ok: false, error: 'Sign in required.' };
+    const ok = await deletePostInSupabase(postId, currentUser.id);
+    if (!ok) {
+      setInAppNotificationBanner('Could not delete post.');
+      return { ok: false, error: 'Could not delete post.' };
+    }
+    setPosts(prev => prev.filter(p => p.id !== postId));
+    setViewedProfilePosts(prev => prev.filter(p => p.id !== postId));
+    if (resolvedSharedPost?.id === postId) {
+      closeSharedPostModal();
+    }
+    setInAppNotificationBanner('Post deleted.');
+    return { ok: true };
+  };
+
+  const deleteStory = async (storyId: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to delete your story.')) {
+      return { ok: false, error: 'Sign in required.' };
+    }
+    if (!currentUser) return { ok: false, error: 'Sign in required.' };
+    const ok = await deleteStoryInSupabase(storyId, currentUser.id);
+    if (!ok) {
+      setInAppNotificationBanner('Could not delete story.');
+      return { ok: false, error: 'Could not delete story.' };
+    }
+    setStories(prev => prev.filter(s => s.id !== storyId));
+    setInAppNotificationBanner('Story deleted.');
+    return { ok: true };
+  };
+
   const reportContentOrUser = async (
-    targetType: 'USER' | 'POST',
+    targetType: ReportTargetType,
     targetId: string,
-    reason: string
-  ): Promise<{ ok: boolean; error?: string }> => {
+    reason: string,
+    category: ReportCategory = 'OTHER',
+    details?: string
+  ): Promise<{ ok: boolean; error?: string; duplicate?: boolean }> => {
     if (!requireAuth('Sign in to submit moderation reports.')) {
       return { ok: false, error: 'Sign in required.' };
     }
@@ -1548,7 +1967,9 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       reporterId: currentUser.id,
       targetType,
       targetId,
-      reason
+      category,
+      reason,
+      details
     });
     if (res.ok) {
       setInAppNotificationBanner('Report submitted for moderation review.');
@@ -1904,55 +2325,167 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return false;
   };
 
-  // Stories
-  const openStoryViewer = (authorId: string, index?: number) => {
-    const normalizedAuthor = (authorId || '').toLowerCase();
-    const matchedIdx =
-      typeof index === 'number' && index >= 0 && index < stories.length
-        ? index
-        : stories.findIndex(s => (s.author?.id || '').toLowerCase() === normalizedAuthor);
-    const safeIdx = matchedIdx >= 0 ? matchedIdx : 0;
-    const targetStory = stories[safeIdx];
-    if (targetStory) {
-      setStories(prev => prev.map((s, idx) => (idx === safeIdx ? { ...s, isViewed: true } : s)));
+  // Filtered Posts & Grouped Stories (respects blocks, hides, mutes, restrictions, privacy & expiry)
+  const visiblePosts = React.useMemo(
+    () =>
+      posts.filter(
+        p =>
+          !hiddenPostIds.includes(p.id) &&
+          !mutedUserIds.includes(p.author.id) &&
+          !blockedIds.includes(p.author.id) &&
+          !restrictedUserIds.includes(p.author.id)
+      ),
+    [posts, hiddenPostIds, mutedUserIds, blockedIds, restrictedUserIds]
+  );
+
+  const visibleViewedProfilePosts = React.useMemo(
+    () =>
+      viewedProfilePosts.filter(
+        p =>
+          !hiddenPostIds.includes(p.id) &&
+          !mutedUserIds.includes(p.author.id) &&
+          !blockedIds.includes(p.author.id) &&
+          !restrictedUserIds.includes(p.author.id)
+      ),
+    [viewedProfilePosts, hiddenPostIds, mutedUserIds, blockedIds, restrictedUserIds]
+  );
+
+  const storyPrivacyCtx = React.useMemo(
+    () => ({
+      viewerId: currentUser?.id,
+      followingIds,
+      blockedIds,
+      restrictedUserIds,
+      mutedUserIds,
+      vybeMatchIds
+    }),
+    [currentUser?.id, followingIds, blockedIds, restrictedUserIds, mutedUserIds, vybeMatchIds]
+  );
+
+  const visibleStories = React.useMemo(
+    () => stories.filter(s => canViewerSeeStory(s, storyPrivacyCtx)),
+    [stories, storyPrivacyCtx]
+  );
+
+  const storyAuthorGroups = React.useMemo(
+    () => groupStoriesByAuthor(stories, storyPrivacyCtx),
+    [stories, storyPrivacyCtx]
+  );
+
+  const activeAuthorGroup = React.useMemo(() => {
+    if (!activeStoryAuthorId) return null;
+    const norm = activeStoryAuthorId.toLowerCase();
+    return storyAuthorGroups.find(g => g.authorId.toLowerCase() === norm) || null;
+  }, [storyAuthorGroups, activeStoryAuthorId]);
+
+  const markStoryViewedAndPersist = (storyId?: string) => {
+    if (!storyId) return;
+    setStories(prev => prev.map(s => (s.id === storyId ? { ...s, isViewed: true } : s)));
+    if (currentUser) {
+      recordStoryViewRpc(storyId).then(res => {
+        if (typeof res.viewsCount === 'number') {
+          setStories(prev => prev.map(s => (s.id === storyId ? { ...s, viewsCount: res.viewsCount } : s)));
+        }
+      });
     }
-    setActiveStoryAuthorId(authorId);
+  };
+
+  // Stories (author-grouped, chronological segment advancement)
+  const openStoryViewer = (authorId: string, index: number = 0) => {
+    const norm = (authorId || '').toLowerCase();
+    const group = storyAuthorGroups.find(g => g.authorId.toLowerCase() === norm);
+    if (!group || group.stories.length === 0) return;
+    const firstUnviewed = group.stories.findIndex(s => !s.isViewed);
+    const safeIdx =
+      index > 0 && index < group.stories.length
+        ? index
+        : firstUnviewed >= 0
+          ? firstUnviewed
+          : 0;
+    const targetStory = group.stories[safeIdx];
+    markStoryViewedAndPersist(targetStory?.id);
+    setActiveStoryAuthorId(group.authorId);
     setActiveStoryIndex(safeIdx);
     openModal('STORY_VIEWER');
   };
+
   const closeStoryViewer = () => {
     setActiveStoryAuthorId(null);
+    setActiveStoryIndex(0);
     closeModal();
   };
+
   const nextStory = () => {
-    setActiveStoryIndex(prev => {
-      if (prev < stories.length - 1) {
-        const nextIdx = prev + 1;
-        setStories(list => list.map((s, idx) => (idx === nextIdx ? { ...s, isViewed: true } : s)));
-        return nextIdx;
-      }
+    if (!activeAuthorGroup) {
       closeStoryViewer();
-      return prev;
-    });
+      return;
+    }
+    if (activeStoryIndex < activeAuthorGroup.stories.length - 1) {
+      const nextIdx = activeStoryIndex + 1;
+      markStoryViewedAndPersist(activeAuthorGroup.stories[nextIdx]?.id);
+      setActiveStoryIndex(nextIdx);
+      return;
+    }
+    const groupIdx = storyAuthorGroups.findIndex(
+      g => g.authorId.toLowerCase() === activeAuthorGroup.authorId.toLowerCase()
+    );
+    if (groupIdx >= 0 && groupIdx < storyAuthorGroups.length - 1) {
+      const nextGroup = storyAuthorGroups[groupIdx + 1];
+      markStoryViewedAndPersist(nextGroup.stories[0]?.id);
+      setActiveStoryAuthorId(nextGroup.authorId);
+      setActiveStoryIndex(0);
+    } else {
+      closeStoryViewer();
+    }
   };
-  const prevStory = () => setActiveStoryIndex(prev => (prev > 0 ? prev - 1 : 0));
+
+  const prevStory = () => {
+    if (!activeAuthorGroup) return;
+    if (activeStoryIndex > 0) {
+      const prevIdx = activeStoryIndex - 1;
+      markStoryViewedAndPersist(activeAuthorGroup.stories[prevIdx]?.id);
+      setActiveStoryIndex(prevIdx);
+      return;
+    }
+    const groupIdx = storyAuthorGroups.findIndex(
+      g => g.authorId.toLowerCase() === activeAuthorGroup.authorId.toLowerCase()
+    );
+    if (groupIdx > 0) {
+      const prevGroup = storyAuthorGroups[groupIdx - 1];
+      const lastIdx = Math.max(0, prevGroup.stories.length - 1);
+      markStoryViewedAndPersist(prevGroup.stories[lastIdx]?.id);
+      setActiveStoryAuthorId(prevGroup.authorId);
+      setActiveStoryIndex(lastIdx);
+    }
+  };
 
   const reactToStory = (storyId: string, reaction: VybeReaction) => {
     if (!requireAuth('Sign in to react to stories.')) return;
+    if (!currentUser) return;
+    const target = stories.find(s => s.id === storyId);
+    const prevRx = target?.myReaction || (target?.isLikedByMe ? 'VYBE' : undefined);
+    const nextRx = prevRx === reaction ? undefined : reaction;
+
     setStories(prev =>
       prev.map(s => {
         if (s.id !== storyId) return s;
-        const prevRx = s.myReaction || (s.isLikedByMe ? 'VYBE' : undefined);
-        const nextRx = prevRx === reaction ? undefined : reaction;
+        const pRx = s.myReaction || (s.isLikedByMe ? 'VYBE' : undefined);
+        const nRx = pRx === reaction ? undefined : reaction;
         const nextCount =
-          nextRx && !prevRx
+          nRx && !pRx
             ? (s.reactionsCount || 0) + 1
-            : !nextRx && prevRx
+            : !nRx && pRx
               ? Math.max(0, (s.reactionsCount || 0) - 1)
               : s.reactionsCount || 0;
-        return { ...s, isLikedByMe: Boolean(nextRx), myReaction: nextRx, reactionsCount: nextCount };
+        return { ...s, isLikedByMe: Boolean(nRx), myReaction: nRx, reactionsCount: nextCount };
       })
     );
+
+    toggleStoryReactionInSupabase({
+      storyId,
+      userId: currentUser.id,
+      reactionType: nextRx || null
+    });
   };
   const toggleStoryLike = (storyId: string) => {
     const target = stories.find(s => s.id === storyId);
@@ -1998,7 +2531,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       audioVolume: storyData.audioVolume,
       storyVolume: storyData.storyVolume
     };
-    setStories(prev => [newStory, ...prev]);
+    setStories(prev => [...prev, newStory]);
 
     const created = await createLiveStory({
       authorId: currentUser.id,
@@ -2046,66 +2579,134 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   };
 
-  // Crossed Paths, Capsules, Rooms, Intentions, Communities
-  const sendConnectionRequest = (id: string) => {
+  // Crossed Paths, Double Take, Capsules, Unload Rooms, Intentions, Communities (Supabase-backed)
+  const sendConnectionRequest = async (id: string) => {
     if (!requireAuth('Sign in to send a connection request.')) return;
+    if (!currentUser) return;
     setCrossedPaths(prev =>
       prev.map(cp => (cp.id === id ? { ...cp, hasSentRequest: true, requestStatus: 'PENDING' } : cp))
     );
+    const ok = await sendCrossedPathRequestInSupabase({ crossedPathId: id, senderId: currentUser.id });
+    if (ok) {
+      setInAppNotificationBanner('Connection request sent!');
+    } else {
+      setCrossedPaths(prev =>
+        prev.map(cp => (cp.id === id ? { ...cp, hasSentRequest: false } : cp))
+      );
+      setInAppNotificationBanner('Could not send request. Please try again.');
+    }
   };
 
-  const createCrossedPath = (encounter: Partial<CrossedPathEncounter>) => {
+  const createCrossedPath = async (encounter: Partial<CrossedPathEncounter>) => {
     if (!requireAuth('Sign in to post a Crossed Path.')) return;
     if (!currentUser) return;
-    const newEncounter: CrossedPathEncounter = {
-      id: `cp_${Date.now()}`,
-      type: encounter.type || 'MISSED_CONNECTION',
+    const created = await createCrossedPathInSupabase({
+      creatorId: currentUser.id,
       title: encounter.title || 'Untitled Encounter',
       description: encounter.description || '',
       broadLocation: encounter.broadLocation || 'Nearby',
       venueOrEventName: encounter.venueOrEventName,
-      encounterDate: 'Just now',
-      poster: currentUser,
-      isAnonymous: encounter.isAnonymous ?? true,
-      expiresHoursRemaining: 72,
-      potentialMatchesCount: 1,
-      hasSentRequest: false,
-      requestStatus: 'PENDING',
-      tags: encounter.tags || []
-    };
-    setCrossedPaths(prev => [newEncounter, ...prev]);
-    closeModal();
+      type: encounter.type || 'MISSED_CONNECTION',
+      isAnonymous: encounter.isAnonymous ?? true
+    });
+    if (created) {
+      setCrossedPaths(prev => [created, ...prev]);
+      closeModal();
+      setInAppNotificationBanner('Crossed Path shared!');
+    } else {
+      setInAppNotificationBanner('Could not publish Crossed Path.');
+    }
   };
 
-  const createTimeCapsule = (capsule: Partial<TimeCapsule>) => {
+  const createDoubleTakePrompt = async (
+    promptText: string,
+    category: string = 'Reflection'
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to post a Double Take prompt.')) return { ok: false, error: 'Sign in required.' };
+    if (!currentUser || !promptText.trim()) return { ok: false, error: 'Prompt text is required.' };
+    const created = await createDoubleTakeInSupabase({
+      creatorId: currentUser.id,
+      promptText,
+      category
+    });
+    if (!created) return { ok: false, error: 'Could not publish Double Take prompt.' };
+    const hydrated = { ...created, creator: currentUser };
+    setDoubleTakes(prev => [hydrated, ...prev]);
+    setInAppNotificationBanner('Double Take prompt posted!');
+    return { ok: true };
+  };
+
+  const submitDoubleTakeAnswer = async (
+    promptId: string,
+    answerText: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to answer Double Take prompts.')) return { ok: false, error: 'Sign in required.' };
+    if (!currentUser || !answerText.trim()) return { ok: false, error: 'Answer text required.' };
+    const ok = await submitDoubleTakeAnswerInSupabase({
+      promptId,
+      userId: currentUser.id,
+      answerText
+    });
+    if (!ok) return { ok: false, error: 'Could not submit answer.' };
+    const fresh = await fetchLiveDoubleTakes(currentUser.id);
+    if (fresh.length > 0) setDoubleTakes(fresh);
+    setInAppNotificationBanner('Double Take answer shared!');
+    return { ok: true };
+  };
+
+  const createTimeCapsule = async (capsule: Partial<TimeCapsule>) => {
     if (!requireAuth('Sign in to seal a Time Capsule.')) return;
     if (!currentUser) return;
-    const newCap: TimeCapsule = {
-      id: `cap_${Date.now()}`,
+    const unlockIso = capsule.unlockTimestampMs
+      ? new Date(capsule.unlockTimestampMs).toISOString()
+      : new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
+    const created = await createTimeCapsuleInSupabase({
+      creatorId: currentUser.id,
       title: capsule.title || 'My Future Capsule',
-      sender: currentUser,
       recipientSummary: capsule.recipientSummary || 'To Myself',
       sealedMessage: capsule.sealedMessage || '',
-      unlockDateFormatted: capsule.unlockDateFormatted || 'In 1 Year',
-      unlockTimestampMs: capsule.unlockTimestampMs || Date.now() + 1000 * 60 * 60 * 24 * 365,
-      isUnlocked: false,
-      createdAtFormatted: 'Today',
-      categoryTheme: capsule.categoryTheme || 'Life Reflection'
-    };
-    setTimeCapsules(prev => [newCap, ...prev]);
-    closeModal();
+      unlockDateIso: unlockIso
+    });
+    if (created) {
+      setTimeCapsules(prev => [created, ...prev]);
+      closeModal();
+      setInAppNotificationBanner('Time Capsule sealed!');
+    } else {
+      setInAppNotificationBanner('Could not seal Time Capsule.');
+    }
   };
 
   const joinUnloadRoom = (room: UnloadRoom) => {
     setSelectedUnloadRoom(room);
     openModal('UNLOAD_ROOM', room);
+    fetchRoomMessagesInSupabase(room.id, currentUser?.id).then(msgs => {
+      setUnloadRooms(prev => prev.map(r => (r.id === room.id ? { ...r, recentMessages: msgs } : r)));
+      setSelectedUnloadRoom(prev => (prev && prev.id === room.id ? { ...prev, recentMessages: msgs } : prev));
+    });
+  };
+
+  const createUnloadRoom = async (params: {
+    title: string;
+    description: string;
+    topicTag: string;
+    mode: 'VOICE_AND_TEXT' | 'VOICE_ONLY' | 'TEXT_ONLY';
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAuth('Sign in to create an Unload Room.')) return { ok: false, error: 'Sign in required.' };
+    if (!currentUser) return { ok: false, error: 'Sign in required.' };
+    const created = await createUnloadRoomInSupabase({ hostId: currentUser.id, ...params });
+    if (!created) return { ok: false, error: 'Could not create Unload Room.' };
+    setUnloadRooms(prev => [created, ...prev]);
+    setSelectedUnloadRoom(created);
+    setInAppNotificationBanner(`Room "${created.title}" is now live!`);
+    return { ok: true };
   };
 
   const sendUnloadMessage = (roomId: string, text: string, isAnonymous: boolean) => {
     if (!requireAuth('Sign in to participate in Unload Rooms.')) return;
     if (!currentUser || !text.trim()) return;
+    const tempId = `um_${Date.now()}`;
     const newMsg = {
-      id: `um_${Date.now()}`,
+      id: tempId,
       senderName: isAnonymous ? 'Anonymous Listener' : currentUser.displayName,
       isAnonymous,
       text: text.trim(),
@@ -2118,6 +2719,16 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (selectedUnloadRoom?.id === roomId) {
       setSelectedUnloadRoom(prev => (prev ? { ...prev, recentMessages: [...prev.recentMessages, newMsg] } : null));
     }
+    sendRoomMessageInSupabase({
+      roomId,
+      senderId: currentUser.id,
+      content: text.trim(),
+      isAnonymous
+    }).then(ok => {
+      if (!ok) {
+        setInAppNotificationBanner('Room message could not be delivered.');
+      }
+    });
   };
 
   const addIntention = async (text: string) => {
@@ -2536,6 +3147,37 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await sendMessage(convId, retryText, savedBlob);
   };
 
+  const deleteConversation = async (conversationId: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) return { ok: false, error: 'Sign in required.' };
+    const ok = await deleteConversationInSupabase(conversationId, currentUser.id);
+    if (!ok) {
+      setDmError('Could not delete conversation. Please try again.');
+      return { ok: false, error: 'Could not delete conversation.' };
+    }
+    setConversations(prev => prev.filter(c => c.id !== conversationId));
+    if (selectedConversationId === conversationId) {
+      setSelectedConversationId(null);
+      setSelectedConversationPeerId(null);
+    }
+    setInAppNotificationBanner('Conversation deleted.');
+    return { ok: true };
+  };
+
+  const toggleMuteConversation = async (conversationId: string): Promise<void> => {
+    if (!currentUser) return;
+    const target = conversations.find(c => c.id === conversationId);
+    if (!target) return;
+    const nextMuted = !target.isMuted;
+    setConversations(prev => prev.map(c => (c.id === conversationId ? { ...c, isMuted: nextMuted } : c)));
+    const ok = await toggleMuteConversationInSupabase(conversationId, currentUser.id, nextMuted);
+    if (!ok) {
+      setConversations(prev => prev.map(c => (c.id === conversationId ? { ...c, isMuted: !nextMuted } : c)));
+      setInAppNotificationBanner('Could not update mute setting.');
+    } else {
+      setInAppNotificationBanner(nextMuted ? 'Chat notifications muted.' : 'Chat notifications unmuted.');
+    }
+  };
+
   const sharePostToConversation = async (post: Post, convId: string, note?: string) => {
     const shareUrl = `https://vybeonline.netlify.app/post/${encodeURIComponent(post.id)}`;
     const bodyLines = [
@@ -2560,23 +3202,96 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Calls & Audio
-  const startCall = (peerUser: User, isVideo: boolean) => {
+  // Calls & Audio (Real Supabase signaling + 45s ring timeout + Busy check)
+  const startCall = async (peerUser: User, isVideo: boolean) => {
     if (!requireAuth('Sign in to start a call.')) return;
+    if (!currentUser || !peerUser?.id || peerUser.id === currentUser.id) return;
+
+    const isBusy = await checkCalleeBusyRpc(peerUser.id);
+    if (isBusy) {
+      setInAppNotificationBanner(`${peerUser.displayName} is currently on another call.`);
+      setCallState({
+        isActive: false,
+        isIncoming: false,
+        peerUser,
+        isVideo,
+        isMuted: false,
+        isSpeakerOn: true,
+        isCameraOff: false,
+        durationSeconds: 0,
+        status: 'BUSY'
+      });
+      return;
+    }
+
+    const activeConv = conversations.find(c => c.peerUser.id === peerUser.id);
+    const created = await createCallSessionInSupabase({
+      callerId: currentUser.id,
+      calleeId: peerUser.id,
+      callType: isVideo ? 'VIDEO' : 'AUDIO',
+      conversationId: activeConv?.id
+    });
+
+    if (!created?.id) {
+      setInAppNotificationBanner('Could not initiate call session. Check your connection.');
+      return;
+    }
+
+    const sessionId = created.id;
     setCallState({
       isActive: true,
+      sessionId,
       isIncoming: false,
       peerUser,
       isVideo,
       isMuted: false,
       isSpeakerOn: true,
-      isCameraOff: false,
-      durationSeconds: 0
+      isCameraOff: !isVideo,
+      durationSeconds: 0,
+      status: 'RINGING'
     });
     openModal('CALL_SCREEN');
+
+    if (callRingTimeoutRef.current) clearTimeout(callRingTimeoutRef.current);
+    callRingTimeoutRef.current = setTimeout(() => {
+      const latest = callStateRef.current;
+      if (latest.isActive && latest.sessionId === sessionId && latest.status === 'RINGING') {
+        updateCallSessionStatusInSupabase({ sessionId, status: 'MISSED', endReason: 'No answer (timeout)' });
+        setCallState(prev => ({
+          ...prev,
+          isActive: false,
+          isIncoming: false,
+          status: 'MISSED',
+          sessionId: undefined,
+          peerUser: null
+        }));
+        setActiveModal(prev => (prev === 'CALL_SCREEN' ? null : prev));
+        setInAppNotificationBanner(`Missed call with ${peerUser.displayName}.`);
+      }
+    }, 45_000);
   };
-  const acceptCall = () => setCallState(prev => ({ ...prev, isIncoming: false }));
-  const declineCall = () => {
+
+  const acceptCall = async () => {
+    const sid = callStateRef.current.sessionId;
+    if (callRingTimeoutRef.current) {
+      clearTimeout(callRingTimeoutRef.current);
+      callRingTimeoutRef.current = null;
+    }
+    setCallState(prev => ({ ...prev, isIncoming: false, status: 'CONNECTING' }));
+    openModal('CALL_SCREEN');
+    if (sid) {
+      await updateCallSessionStatusInSupabase({ sessionId: sid, status: 'ACCEPTED' });
+      setCallState(prev => ({ ...prev, status: 'CONNECTED' }));
+    }
+  };
+
+  const declineCall = async () => {
+    const sid = callStateRef.current.sessionId;
+    const wasIncoming = callStateRef.current.isIncoming;
+    if (callRingTimeoutRef.current) {
+      clearTimeout(callRingTimeoutRef.current);
+      callRingTimeoutRef.current = null;
+    }
     setCallState({
       isActive: false,
       isIncoming: false,
@@ -2585,11 +3300,45 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMuted: false,
       isSpeakerOn: true,
       isCameraOff: false,
-      durationSeconds: 0
+      durationSeconds: 0,
+      status: wasIncoming ? 'DECLINED' : 'ENDED'
     });
     closeModal();
+    if (sid) {
+      await updateCallSessionStatusInSupabase({
+        sessionId: sid,
+        status: wasIncoming ? 'REJECTED' : 'ENDED'
+      });
+    }
   };
-  const endCall = () => declineCall();
+
+  const endCall = async () => {
+    const sid = callStateRef.current.sessionId;
+    const wasRingingOutgoing = !callStateRef.current.isIncoming && callStateRef.current.status === 'RINGING';
+    if (callRingTimeoutRef.current) {
+      clearTimeout(callRingTimeoutRef.current);
+      callRingTimeoutRef.current = null;
+    }
+    setCallState({
+      isActive: false,
+      isIncoming: false,
+      peerUser: null,
+      isVideo: false,
+      isMuted: false,
+      isSpeakerOn: true,
+      isCameraOff: false,
+      durationSeconds: 0,
+      status: 'ENDED'
+    });
+    closeModal();
+    if (sid) {
+      await updateCallSessionStatusInSupabase({
+        sessionId: sid,
+        status: wasRingingOutgoing ? 'MISSED' : 'ENDED'
+      });
+    }
+  };
+
   const toggleCallMute = () => setCallState(prev => ({ ...prev, isMuted: !prev.isMuted }));
   const toggleCallCamera = () => setCallState(prev => ({ ...prev, isCameraOff: !prev.isCameraOff }));
 
@@ -2645,7 +3394,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         togglePinPost,
         allUsers,
         viewedProfileUser,
-        viewedProfilePosts,
+        viewedProfilePosts: visibleViewedProfilePosts,
         profileRouteTarget,
         profileLookupState,
         profileLookupError,
@@ -2675,9 +3424,26 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         followingIds,
         requestedFollowIds,
         blockedIds,
+        hiddenPostIds,
+        mutedUserIds,
+        restrictedUserIds,
+        vybeMatchIds,
         dismissedSuggestionIds,
         toggleFollowUser,
         toggleBlockUser,
+        hidePost,
+        unhidePost,
+        muteCreator,
+        unmuteCreator,
+        toggleRestrictUser,
+        removeFollower,
+        deletePost,
+        deleteStory,
+        undoBanner,
+        dismissUndoBanner,
+        reportModalTarget,
+        openReportModal,
+        closeReportModal,
         reportContentOrUser,
         dismissSuggestedUser,
         restoreDismissedSuggestions,
@@ -2686,7 +3452,8 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         removeSearchQueryFromHistory,
         clearSearchHistory,
         searchExploreRemote,
-        posts,
+        posts: visiblePosts,
+        allPosts: posts,
         toggleLikePost,
         ensurePostLoved,
         reactToPost,
@@ -2712,7 +3479,9 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleThemeMode,
         platformConfig,
         audioTracks,
-        stories,
+        stories: visibleStories,
+        storyAuthorGroups,
+        activeAuthorGroup,
         activeStoryAuthorId,
         activeStoryIndex,
         openStoryViewer,
@@ -2726,11 +3495,15 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         crossedPaths,
         sendConnectionRequest,
         createCrossedPath,
+        doubleTakes,
+        createDoubleTakePrompt,
+        submitDoubleTakeAnswer,
         timeCapsules,
         createTimeCapsule,
         unloadRooms,
         selectedUnloadRoom,
         joinUnloadRoom,
+        createUnloadRoom,
         sendUnloadMessage,
         intentions,
         addIntention,
@@ -2756,6 +3529,8 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         startConversationWithUser,
         sendMessage,
         retryMessage,
+        deleteConversation,
+        toggleMuteConversation,
         refreshConversations,
         notifications,
         markNotificationRead,

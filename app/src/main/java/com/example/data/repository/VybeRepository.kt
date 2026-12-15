@@ -21,7 +21,10 @@ import com.example.util.ProfileInputValidator
 import com.example.util.TimestampUtils
 import com.example.util.VybeCallEngine
 import com.example.util.music.StoryReelMediaComposer
+import androidx.annotation.VisibleForTesting
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 sealed class UploadStatus {
   object Idle : UploadStatus()
@@ -186,11 +190,17 @@ class VybeRepository private constructor() {
   private val _isSyncingFeed = MutableStateFlow(false)
   val isSyncingFeed: StateFlow<Boolean> = _isSyncingFeed.asStateFlow()
 
+  private val _feedSyncError = MutableStateFlow<String?>(null)
+  val feedSyncError: StateFlow<String?> = _feedSyncError.asStateFlow()
+
   private val _hasMoreFeedPosts = MutableStateFlow(false)
   val hasMoreFeedPosts: StateFlow<Boolean> = _hasMoreFeedPosts.asStateFlow()
 
   private val _isLoadingMorePosts = MutableStateFlow(false)
   val isLoadingMorePosts: StateFlow<Boolean> = _isLoadingMorePosts.asStateFlow()
+
+  private val _loadMoreError = MutableStateFlow<String?>(null)
+  val loadMoreError: StateFlow<String?> = _loadMoreError.asStateFlow()
 
   private val _unfilteredPosts = MutableStateFlow<List<Post>>(emptyList())
   val unfilteredPosts: StateFlow<List<Post>> = _unfilteredPosts.asStateFlow()
@@ -566,13 +576,24 @@ class VybeRepository private constructor() {
    * conversations, and notifications from Supabase so every device shows identical real data.
    */
   suspend fun syncAllFromSupabase() {
-    if (!supabaseRepo.isConfigured || !_isOnline.value) return
-    if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) return
+    if (!supabaseRepo.isConfigured) return
+    if (!_isOnline.value) {
+      _feedSyncError.value = "You're offline. Check your internet connection and tap Retry."
+      return
+    }
+    if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+      _feedSyncError.value = "Unable to reach VYBE servers right now. Tap Retry to reconnect."
+      return
+    }
     _isSyncingFeed.value = true
+    _feedSyncError.value = null
     try {
       val sm = SessionManager.get()
       val validToken = supabaseRepo.resolveValidAccessToken(sm?.accessToken).orEmpty()
-      if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) return
+      if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+        _feedSyncError.value = "Unable to reach VYBE servers right now. Tap Retry to reconnect."
+        return
+      }
       val me = _currentUser.value
 
       // 0. Sync global Platform Config (works pre-auth too so AuthScreen registration/maintenance flags apply immediately)
@@ -714,6 +735,8 @@ class VybeRepository private constructor() {
       }
     } catch (e: Exception) {
       Log.w(TAG, "syncAllFromSupabase warning: ${e.message}")
+      _feedSyncError.value = e.message?.takeIf { it.isNotBlank() }
+        ?: "Unable to sync with VYBE right now. Check your connection and try again."
     } finally {
       _isSyncingFeed.value = false
     }
@@ -859,6 +882,11 @@ class VybeRepository private constructor() {
 
       // Reconcile exact persisted postsCount (including 0 when user has 0 persisted posts!)
       reconcilePersistedPostCounts(visiblePosts, isCompleteList = !_hasMoreFeedPosts.value)
+      _feedSyncError.value = null
+    } else {
+      val errMsg = res.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+        ?: "Unable to load feed right now. Check your connection and try again."
+      _feedSyncError.value = errMsg
     }
   }
 
@@ -867,6 +895,7 @@ class VybeRepository private constructor() {
       return
     }
     _isLoadingMorePosts.value = true
+    _loadMoreError.value = null
     try {
       val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
       val myId = _currentUser.value?.id
@@ -899,7 +928,14 @@ class VybeRepository private constructor() {
           VybeLocalStore.get()?.savePosts(merged)
           reconcilePersistedPostCounts(merged, isCompleteList = !_hasMoreFeedPosts.value)
         }
+        _loadMoreError.value = null
+      } else {
+        _loadMoreError.value = res.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+          ?: "Couldn't load more posts."
       }
+    } catch (e: Exception) {
+      _loadMoreError.value = e.message?.takeIf { it.isNotBlank() }
+        ?: "Couldn't load more posts."
     } finally {
       _isLoadingMorePosts.value = false
     }
@@ -9321,6 +9357,282 @@ class VybeRepository private constructor() {
       }
     }
   }
+
+  // =========================================================================
+  // SCOPED MODULE PULL-TO-REFRESH SYNCHRONIZATION
+  // =========================================================================
+
+  private val activeModuleRefreshes = ConcurrentHashMap<String, Deferred<Result<Unit>>>()
+
+  @VisibleForTesting
+  fun setOnlineForTest(online: Boolean) {
+    _isOnline.value = online
+  }
+
+  private suspend fun runDeduplicatedModuleRefresh(
+    moduleKey: String,
+    block: suspend () -> Result<Unit>
+  ): Result<Unit> {
+    activeModuleRefreshes[moduleKey]?.takeIf { it.isActive }?.let { existing ->
+      return existing.await()
+    }
+
+    if (!_isOnline.value) {
+      return Result.failure(IllegalStateException("You're offline. Check your connection and try again."))
+    }
+
+    com.example.data.remote.SupabaseNetworkClient.clearDnsCooldown()
+
+    val deferred = ioScope.async {
+      try {
+        if (!_isOnline.value) {
+          return@async Result.failure(IllegalStateException("You're offline. Check your connection and try again."))
+        }
+        if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+          return@async Result.failure(IllegalStateException("Unable to reach VYBE servers right now. Tap Retry to reconnect."))
+        }
+        val res = block()
+        if (res.isSuccess && com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+          Result.failure(IllegalStateException("Unable to reach VYBE servers right now. Tap Retry to reconnect."))
+        } else {
+          res
+        }
+      } catch (ce: CancellationException) {
+        throw ce
+      } catch (e: Exception) {
+        val msg = e.message?.takeIf { it.isNotBlank() }
+          ?: "Unable to sync with VYBE right now. Check your connection and try again."
+        Result.failure(IllegalStateException(msg, e))
+      }
+    }
+
+    val prior = activeModuleRefreshes.putIfAbsent(moduleKey, deferred)
+    if (prior != null && prior.isActive) {
+      deferred.cancel()
+      return prior.await()
+    }
+    activeModuleRefreshes[moduleKey] = deferred
+
+    return try {
+      deferred.await()
+    } finally {
+      activeModuleRefreshes.remove(moduleKey, deferred)
+    }
+  }
+
+  /**
+   * Scoped Feed refresh: syncs feed posts, stories, and active audio rooms without
+   * reloading unrelated modules such as Inbox DMs, Grow workspaces, or Admin queues.
+   */
+  suspend fun refreshFeedModule(): Result<Unit> = runDeduplicatedModuleRefresh("feed") {
+    if (!supabaseRepo.isConfigured) return@runDeduplicatedModuleRefresh Result.success(Unit)
+    _isSyncingFeed.value = true
+    _feedSyncError.value = null
+    try {
+      val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
+      val myId = _currentUser.value?.id.orEmpty()
+
+      supabaseRepo.fetchPlatformConfigRemote(token.takeIf { it.isNotBlank() })?.let { cfg ->
+        _platformConfig.value = cfg
+        _adminAppSettings.value = _adminAppSettings.value.copy(
+          isMaintenanceMode = cfg.maintenanceMode,
+          registrationMode = cfg.registrationMode
+        )
+      }
+
+      syncFeedFromSupabase(token)
+      val feedErr = _feedSyncError.value
+      if (!feedErr.isNullOrBlank()) {
+        return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException(feedErr))
+      }
+
+      syncStoriesFromSupabase(myId, token)
+      syncRoomsFromSupabase(token)
+      Result.success(Unit)
+    } finally {
+      _isSyncingFeed.value = false
+    }
+  }
+
+  /**
+   * Scoped VYBE Grow refresh: syncs user Grow state, Circles, and Verified Partner Hubs.
+   */
+  suspend fun refreshGrowModule(): Result<Unit> = runDeduplicatedModuleRefresh("grow") {
+    if (!supabaseRepo.isConfigured) return@runDeduplicatedModuleRefresh Result.success(Unit)
+    val sm = SessionManager.get()
+    val token = supabaseRepo.resolveValidAccessToken(sm?.accessToken).orEmpty()
+    val authHeader = SupabaseConfig.buildAuthHeader(token)
+    val me = _currentUser.value
+    val myId = me?.id.orEmpty()
+
+    if (me != null && myId.isNotBlank() && token.isNotBlank()) {
+      supabaseRepo.fetchUserProfile(me.id, token, me.email)?.let { freshMe ->
+        _currentUser.value = freshMe
+        sm?.updateCurrentUser(freshMe)
+        VybeLocalStore.get()?.saveUser(freshMe)
+      }
+      if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+        return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException("Unable to reach VYBE servers right now."))
+      }
+    }
+
+    val usersMap = _allUsers.value.associateBy { it.id }
+    val communitiesRemote = SupabaseExploreAndLiveRemote.fetchCommunities(myId, authHeader)
+    if (communitiesRemote != null) {
+      _communities.value = communitiesRemote
+    } else if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+      return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException("Unable to refresh Grow communities right now."))
+    }
+
+    val shopsRemote = SupabaseExploreAndLiveRemote.fetchBusinessShops(usersMap, authHeader)
+    if (shopsRemote != null) {
+      _shops.value = shopsRemote
+    } else if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+      return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException("Unable to refresh Grow opportunities right now."))
+    }
+
+    Result.success(Unit)
+  }
+
+  /**
+   * Scoped Explore refresh: syncs creator directory, discoverable posts, and Explore & Live hubs.
+   */
+  suspend fun refreshExploreModule(): Result<Unit> = runDeduplicatedModuleRefresh("explore") {
+    if (!supabaseRepo.isConfigured) return@runDeduplicatedModuleRefresh Result.success(Unit)
+    val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
+
+    val remoteProfiles = supabaseRepo.fetchAllProfiles(token)
+    if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+      return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException("Unable to reach VYBE servers right now."))
+    }
+    if (remoteProfiles.isNotEmpty()) {
+      val decorated = remoteProfiles.map { u -> decorateUserRelationshipFlags(u) }
+      val remoteIds = decorated.map { it.id }.toSet()
+      val localExtras = _allUsers.value
+        .filter { it.id.isNotBlank() && !remoteIds.contains(it.id) }
+        .map { decorateUserRelationshipFlags(it) }
+      val mergedProfiles = decorated + localExtras
+      _allUsers.value = mergedProfiles
+      VybeLocalStore.get()?.saveAllUsers(mergedProfiles)
+    }
+
+    syncFeedFromSupabase(token)
+    val feedErr = _feedSyncError.value
+    if (!feedErr.isNullOrBlank()) {
+      return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException(feedErr))
+    }
+
+    syncExploreAndLiveFromSupabase(token)
+    Result.success(Unit)
+  }
+
+  /**
+   * Scoped Notifications refresh: syncs incoming LINKUP requests and notification items only.
+   */
+  suspend fun refreshNotificationsModule(): Result<Unit> = runDeduplicatedModuleRefresh("notifications") {
+    if (!supabaseRepo.isConfigured) return@runDeduplicatedModuleRefresh Result.success(Unit)
+    val myId = _currentUser.value?.id ?: SessionManager.get()?.userId
+    if (myId.isNullOrBlank()) {
+      return@runDeduplicatedModuleRefresh Result.success(Unit)
+    }
+    val validToken = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
+
+    if (validToken.isNotBlank()) {
+      val incoming = supabaseRepo.fetchMyIncomingFollows(myId, validToken)
+      val pendingIncoming = incoming.filter { it.status == "PENDING" }.map { it.followerId }.toSet()
+      _incomingFollowRequestUserIds.value = pendingIncoming
+    }
+
+    val notifRes = supabaseRepo.fetchNotifications(myId, validToken)
+    if (notifRes.isFailure) {
+      val msg = notifRes.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+        ?: "Unable to refresh notifications right now."
+      return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException(msg))
+    }
+
+    val enriched = enrichNotificationsWithLocalContext(notifRes.getOrThrow())
+    _notifications.value = enriched
+    VybeLocalStore.get()?.saveNotifications(enriched)
+    reconcileAndDispatchSystemNotifications(
+      myId = myId,
+      notifications = enriched,
+      conversations = _conversations.value
+    )
+    Result.success(Unit)
+  }
+
+  /**
+   * Scoped Inbox refresh: syncs direct & group conversations without refreshing unrelated feeds.
+   */
+  suspend fun refreshInboxModule(): Result<Unit> = runDeduplicatedModuleRefresh("inbox") {
+    if (!supabaseRepo.isConfigured) return@runDeduplicatedModuleRefresh Result.success(Unit)
+    val myId = _currentUser.value?.id ?: SessionManager.get()?.userId
+    if (myId.isNullOrBlank()) {
+      return@runDeduplicatedModuleRefresh Result.success(Unit)
+    }
+    val token = supabaseRepo.resolveValidAccessToken(SessionManager.get()?.accessToken).orEmpty()
+    val convRes = supabaseRepo.fetchConversationsForUser(
+      myUserId = myId,
+      blockedIds = _blockedUserIds.value,
+      restrictedIds = _restrictedUserIds.value,
+      accessToken = token
+    )
+    if (convRes.isFailure) {
+      val msg = convRes.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+        ?: "Unable to refresh messages right now."
+      return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException(msg))
+    }
+
+    val remoteConvs = mergeRemoteConversationsPreservingInFlight(
+      dedupeConversationCallLogs(convRes.getOrThrow())
+    )
+    _conversations.value = remoteConvs
+    VybeLocalStore.get()?.saveConversations(remoteConvs)
+    Result.success(Unit)
+  }
+
+  /**
+   * Scoped Profile refresh: refreshes target profile details, social counters, and posts.
+   */
+  suspend fun refreshProfileModule(targetUserId: String? = null): Result<Unit> =
+    runDeduplicatedModuleRefresh("profile_${targetUserId ?: "self"}") {
+      if (!supabaseRepo.isConfigured) return@runDeduplicatedModuleRefresh Result.success(Unit)
+      val sm = SessionManager.get()
+      val token = supabaseRepo.resolveValidAccessToken(sm?.accessToken).orEmpty()
+      val me = _currentUser.value
+      val resolvedTargetId = targetUserId?.takeIf { it.isNotBlank() } ?: me?.id.orEmpty()
+
+      if (resolvedTargetId.isNotBlank() && token.isNotBlank()) {
+        val freshTarget = supabaseRepo.fetchUserProfile(
+          userId = resolvedTargetId,
+          token = token,
+          email = if (resolvedTargetId == me?.id) me.email else null
+        )
+        if (com.example.data.remote.SupabaseNetworkClient.isSupabaseHostCurrentlyUnreachable()) {
+          return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException("Unable to refresh profile right now."))
+        }
+        if (freshTarget != null) {
+          if (me != null && freshTarget.id == me.id) {
+            _currentUser.value = freshTarget
+            sm?.updateCurrentUser(freshTarget)
+            VybeLocalStore.get()?.saveUser(freshTarget)
+          }
+          val decorated = decorateUserRelationshipFlags(freshTarget)
+          _allUsers.value = if (_allUsers.value.any { it.id == decorated.id }) {
+            _allUsers.value.map { if (it.id == decorated.id) decorated else it }
+          } else {
+            listOf(decorated) + _allUsers.value
+          }
+        }
+      }
+
+      syncFeedFromSupabase(token)
+      val feedErr = _feedSyncError.value
+      if (!feedErr.isNullOrBlank()) {
+        return@runDeduplicatedModuleRefresh Result.failure(IllegalStateException(feedErr))
+      }
+      Result.success(Unit)
+    }
 }
 
 data class DeviceNotificationDiagnosticState(

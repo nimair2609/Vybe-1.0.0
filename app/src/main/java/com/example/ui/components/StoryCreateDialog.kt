@@ -367,7 +367,7 @@ fun StoryCreateDialog(
                   .testTag("publish_story_header_button")
               ) {
                 if (isPublishingStory) {
-                  CircularProgressIndicator(color = shareBtnContent, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                  VybeInlineSpinner(color = shareBtnContent, size = 14.dp)
                 } else {
                   Icon(Icons.Default.Upload, contentDescription = null, tint = shareBtnContent, modifier = Modifier.size(14.dp))
                   Spacer(modifier = Modifier.width(4.dp))
@@ -472,10 +472,9 @@ fun StoryCreateDialog(
                   .testTag("publish_your_story_button")
               ) {
                 if (isPublishingStory) {
-                  CircularProgressIndicator(
+                  VybeInlineSpinner(
                     color = shareStoryContent,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(15.dp)
+                    size = 15.dp
                   )
                   Spacer(modifier = Modifier.width(6.dp))
                   Text("Sharing...", color = shareStoryContent, fontWeight = FontWeight.Bold, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)

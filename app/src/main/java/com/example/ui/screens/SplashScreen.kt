@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,102 +28,95 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.VybeLoaderSize
+import com.example.ui.components.VybeOrbitalLoader
 import com.example.ui.components.VybeStylizedWordmark
+import com.example.ui.components.rememberVybeReducedMotion
 import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.SocialDarkBackground
 import com.example.ui.theme.SocialDarkTextSecondary
 
 /**
- * VYBE Universal Single Launch Animation:
- * Stage 1: Pure black background with subtle blue-violet ambient lighting.
- * Stage 2: Refined V symbol reveals smoothly without layout scaling/bouncing.
- * Stage 3: Upgraded VYBE wordmark (3-bar E) & "BY NR NEXT" fade in cleanly.
- * Stage 4: MainActivity crossfades directly into Auth or Main.
+ * VYBE Universal Launch Animation:
+ * - Deep black / midnight navy radial backdrop
+ * - Unmodified VYBE V emblem inside an electric-blue & violet orbital ring with a travelling glowing particle
+ * - Smooth fade-in stages for VYBE wordmark, BY NR NEXT subtitle, and subtle loading cue
  */
 @Composable
 fun SplashScreen() {
-  val progress = remember { Animatable(0f) }
+  val reducedMotion = rememberVybeReducedMotion()
+  val progress = remember { Animatable(if (reducedMotion) 1f else 0f) }
 
-  LaunchedEffect(Unit) {
-    progress.animateTo(
-      targetValue = 1f,
-      animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing)
-    )
+  LaunchedEffect(reducedMotion) {
+    if (reducedMotion) {
+      progress.snapTo(1f)
+    } else {
+      progress.animateTo(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
+      )
+    }
   }
 
   val p = progress.value
-  val glowAlpha = (p / 0.45f).coerceIn(0f, 1f)
-  val logoAlpha = (0.18f + (p / 0.45f).coerceIn(0f, 1f) * 0.82f)
-  val brandAlpha = (0.10f + ((p - 0.18f) / 0.50f).coerceIn(0f, 1f) * 0.90f)
-  val footerAlpha = ((p - 0.30f) / 0.50f).coerceIn(0.08f, 1f)
+  val logoAlpha = (0.25f + (p / 0.45f).coerceIn(0f, 1f) * 0.75f)
+  val brandAlpha = (0.12f + ((p - 0.16f) / 0.50f).coerceIn(0f, 1f) * 0.88f)
+  val footerAlpha = ((p - 0.28f) / 0.50f).coerceIn(0.12f, 1f)
 
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(SocialDarkBackground)
+      .background(
+        Brush.radialGradient(
+          colors = listOf(
+            Color(0xFF0A1024),
+            Color(0xFF050711),
+            SocialDarkBackground
+          )
+        )
+      )
       .systemBarsPadding()
       .testTag("splash_screen"),
     contentAlignment = Alignment.Center
   ) {
-    // Subtle neutral monochrome ambient radial vignette
-    Box(
-      modifier = Modifier
-        .size(196.dp)
-        .graphicsLayer { alpha = glowAlpha }
-        .clip(RoundedCornerShape(72.dp))
-        .background(
-          Brush.radialGradient(
-            colors = listOf(
-              Color.White.copy(alpha = 0.08f),
-              Color.White.copy(alpha = 0.02f),
-              Color.Transparent
-            )
-          )
-        )
-    )
-
     Column(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center
     ) {
-      // Compact fixed-size V emblem reveal (zero zoom/bounce/spin)
       Box(
         modifier = Modifier
-          .size(88.dp)
           .graphicsLayer { alpha = logoAlpha }
           .testTag("splash_logo_container"),
         contentAlignment = Alignment.Center
       ) {
-        Image(
-          painter = painterResource(id = R.drawable.vybe_app_icon_clean),
-          contentDescription = "VYBE Official Logo",
-          modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(22.dp))
-            .testTag("splash_logo_image")
+        VybeOrbitalLoader(
+          size = VybeLoaderSize.FULLSCREEN,
+          showLogo = true,
+          showWordmark = false,
+          darkSurfaceContext = true,
+          testTag = "splash_logo_image"
         )
       }
 
-      Spacer(modifier = Modifier.height(18.dp))
+      Spacer(modifier = Modifier.height(6.dp))
 
-      // Refined minimal VYBE wordmark + subtle BY NR NEXT
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.graphicsLayer { alpha = brandAlpha }
       ) {
         VybeStylizedWordmark(
-          height = 17.dp,
+          height = 18.dp,
           color = Color.White,
-          letterSpacingRatio = 0.50f,
+          letterSpacingRatio = 0.56f,
           modifier = Modifier.testTag("splash_wordmark")
         )
 
-        Spacer(modifier = Modifier.height(7.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
           text = "BY NR NEXT",
@@ -134,6 +126,17 @@ fun SplashScreen() {
           color = Color.White.copy(alpha = 0.68f),
           letterSpacing = 2.2.sp,
           fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+          text = stringResource(R.string.loading_default),
+          fontFamily = PlusJakartaSansFontFamily,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Medium,
+          letterSpacing = 1.0.sp,
+          color = Color(0xFF9FB0D6)
         )
       }
     }

@@ -1126,3 +1126,93 @@ export interface AdminStaffMember {
   createdAtIso?: string;
 }
 
+// -------------------------------------------------------------
+// VYBE 2.0 Stabilization: Reporting, Double Take, Calls & Undo
+// -------------------------------------------------------------
+export type ReportCategory =
+  | 'SPAM'
+  | 'HARASSMENT'
+  | 'HATE_SPEECH'
+  | 'NUDITY'
+  | 'VIOLENCE'
+  | 'SCAM_IMPERSONATION'
+  | 'SELF_HARM'
+  | 'FALSE_INFORMATION'
+  | 'INTELLECTUAL_PROPERTY'
+  | 'MINOR_SAFETY'
+  | 'OTHER';
+
+export const REPORT_CATEGORY_OPTIONS: Array<{
+  id: ReportCategory;
+  label: string;
+  description: string;
+}> = [
+  { id: 'SPAM', label: 'Spam or misleading', description: 'Unsolicited promotions, bots, or repetitive links' },
+  { id: 'HARASSMENT', label: 'Harassment or bullying', description: 'Targeted abuse, intimidation, or threats' },
+  { id: 'HATE_SPEECH', label: 'Hate speech or discrimination', description: 'Attacks based on protected characteristics' },
+  { id: 'NUDITY', label: 'Nudity or sexual content', description: 'Explicit imagery or non-consensual sexual content' },
+  { id: 'VIOLENCE', label: 'Violence or dangerous acts', description: 'Graphic violence, threats, or dangerous stunts' },
+  { id: 'SCAM_IMPERSONATION', label: 'Scam, fraud, or impersonation', description: 'Financial scams or pretending to be someone else' },
+  { id: 'SELF_HARM', label: 'Self-harm or suicide concern', description: 'Encouragement or depiction of self-injury' },
+  { id: 'FALSE_INFORMATION', label: 'False information', description: 'Deceptive claims or manipulated media' },
+  { id: 'INTELLECTUAL_PROPERTY', label: 'Intellectual property violation', description: 'Copyright or trademark infringement' },
+  { id: 'MINOR_SAFETY', label: 'Minor safety concern', description: 'Exploitation or endangerment of minors' },
+  { id: 'OTHER', label: 'Other', description: 'Another safety or Community Guidelines concern' }
+];
+
+export type ReportTargetType = 'USER' | 'POST' | 'STORY' | 'REEL' | 'COMMENT' | 'MESSAGE';
+
+export type ReportStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'ACTION_TAKEN'
+  | 'REJECTED'
+  | 'RESOLVED'
+  | 'OPEN'
+  | 'INVESTIGATING'
+  | 'PENDING'
+  | 'DISMISSED';
+
+export interface DoubleTakeAnswer {
+  id: string;
+  promptId: string;
+  author: User;
+  answerText: string;
+  createdAtIso: string;
+  timestamp: string;
+}
+
+export interface DoubleTakePrompt {
+  id: string;
+  creatorId: string;
+  creator?: User;
+  promptText: string;
+  category: string;
+  expiresAtIso?: string;
+  createdAtIso: string;
+  answersCount: number;
+  answers: DoubleTakeAnswer[];
+  myAnswerText?: string;
+}
+
+export interface UndoBannerState {
+  id: string;
+  message: string;
+  actionLabel: string;
+  onUndo: () => Promise<void> | void;
+}
+
+export interface WebCallState {
+  isActive: boolean;
+  sessionId?: string;
+  peerUser: User | null;
+  isVideo: boolean;
+  isIncoming: boolean;
+  isMuted: boolean;
+  isCameraOff: boolean;
+  durationSeconds: number;
+  status: 'RINGING' | 'CONNECTING' | 'CONNECTED' | 'BUSY' | 'MISSED' | 'ENDED' | 'DECLINED';
+  error?: string;
+}
+
+

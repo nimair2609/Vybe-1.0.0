@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   MessageCircle, Bookmark, MapPin,
   Music, Volume2, VolumeX, Send, Link2, Share2, X, Lock,
-  Eye, BarChart2, Loader2, MoreVertical, Flag, Play
+  Eye, BarChart2, Loader2, MoreVertical, Flag, Play, EyeOff, Trash2, Clock
 } from 'lucide-react';
 import { Post } from '../types';
 import { OfficialBadge } from './Badges';
@@ -10,6 +10,7 @@ import {
   FingerHeartReaction,
   FingerHeartDoubleTapOverlay
 } from './FingerHeartReaction';
+import { VybeConfirmDialog } from './VybeDesignSystem';
 import { useVybe } from '../context/VybeContext';
 import { formatRelativeTimestamp } from '../utils/timestamp';
 import { resolveMediaUrl, fetchPostAnalytics, isVerifiedAdminSession } from '../services/supabaseService';
@@ -23,6 +24,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
   const {
     currentUser,
     followingIds,
+    requestedFollowIds,
     openUserProfile,
     openReels,
     toggleFollowUser,
@@ -36,7 +38,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     loadCommentsForPost,
     sharePostToConversation,
     incrementPostShareCount,
-    reportContentOrUser,
+    hidePost,
+    muteCreator,
+    deletePost,
+    openReportModal,
     conversations,
     isPlayingAudio,
     currentAudioTrack,
@@ -46,6 +51,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
   const [showComments, setShowComments] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'HIDE' | 'MUTE' | 'DELETE' | 'CANCEL_REQUEST' | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const [sentConvIds, setSentConvIds] = useState<Record<string, boolean>>({});
   const [commentInput, setCommentInput] = useState('');
@@ -63,6 +70,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
 
   const isSelf = Boolean(currentUser && currentUser.id.toLowerCase() === post.author.id.toLowerCase());
   const isFollowingAuthor = followingIds.includes(post.author.id);
+  const isFollowRequested = requestedFollowIds.includes(post.author.id);
 
   const canViewInsights = Boolean(isSelf || isVerifiedAdminSession(currentUser));
 
@@ -221,10 +229,17 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
           {!isSelf && !isFollowingAuthor && (
             <button
               type="button"
-              onClick={() => toggleFollowUser(post.author.id)}
-              className="px-3 py-1 rounded-full border border-[var(--vybe-border)] hover:border-[var(--vybe-text)] text-[11px] font-semibold text-[var(--vybe-text)] transition-colors"
+              onClick={() => {
+                if (isFollowRequested) {
+                  setConfirmAction('CANCEL_REQUEST');
+                } else {
+                  toggleFollowUser(post.author.id);
+                }
+              }}
+              className="px-3 py-1 rounded-full border border-[var(--vybe-border)] hover:border-[var(--vybe-text)] text-[11px] font-semibold text-[var(--vybe-text)] transition-colors inline-flex items-center gap-1"
             >
-              Follow
+              {isFollowRequested && <Clock className="w-3 h-3" />}
+              <span>{isFollowRequested ? 'Requested' : 'Follow'}</span>
             </button>
           )}
           <button
@@ -237,7 +252,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
           </button>
 
           {showMenu && (
-            <div className="absolute right-0 top-9 z-30 w-44 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] shadow-2xl p-1.5 text-xs">
+            <div className="absolute right-0 top-9 z-30 w-48 rounded-2xl bg-[var(--vybe-elevated)] border border-[var(--vybe-border)] shadow-2xl p-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -261,16 +276,57 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                 <span>Copy Link</span>
               </button>
               {!isSelf && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="post_menu_hide"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setConfirmAction('HIDE');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-[var(--vybe-text)] text-left"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>Hide Post</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="post_menu_mute"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setConfirmAction('MUTE');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-[var(--vybe-text)] text-left"
+                  >
+                    <VolumeX className="w-3.5 h-3.5" />
+                    <span>Mute @{post.author.username}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="post_menu_report"
+                    onClick={() => {
+                      setShowMenu(false);
+                      openReportModal('POST', post.id, `@${post.author.username}'s post`);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-red-400 text-left"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>Report</span>
+                  </button>
+                </>
+              )}
+              {isSelf && (
                 <button
                   type="button"
-                  onClick={async () => {
+                  data-testid="post_menu_delete"
+                  onClick={() => {
                     setShowMenu(false);
-                    await reportContentOrUser('POST', post.id, 'Reported from feed');
+                    setConfirmAction('DELETE');
                   }}
                   className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--vybe-surface)] text-red-400 text-left"
                 >
-                  <Flag className="w-3.5 h-3.5" />
-                  <span>Report</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Post</span>
                 </button>
               )}
             </div>
@@ -587,6 +643,19 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                         <span className="text-[10px] text-[var(--vybe-text-muted)]">
                           {formatRelativeTimestamp(c.createdAtIso, c.timestamp, nowTick)}
                         </span>
+                        {(!currentUser || c.author.id !== currentUser.id) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openReportModal('COMMENT', c.id, `@${c.author.username}'s comment`)
+                            }
+                            aria-label="Report comment"
+                            title="Report comment"
+                            className="p-1 rounded-full text-[var(--vybe-text-muted)] hover:text-red-400 transition-colors"
+                          >
+                            <Flag className="w-3 h-3" />
+                          </button>
+                        )}
                         <FingerHeartReaction
                           isLiked={Boolean(c.isLiked || c.userReaction)}
                           userReaction={c.userReaction}
@@ -625,6 +694,59 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
           </form>
         </div>
       )}
+
+      {/* Confirmation Dialog for Sensitive Post Actions */}
+      <VybeConfirmDialog
+        open={confirmAction !== null}
+        title={
+          confirmAction === 'HIDE'
+            ? 'Hide this post?'
+            : confirmAction === 'MUTE'
+              ? `Mute @${post.author.username}?`
+              : confirmAction === 'DELETE'
+                ? 'Delete this post?'
+                : `Cancel request to @${post.author.username}?`
+        }
+        description={
+          confirmAction === 'HIDE'
+            ? 'This post will be removed from your Feed, Explore, and Reels immediately. You can undo right away or unhide it later in Settings.'
+            : confirmAction === 'MUTE'
+              ? `Posts, stories, and reels from @${post.author.username} will be hidden from your feeds without notifying them. You can unmute them anytime in Settings.`
+              : confirmAction === 'DELETE'
+                ? 'This post and its comments will be permanently deleted across VYBE.'
+                : `Withdraw your pending LINKUP request to @${post.author.username}?`
+        }
+        confirmLabel={
+          confirmAction === 'HIDE'
+            ? 'Hide Post'
+            : confirmAction === 'MUTE'
+              ? 'Mute Creator'
+              : confirmAction === 'DELETE'
+                ? 'Delete Post'
+                : 'Cancel Request'
+        }
+        tone={confirmAction === 'DELETE' || confirmAction === 'MUTE' ? 'danger' : 'primary'}
+        loading={confirmLoading}
+        onCancel={() => !confirmLoading && setConfirmAction(null)}
+        onConfirm={async () => {
+          if (confirmLoading || !confirmAction) return;
+          setConfirmLoading(true);
+          try {
+            if (confirmAction === 'HIDE') {
+              await hidePost(post.id);
+            } else if (confirmAction === 'MUTE') {
+              await muteCreator(post.author);
+            } else if (confirmAction === 'DELETE') {
+              await deletePost(post.id);
+            } else if (confirmAction === 'CANCEL_REQUEST') {
+              await toggleFollowUser(post.author.id);
+            }
+            setConfirmAction(null);
+          } finally {
+            setConfirmLoading(false);
+          }
+        }}
+      />
     </article>
   );
 };

@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,9 +35,11 @@ import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybeInboxSkeleton
 import com.example.ui.components.VybePrimaryButton
+import com.example.ui.components.VybePullToRefreshBox
 import com.example.ui.components.VybeSearchBar
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.contrastingContentColor
+import com.example.ui.components.rememberVybePullToRefreshState
 import com.example.ui.theme.*
 import com.example.util.rememberMessageTimestamp
 import kotlinx.coroutines.delay
@@ -53,6 +54,7 @@ fun InboxScreen(
   val palette = LocalVybePalette.current
   val conversations by viewModel.conversations.collectAsState()
   val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
   val currentUser by viewModel.currentUser.collectAsState()
   val allCommunityUsers by viewModel.allUsers.collectAsState()
 
@@ -60,17 +62,9 @@ fun InboxScreen(
   var searchQuery by remember { mutableStateOf("") }
   val inboxListState = rememberLazyListState()
   val coroutineScope = rememberCoroutineScope()
-  var isPullRefreshing by remember { mutableStateOf(false) }
-
-  fun triggerRefresh() {
-    if (isPullRefreshing) return
-    isPullRefreshing = true
-    viewModel.refreshAllData()
-    coroutineScope.launch {
-      delay(650L)
-      isPullRefreshing = false
-    }
-  }
+  val ptrState = rememberVybePullToRefreshState(
+    onRefresh = { viewModel.refreshInboxModule() }
+  )
 
   // New Chat / Group modal state
   var showNewChatModal by remember { mutableStateOf(false) }
@@ -155,7 +149,7 @@ fun InboxScreen(
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
-                  onClick = { viewModel.refreshAllData() },
+                  onClick = { ptrState.triggerRefresh() },
                   modifier = Modifier
                     .size(48.dp)
                     .testTag("inbox_refresh_button")
@@ -200,9 +194,10 @@ fun InboxScreen(
       }
     }
   ) { paddingValues ->
-    PullToRefreshBox(
-      isRefreshing = isPullRefreshing || isSyncingFeed,
-      onRefresh = { triggerRefresh() },
+    VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshInboxModule() },
+      state = ptrState,
+      testTagPrefix = "inbox_ptr",
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
@@ -241,7 +236,7 @@ fun InboxScreen(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                   IconButton(
-                    onClick = { triggerRefresh() },
+                    onClick = { ptrState.triggerRefresh() },
                     modifier = Modifier
                       .size(48.dp)
                       .testTag("inbox_refresh_button")
@@ -387,7 +382,21 @@ fun InboxScreen(
         }
       } else if (displayedConversations.isEmpty() && isSyncingFeed && currentTab == "Chats" && searchQuery.isEmpty()) {
         item(key = "inbox_loading_skeleton") {
-          VybeInboxSkeleton(rowCount = 6)
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_inbox),
+            onRetry = { viewModel.refreshAllData() },
+            testTag = "inbox_orbital_loader"
+          )
+        }
+      } else if (displayedConversations.isEmpty() && !feedSyncError.isNullOrBlank() && conversations.isEmpty() && currentTab == "Chats" && searchQuery.isEmpty()) {
+        item(key = "inbox_error_state") {
+          Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)) {
+            com.example.ui.components.VybeLoadingErrorCard(
+              message = feedSyncError.orEmpty(),
+              onRetry = { viewModel.refreshAllData() },
+              testTag = "inbox_error_card"
+            )
+          }
         }
       } else if (displayedConversations.isEmpty()) {
         item {

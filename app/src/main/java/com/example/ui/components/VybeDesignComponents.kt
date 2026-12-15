@@ -847,10 +847,9 @@ fun VybePrimaryButton(
       .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
   ) {
     if (isLoading) {
-      CircularProgressIndicator(
+      VybeInlineSpinner(
         color = resolvedContent,
-        strokeWidth = 2.dp,
-        modifier = Modifier.size(18.dp)
+        size = 18.dp
       )
       Spacer(modifier = Modifier.width(8.dp))
     } else if (icon != null) {

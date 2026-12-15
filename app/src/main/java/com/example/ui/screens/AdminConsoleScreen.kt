@@ -101,15 +101,10 @@ fun AdminConsoleScreen(viewModel: VybeViewModel) {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
       ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          CircularProgressIndicator(color = VybeVerifiedGold)
-          Spacer(modifier = Modifier.height(16.dp))
-          Text(
-            "Verifying administrator authorization...",
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.textSecondary
-          )
-        }
+        com.example.ui.components.VybeSectionLoader(
+          message = "Verifying administrator authorization...",
+          testTag = "admin_role_verifying_orbital"
+        )
       }
     }
     return

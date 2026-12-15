@@ -51,6 +51,7 @@ fun ReelsViewerScreen(viewModel: VybeViewModel) {
   val palette = LocalVybePalette.current
   val posts by viewModel.posts.collectAsState()
   val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
   val hasMoreFeedPosts by viewModel.hasMoreFeedPosts.collectAsState()
   val hiddenPostIds by viewModel.hiddenPostIds.collectAsState()
   val mutedCreatorIds by viewModel.mutedCreatorIds.collectAsState()
@@ -101,7 +102,32 @@ fun ReelsViewerScreen(viewModel: VybeViewModel) {
   ) {
     when {
       reelPosts.isEmpty() && isSyncingFeed -> {
-        VybeReelsSkeleton(modifier = Modifier.fillMaxSize())
+        Box(
+          modifier = Modifier.fillMaxSize(),
+          contentAlignment = Alignment.Center
+        ) {
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_reels),
+            darkSurfaceContext = true,
+            onRetry = { viewModel.triggerFeedRefresh() },
+            testTag = "vybe_reels_skeleton"
+          )
+        }
+      }
+      reelPosts.isEmpty() && !feedSyncError.isNullOrBlank() -> {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          com.example.ui.components.VybeLoadingErrorCard(
+            message = feedSyncError.orEmpty(),
+            onRetry = { viewModel.triggerFeedRefresh() },
+            darkSurfaceContext = true,
+            testTag = "reels_error_card"
+          )
+        }
       }
       reelPosts.isEmpty() -> {
         Box(

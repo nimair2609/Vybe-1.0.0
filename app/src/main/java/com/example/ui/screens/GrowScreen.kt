@@ -27,6 +27,7 @@ import com.example.data.model.GrowJourney
 import com.example.ui.VybeViewModel
 import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybePrimaryButton
+import com.example.ui.components.VybePullToRefreshBox
 import com.example.ui.components.VybeSubScreenTopBar
 import com.example.ui.components.VybeSurfaceCard
 import com.example.ui.theme.*
@@ -41,6 +42,8 @@ fun GrowScreen(viewModel: VybeViewModel) {
   val palette = LocalVybePalette.current
   val growJourneys by viewModel.growJourneys.collectAsState()
   val growBadges by viewModel.growBadges.collectAsState()
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
 
   var showReflectionDialogForJourney by remember { mutableStateOf<GrowJourney?>(null) }
   var reflectionNote by remember { mutableStateOf("") }
@@ -62,14 +65,19 @@ fun GrowScreen(viewModel: VybeViewModel) {
       )
     }
   ) { paddingValues ->
-    LazyColumn(
+    VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshGrowModule() },
+      testTagPrefix = "grow_ptr",
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
-        .navigationBarsPadding(),
-      contentPadding = PaddingValues(16.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp)
+        .navigationBarsPadding()
     ) {
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+      ) {
       // 1. Grow Momentum Dashboard Card
       item {
         VybeSurfaceCard(
@@ -182,7 +190,23 @@ fun GrowScreen(viewModel: VybeViewModel) {
         }
       }
 
-      if (growJourneys.isEmpty()) {
+      if (growJourneys.isEmpty() && isSyncingFeed) {
+        item {
+          com.example.ui.components.VybeSectionLoader(
+            message = "Syncing growth tracks…",
+            onRetry = { viewModel.refreshAllData() },
+            testTag = "grow_journeys_orbital_loader"
+          )
+        }
+      } else if (growJourneys.isEmpty() && !feedSyncError.isNullOrBlank()) {
+        item {
+          com.example.ui.components.VybeLoadingErrorCard(
+            message = feedSyncError.orEmpty(),
+            onRetry = { viewModel.refreshAllData() },
+            testTag = "grow_journeys_error_card"
+          )
+        }
+      } else if (growJourneys.isEmpty()) {
         item {
           VybeEmptyState(
             icon = Icons.Outlined.MenuBook,
@@ -384,6 +408,7 @@ fun GrowScreen(viewModel: VybeViewModel) {
           }
         }
       }
+    }
     }
   }
 

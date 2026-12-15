@@ -54,14 +54,20 @@ fun GrowHomeWorkspace(viewModel: VybeViewModel) {
   val progressPct = (overallProgress * 100).toInt()
   val firstName = currentUser?.firstName?.ifBlank { currentUser?.displayName?.split(" ")?.firstOrNull() } ?: "Member"
 
-  LazyColumn(
+  VybePullToRefreshBox(
+    onRefresh = { viewModel.refreshGrowModule() },
+    testTagPrefix = "grow_home_ptr",
     modifier = Modifier
       .fillMaxSize()
       .background(palette.canvas)
-      .testTag("grow_home_workspace"),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)
   ) {
+    LazyColumn(
+      modifier = Modifier
+        .fillMaxSize()
+        .testTag("grow_home_workspace"),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
     // Hero Banner Card ("Welcome back, ...")
     item {
       val heroContent = com.example.ui.components.contrastingContentColor(palette.accent)
@@ -279,6 +285,7 @@ fun GrowHomeWorkspace(viewModel: VybeViewModel) {
     }
   }
 }
+}
 
 @Composable
 private fun GrowQuickTile(
@@ -373,14 +380,20 @@ fun GrowCircleWorkspace(viewModel: VybeViewModel) {
       }
     }
   ) { innerPadding ->
-    LazyColumn(
+    VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshGrowModule() },
+      testTagPrefix = "grow_circle_ptr",
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
-        .testTag("grow_circle_workspace"),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+      LazyColumn(
+        modifier = Modifier
+          .fillMaxSize()
+          .testTag("grow_circle_workspace"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+      ) {
       item {
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -621,6 +634,7 @@ fun GrowCircleWorkspace(viewModel: VybeViewModel) {
         }
       }
     }
+    }
   }
 
   if (showCreateDialog) {
@@ -729,17 +743,25 @@ fun GrowCircleWorkspace(viewModel: VybeViewModel) {
 fun GrowProjectsWorkspace(viewModel: VybeViewModel) {
   val palette = LocalVybePalette.current
   val growJourneys by viewModel.growJourneys.collectAsState()
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
   var selectedTrackForReflect by remember { mutableStateOf<GrowJourney?>(null) }
   var reflectionText by remember { mutableStateOf("") }
 
-  LazyColumn(
+  VybePullToRefreshBox(
+    onRefresh = { viewModel.refreshGrowModule() },
+    testTagPrefix = "grow_projects_ptr",
     modifier = Modifier
       .fillMaxSize()
       .background(palette.canvas)
-      .testTag("grow_projects_workspace"),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp)
   ) {
+    LazyColumn(
+      modifier = Modifier
+        .fillMaxSize()
+        .testTag("grow_projects_workspace"),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
     item {
       Text(
         text = "Projects & Skill Tracks",
@@ -755,7 +777,23 @@ fun GrowProjectsWorkspace(viewModel: VybeViewModel) {
       )
     }
 
-    if (growJourneys.isEmpty()) {
+    if (growJourneys.isEmpty() && isSyncingFeed) {
+      item {
+        VybeSectionLoader(
+          message = "Loading projects & skill tracks…",
+          onRetry = { viewModel.refreshAllData() },
+          testTag = "grow_projects_orbital_loader"
+        )
+      }
+    } else if (growJourneys.isEmpty() && !feedSyncError.isNullOrBlank()) {
+      item {
+        VybeLoadingErrorCard(
+          message = feedSyncError.orEmpty(),
+          onRetry = { viewModel.refreshAllData() },
+          testTag = "grow_projects_error_card"
+        )
+      }
+    } else if (growJourneys.isEmpty()) {
       item {
         VybeEmptyState(
           icon = Icons.Outlined.FolderOpen,
@@ -829,6 +867,7 @@ fun GrowProjectsWorkspace(viewModel: VybeViewModel) {
       }
     }
   }
+  }
 
   if (selectedTrackForReflect != null) {
     val track = selectedTrackForReflect!!
@@ -882,14 +921,20 @@ fun GrowOpportunitiesWorkspace(viewModel: VybeViewModel) {
   val shops by viewModel.shops.collectAsState()
   val growBadges by viewModel.growBadges.collectAsState()
 
-  LazyColumn(
+  VybePullToRefreshBox(
+    onRefresh = { viewModel.refreshGrowModule() },
+    testTagPrefix = "grow_opportunities_ptr",
     modifier = Modifier
       .fillMaxSize()
       .background(palette.canvas)
-      .testTag("grow_opportunities_workspace"),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp)
   ) {
+    LazyColumn(
+      modifier = Modifier
+        .fillMaxSize()
+        .testTag("grow_opportunities_workspace"),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
     item {
       Text(
         text = "Opportunities & Credentials",
@@ -1019,6 +1064,7 @@ fun GrowOpportunitiesWorkspace(viewModel: VybeViewModel) {
     }
   }
 }
+}
 
 @Composable
 fun GrowProfileWorkspace(viewModel: VybeViewModel) {
@@ -1033,14 +1079,20 @@ fun GrowProfileWorkspace(viewModel: VybeViewModel) {
     circles.filter { it.isMember || (currentUser != null && it.ownerId == currentUser!!.id) }
   }
 
-  LazyColumn(
+  VybePullToRefreshBox(
+    onRefresh = { viewModel.refreshGrowModule() },
+    testTagPrefix = "grow_profile_ptr",
     modifier = Modifier
       .fillMaxSize()
       .background(palette.canvas)
-      .testTag("grow_profile_workspace"),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)
   ) {
+    LazyColumn(
+      modifier = Modifier
+        .fillMaxSize()
+        .testTag("grow_profile_workspace"),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
     // Dedicated Professional Grow Identity Card
     item {
       VybeSurfaceCard(contentPadding = PaddingValues(16.dp)) {
@@ -1304,6 +1356,7 @@ fun GrowProfileWorkspace(viewModel: VybeViewModel) {
       }
     }
   }
+}
 }
 
 @Composable

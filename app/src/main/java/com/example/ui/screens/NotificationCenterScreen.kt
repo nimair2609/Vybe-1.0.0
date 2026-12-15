@@ -36,9 +36,11 @@ import com.example.ui.components.VybeAvatar
 import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybeNotificationSkeleton
 import com.example.ui.components.VybePrimaryButton
+import com.example.ui.components.VybePullToRefreshBox
 import com.example.ui.components.VybeSecondaryButton
 import com.example.ui.components.VybeSubScreenTopBar
 import com.example.ui.components.reactionColor
+import com.example.ui.components.rememberVybePullToRefreshState
 import com.example.ui.theme.*
 import com.example.util.rememberRelativeTimestamp
 
@@ -58,9 +60,12 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
   var filterUnreadOnly by remember { mutableStateOf(false) }
   var notificationToDelete by remember { mutableStateOf<NotificationItem?>(null) }
   val snackbarHostState = remember { SnackbarHostState() }
+  val ptrState = rememberVybePullToRefreshState(
+    onRefresh = { viewModel.refreshNotificationsModule() }
+  )
 
   LaunchedEffect(Unit) {
-    viewModel.refreshAllData()
+    viewModel.refreshNotificationsModule()
   }
 
   val pendingFollowRequesters = remember(incomingFollowRequestUserIds, allUsers) {
@@ -106,7 +111,7 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
             }
           }
           IconButton(
-            onClick = { viewModel.refreshAllData() },
+            onClick = { ptrState.triggerRefresh() },
             modifier = Modifier
               .size(48.dp)
               .testTag("notifications_refresh_button")
@@ -160,28 +165,42 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
         }
       }
 
-      if (filteredNotifications.isEmpty() && pendingFollowRequesters.isEmpty()) {
-        if (isSyncingFeed) {
-          VybeNotificationSkeleton(modifier = Modifier.padding(top = 8.dp))
-        } else {
-          Box(
-            modifier = Modifier
-              .fillMaxSize()
-              .padding(24.dp),
-            contentAlignment = Alignment.Center
+      VybePullToRefreshBox(
+        onRefresh = { viewModel.refreshNotificationsModule() },
+        state = ptrState,
+        testTagPrefix = "notifications_ptr",
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f)
+      ) {
+        if (filteredNotifications.isEmpty() && pendingFollowRequesters.isEmpty()) {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
           ) {
-            VybeEmptyState(
-              icon = Icons.Default.NotificationsNone,
-              title = if (filterUnreadOnly) "No unread notifications" else "No notifications yet",
-              subtitle = "Likes, comments, LINKUPS, and message alerts from real interactions will appear here."
-            )
+            item {
+              if (isSyncingFeed) {
+                com.example.ui.components.VybeSectionLoader(
+                  message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_notifications),
+                  onRetry = { ptrState.triggerRefresh() },
+                  testTag = "notifications_orbital_loader"
+                )
+              } else {
+                VybeEmptyState(
+                  icon = Icons.Default.NotificationsNone,
+                  title = if (filterUnreadOnly) "No unread notifications" else "No notifications yet",
+                  subtitle = "Likes, comments, LINKUPS, and message alerts from real interactions will appear here."
+                )
+              }
+            }
           }
-        }
-      } else {
-        LazyColumn(
-          modifier = Modifier.fillMaxSize(),
-          contentPadding = PaddingValues(vertical = 4.dp)
-        ) {
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 4.dp)
+          ) {
           if (pendingFollowRequesters.isNotEmpty()) {
             item {
               Text(
@@ -305,6 +324,7 @@ fun NotificationCenterScreen(viewModel: VybeViewModel) {
 
           item { Spacer(modifier = Modifier.height(92.dp)) }
         }
+      }
       }
     }
   }

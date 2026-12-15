@@ -416,11 +416,11 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
           aria-label="Choose a reaction"
           className={`vybe-motion-safe absolute ${
             verticalLayout
-              ? 'right-14 bottom-0'
-              : 'bottom-[calc(100%+10px)] left-0'
+              ? 'right-14 bottom-0 max-w-[calc(100vw-80px)]'
+              : 'bottom-[calc(100%+10px)] left-0 max-w-[calc(100vw-32px)]'
           } z-40 select-none animate-[vybeReactionPopoverIn_160ms_ease-out]`}
         >
-          <div className="relative flex items-center gap-2 px-3 py-2.5 rounded-[24px] border border-[var(--vybe-nav-pill-border)] bg-[var(--vybe-reaction-selector-bg)] shadow-[0_14px_38px_rgba(0,0,0,0.32)] backdrop-blur-xl">
+          <div className="relative flex items-center gap-2 px-3 py-2.5 rounded-[24px] border border-[var(--vybe-nav-pill-border)] bg-[var(--vybe-reaction-selector-bg)] shadow-[0_14px_38px_rgba(0,0,0,0.32)] backdrop-blur-xl max-w-full overflow-x-auto no-scrollbar">
             {VYBE_REACTIONS.map((rx, idx) => {
               const isHovered = hoveredIdx === idx;
               const isSelected = effectiveReaction === rx.id || isHovered;
@@ -508,7 +508,7 @@ export const FingerHeartReaction: React.FC<FingerHeartReactionProps> = ({
         <span
           className={`inline-flex items-center justify-center ${
             verticalLayout
-              ? `w-11 h-11 rounded-full backdrop-blur-md border transition-colors ${
+              ? `w-12 h-12 rounded-full backdrop-blur-md border transition-colors ${
                   isActive
                     ? 'bg-[#171828]/90 border-[#6E60FF]/70 shadow-[0_0_16px_rgba(110,96,255,0.28)]'
                     : 'bg-black/45 border-white/15'

@@ -233,7 +233,7 @@ fun GitHubUpdateSectionCard(isOnline: Boolean) {
     ) {
       val btnContent = contrastingContentColor(palette.accent)
       if (isCheckingUpdate) {
-        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = btnContent, strokeWidth = 2.dp)
+        VybeInlineSpinner(size = 16.dp, color = btnContent)
         Spacer(modifier = Modifier.width(8.dp))
         Text("Checking GitHub Releases...", fontSize = 13.sp, color = btnContent)
       } else {

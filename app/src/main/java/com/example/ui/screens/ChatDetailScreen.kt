@@ -753,9 +753,14 @@ fun ChatDetailScreen(viewModel: VybeViewModel) {
         Box(
           modifier = Modifier
             .fillMaxSize()
-            .padding(paddingValues)
+            .padding(paddingValues),
+          contentAlignment = Alignment.Center
         ) {
-          VybeChatSkeleton()
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_inbox),
+            onRetry = { viewModel.refreshAllData() },
+            testTag = "chat_messages_orbital_loader"
+          )
         }
       } else {
         Box(
@@ -2246,9 +2251,8 @@ fun InstagramMessageDeliveryFooter(
   ) {
     when (status) {
       MessageStatus.SENDING -> {
-        CircularProgressIndicator(
-          modifier = Modifier.size(10.dp),
-          strokeWidth = 1.5.dp,
+        com.example.ui.components.VybeInlineSpinner(
+          size = 11.dp,
           color = palette.textSecondary
         )
         Spacer(modifier = Modifier.width(4.dp))

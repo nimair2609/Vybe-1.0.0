@@ -513,9 +513,8 @@ private fun ShareRecipientRow(
         val activeBtnContent = contrastingContentColor(palette.accent)
         when {
           isSending -> {
-            CircularProgressIndicator(
-              modifier = Modifier.size(15.dp),
-              strokeWidth = 2.dp,
+            VybeInlineSpinner(
+              size = 15.dp,
               color = activeBtnContent
             )
           }
@@ -574,15 +573,10 @@ fun SharedPostDetailDialog(viewModel: VybeViewModel) {
         when {
           isResolving -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = palette.accent)
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                  text = "Loading shared post...",
-                  color = palette.textSecondary,
-                  fontSize = 13.sp
-                )
-              }
+              VybeSectionLoader(
+                message = "Loading shared post...",
+                testTag = "shared_post_loading_orbital"
+              )
             }
           }
           lookupError != null -> {

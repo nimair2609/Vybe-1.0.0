@@ -556,12 +556,10 @@ fun VybeGradientButton(
         horizontalArrangement = Arrangement.Center
       ) {
         if (isLoading) {
-          CircularProgressIndicator(
+          VybeInlineSpinner(
             color = activeTextColor,
-            strokeWidth = 2.dp,
-            modifier = Modifier
-              .size(18.dp)
-              .testTag("vybe_gradient_button_spinner")
+            size = 18.dp,
+            testTag = "vybe_gradient_button_spinner"
           )
           Spacer(modifier = Modifier.width(8.dp))
         }

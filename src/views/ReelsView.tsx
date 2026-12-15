@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft, Search, MessageCircle, Send, MoreHorizontal,
-  Volume2, VolumeX, Play, Bookmark, Flag, UserCheck, Plus, Music, X, Lock, Link2, Share2
+  Volume2, VolumeX, Play, Bookmark, Flag, UserCheck, Plus, Music, X, Lock, Link2, Share2, EyeOff, Trash2
 } from 'lucide-react';
 import { useVybe } from '../context/VybeContext';
 import { Post, VybeReaction } from '../types';
@@ -9,6 +9,7 @@ import { resolveMediaUrl } from '../services/supabaseService';
 import { formatRelativeTimestamp } from '../utils/timestamp';
 import { VybeAvatar } from '../components/OptimizedImage';
 import { OfficialBadge } from '../components/Badges';
+import { VybeConfirmDialog } from '../components/VybeDesignSystem';
 import { FingerHeartReaction, FingerHeartDoubleTapOverlay } from '../components/FingerHeartReaction';
 
 export const ReelsView: React.FC = () => {
@@ -28,7 +29,10 @@ export const ReelsView: React.FC = () => {
     loadCommentsForPost,
     sharePostToConversation,
     incrementPostShareCount,
-    reportContentOrUser,
+    hidePost,
+    muteCreator,
+    deletePost,
+    openReportModal,
     openModal,
     conversations,
     themeMode,
@@ -55,6 +59,11 @@ export const ReelsView: React.FC = () => {
   const [commentText, setCommentText] = useState('');
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [morePost, setMorePost] = useState<Post | null>(null);
+  const [confirmReelAction, setConfirmReelAction] = useState<{
+    type: 'HIDE' | 'MUTE' | 'DELETE';
+    post: Post;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [sentConvIds, setSentConvIds] = useState<Record<string, boolean>>({});
   const [shareNote, setShareNote] = useState('');
   const [expandedCaptions, setExpandedCaptions] = useState<Record<string, boolean>>({});
@@ -81,12 +90,12 @@ export const ReelsView: React.FC = () => {
   return (
     <div className={`fixed inset-0 z-40 ${bgShell} text-white select-none overflow-hidden`}>
       {/* Floating Edge-to-Edge Top Navigation Controls */}
-      <div className="absolute top-4 inset-x-4 z-30 flex items-center justify-between pointer-events-none">
+      <div className="absolute top-[max(1rem,env(safe-area-inset-top))] inset-x-4 z-30 flex items-center justify-between pointer-events-none">
         <button
           type="button"
           onClick={() => setSelectedTab('FEED')}
           aria-label="Back to Feed"
-          className="pointer-events-auto w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 backdrop-blur-md flex items-center justify-center text-white keep-white transition-colors"
+          className="pointer-events-auto w-12 h-12 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 backdrop-blur-md flex items-center justify-center text-white keep-white transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -96,7 +105,7 @@ export const ReelsView: React.FC = () => {
             type="button"
             onClick={() => setIsMuted((m) => !m)}
             aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-            className="w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 backdrop-blur-md flex items-center justify-center text-white keep-white transition-colors"
+            className="w-12 h-12 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 backdrop-blur-md flex items-center justify-center text-white keep-white transition-colors"
           >
             {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -104,7 +113,7 @@ export const ReelsView: React.FC = () => {
             type="button"
             onClick={() => setSelectedTab('EXPLORE')}
             aria-label="Search Reels & Users"
-            className="w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 backdrop-blur-md flex items-center justify-center text-white keep-white transition-colors"
+            className="w-12 h-12 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 backdrop-blur-md flex items-center justify-center text-white keep-white transition-colors"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -194,11 +203,25 @@ export const ReelsView: React.FC = () => {
                       className="w-7 h-7 shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-white keep-white">@{c.author.username}</span>
-                        <span className="text-[10px] text-[#707070]">
-                          {formatRelativeTimestamp(c.createdAtIso, c.timestamp)}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-white keep-white truncate">@{c.author.username}</span>
+                          <span className="text-[10px] text-[#707070] shrink-0">
+                            {formatRelativeTimestamp(c.createdAtIso, c.timestamp)}
+                          </span>
+                        </div>
+                        {(!currentUser || c.author.id !== currentUser.id) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openReportModal('COMMENT', c.id, `@${c.author.username}'s comment`)
+                            }
+                            aria-label="Report comment"
+                            className="p-1.5 rounded-full text-[#8A8A8A] hover:text-red-400 shrink-0"
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                       <p className="text-[#A1A1A1] mt-0.5 break-words">{c.content}</p>
                     </div>
@@ -354,7 +377,7 @@ export const ReelsView: React.FC = () => {
                 toggleSavePost(morePost.id);
                 setMorePost(null);
               }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-left"
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-left min-h-[48px]"
             >
               <Bookmark className={`w-4 h-4 ${morePost.isSaved ? 'fill-white' : ''}`} />
               <span>{morePost.isSaved ? 'Remove Bookmark' : 'Save Reel'}</span>
@@ -366,25 +389,111 @@ export const ReelsView: React.FC = () => {
                 setMorePost(null);
                 openUserProfile(author);
               }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-left"
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-left min-h-[48px]"
             >
               <UserCheck className="w-4 h-4" />
               <span>View @{morePost.author.username}</span>
             </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await reportContentOrUser('POST', morePost.id, 'Inappropriate or abusive Reel');
-                setMorePost(null);
-              }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-red-400 text-left"
-            >
-              <Flag className="w-4 h-4" />
-              <span>Report Reel</span>
-            </button>
+            {currentUser && currentUser.id === morePost.author.id ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = morePost;
+                  setMorePost(null);
+                  setConfirmReelAction({ type: 'DELETE', post: target });
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-red-400 text-left min-h-[48px]"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete Reel</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = morePost;
+                    setMorePost(null);
+                    setConfirmReelAction({ type: 'HIDE', post: target });
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-left min-h-[48px]"
+                >
+                  <EyeOff className="w-4 h-4" />
+                  <span>Hide Reel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = morePost;
+                    setMorePost(null);
+                    setConfirmReelAction({ type: 'MUTE', post: target });
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-left min-h-[48px]"
+                >
+                  <VolumeX className="w-4 h-4" />
+                  <span>Mute @{morePost.author.username}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = morePost;
+                    setMorePost(null);
+                    openReportModal('REEL', target.id, `@${target.author.username}'s reel`);
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#171717] text-xs font-semibold text-red-400 text-left min-h-[48px]"
+                >
+                  <Flag className="w-4 h-4" />
+                  <span>Report Reel</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
+
+      <VybeConfirmDialog
+        open={confirmReelAction !== null}
+        title={
+          confirmReelAction?.type === 'HIDE'
+            ? 'Hide this reel?'
+            : confirmReelAction?.type === 'MUTE'
+              ? `Mute @${confirmReelAction.post.author.username}?`
+              : 'Delete this reel?'
+        }
+        description={
+          confirmReelAction?.type === 'HIDE'
+            ? 'This reel will disappear from your feeds immediately. You can undo right away or unhide it in Settings.'
+            : confirmReelAction?.type === 'MUTE'
+              ? `All content from @${confirmReelAction.post.author.username} will be hidden without notifying them.`
+              : 'This reel and its comments will be permanently deleted.'
+        }
+        confirmLabel={
+          confirmReelAction?.type === 'HIDE'
+            ? 'Hide Reel'
+            : confirmReelAction?.type === 'MUTE'
+              ? 'Mute Creator'
+              : 'Delete Reel'
+        }
+        tone={confirmReelAction?.type === 'HIDE' ? 'primary' : 'danger'}
+        loading={confirmBusy}
+        onCancel={() => !confirmBusy && setConfirmReelAction(null)}
+        onConfirm={async () => {
+          if (confirmBusy || !confirmReelAction) return;
+          setConfirmBusy(true);
+          try {
+            if (confirmReelAction.type === 'HIDE') {
+              await hidePost(confirmReelAction.post.id);
+            } else if (confirmReelAction.type === 'MUTE') {
+              await muteCreator(confirmReelAction.post.author);
+            } else {
+              await deletePost(confirmReelAction.post.id);
+            }
+            setConfirmReelAction(null);
+          } finally {
+            setConfirmBusy(false);
+          }
+        }}
+      />
     </div>
   );
 };
@@ -475,7 +584,7 @@ const ReelSnapItem: React.FC<ReelSnapItemProps> = ({
             playsInline
             muted={isMuted}
             onClick={handleTapVideo}
-            className="w-full h-full object-cover cursor-pointer"
+            className="w-full h-full object-contain bg-black cursor-pointer"
           />
 
           {isPaused && (
@@ -491,7 +600,7 @@ const ReelSnapItem: React.FC<ReelSnapItemProps> = ({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/95 via-black/45 to-transparent" />
 
         {/* Bottom-Left Creator & Caption Overlay */}
-        <div className="absolute left-4 right-20 bottom-6 z-20 space-y-2.5 text-white keep-white">
+        <div className="absolute left-4 right-20 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] z-20 space-y-2.5 text-white keep-white">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -556,7 +665,7 @@ const ReelSnapItem: React.FC<ReelSnapItemProps> = ({
         </div>
 
         {/* Bottom-Right Vertical Interaction Toolbar */}
-        <div className="absolute right-3.5 bottom-6 z-20 flex flex-col items-center gap-4 text-white keep-white">
+        <div className="absolute right-3.5 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] z-20 flex flex-col items-center gap-3.5 text-white keep-white">
           <FingerHeartReaction
             isLiked={post.isLiked || Boolean(post.userReaction)}
             userReaction={post.userReaction}
@@ -575,7 +684,7 @@ const ReelSnapItem: React.FC<ReelSnapItemProps> = ({
             aria-label="Open comments"
             className="flex flex-col items-center gap-1"
           >
-            <span className="w-11 h-11 rounded-full bg-black/45 border border-white/12 backdrop-blur-md flex items-center justify-center">
+            <span className="w-12 h-12 rounded-full bg-black/45 border border-white/12 backdrop-blur-md flex items-center justify-center">
               <MessageCircle className="w-5 h-5" />
             </span>
             <span className="text-xs font-medium tabular-nums text-white keep-white">
@@ -589,7 +698,7 @@ const ReelSnapItem: React.FC<ReelSnapItemProps> = ({
             aria-label="Share reel"
             className="flex flex-col items-center gap-1"
           >
-            <span className="w-11 h-11 rounded-full bg-black/45 border border-white/12 backdrop-blur-md flex items-center justify-center">
+            <span className="w-12 h-12 rounded-full bg-black/45 border border-white/12 backdrop-blur-md flex items-center justify-center">
               <Send className="w-[19px] h-[19px]" />
             </span>
             {post.sharesCount > 0 && (
@@ -603,7 +712,7 @@ const ReelSnapItem: React.FC<ReelSnapItemProps> = ({
             type="button"
             onClick={onOpenMore}
             aria-label="More options"
-            className="w-11 h-11 rounded-full bg-black/45 border border-white/12 backdrop-blur-md flex items-center justify-center"
+            className="w-12 h-12 rounded-full bg-black/45 border border-white/12 backdrop-blur-md flex items-center justify-center"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>

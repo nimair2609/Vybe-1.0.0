@@ -16,6 +16,8 @@ export interface RealtimePushPayload {
   media_url?: string;
   event_key?: string;
   is_typing?: boolean;
+  call_session_id?: string;
+  is_video?: boolean;
 }
 
 export interface RealtimeDbChangePayload {
@@ -30,6 +32,12 @@ export interface VybeRealtimeHandlers {
   onPushEvent?: (payload: RealtimePushPayload) => void;
   onDbMessage?: (change: RealtimeDbChangePayload) => void;
   onDbNotification?: (change: RealtimeDbChangePayload) => void;
+  onDbCallSession?: (change: RealtimeDbChangePayload) => void;
+  onDbCallSignal?: (change: RealtimeDbChangePayload) => void;
+  onDbStoryChange?: (change: RealtimeDbChangePayload) => void;
+  onDbRoomChange?: (change: RealtimeDbChangePayload) => void;
+  onDbCrossedPathChange?: (change: RealtimeDbChangePayload) => void;
+  onDbDoubleTakeChange?: (change: RealtimeDbChangePayload) => void;
   onConnectionChange?: (connected: boolean) => void;
 }
 
@@ -118,7 +126,7 @@ class VybeWebRealtimeManager {
         this.reconnectAttempt = 0;
         this.handlers.onConnectionChange?.(true);
 
-        // 1. Join user push broadcast topic (matches Android VybeRealtimePushManager.kt)
+        // 1. Join user push broadcast topic
         this.sendFrame(socket, {
           topic: `realtime:vybe_user_push:${userId}`,
           event: 'phx_join',
@@ -147,7 +155,7 @@ class VybeWebRealtimeManager {
           ref: String(this.refCounter++)
         });
 
-        // 3. Join Postgres Changes for recipient notifications
+        // 3. Join Postgres Changes for recipient notifications (INSERT + UPDATE)
         this.sendFrame(socket, {
           topic: 'realtime:public:notifications',
           event: 'phx_join',
@@ -159,6 +167,12 @@ class VybeWebRealtimeManager {
                   schema: 'public',
                   table: 'notifications',
                   filter: `recipient_id=eq.${userId}`
+                },
+                {
+                  event: 'UPDATE',
+                  schema: 'public',
+                  table: 'notifications',
+                  filter: `recipient_id=eq.${userId}`
                 }
               ]
             },
@@ -166,6 +180,61 @@ class VybeWebRealtimeManager {
           },
           ref: String(this.refCounter++)
         });
+
+        // 4. Join call_sessions & call_signals for live WebRTC calls
+        this.sendFrame(socket, {
+          topic: 'realtime:public:call_sessions',
+          event: 'phx_join',
+          payload: {
+            config: {
+              postgres_changes: [
+                { event: 'INSERT', schema: 'public', table: 'call_sessions' },
+                { event: 'UPDATE', schema: 'public', table: 'call_sessions' }
+              ]
+            },
+            access_token: token
+          },
+          ref: String(this.refCounter++)
+        });
+
+        this.sendFrame(socket, {
+          topic: 'realtime:public:call_signals',
+          event: 'phx_join',
+          payload: {
+            config: {
+              postgres_changes: [
+                { event: 'INSERT', schema: 'public', table: 'call_signals' }
+              ]
+            },
+            access_token: token
+          },
+          ref: String(this.refCounter++)
+        });
+
+        // 5. Stories, Reactions, Unload Rooms, Crossed Paths & Double Take
+        for (const tableName of [
+          'stories',
+          'story_reactions',
+          'rooms',
+          'room_messages',
+          'crossed_paths',
+          'double_takes',
+          'double_take_answers'
+        ]) {
+          this.sendFrame(socket, {
+            topic: `realtime:public:${tableName}`,
+            event: 'phx_join',
+            payload: {
+              config: {
+                postgres_changes: [
+                  { event: '*', schema: 'public', table: tableName }
+                ]
+              },
+              access_token: token
+            },
+            ref: String(this.refCounter++)
+          });
+        }
 
         // 25s Phoenix heartbeat
         if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
@@ -195,10 +264,34 @@ class VybeWebRealtimeManager {
           } else if (msg.event === 'postgres_changes') {
             const data = msg.payload?.data as RealtimeDbChangePayload | undefined;
             if (!data) return;
-            if (data.table === 'messages') {
-              this.handlers.onDbMessage?.(data);
-            } else if (data.table === 'notifications') {
-              this.handlers.onDbNotification?.(data);
+            switch (data.table) {
+              case 'messages':
+                this.handlers.onDbMessage?.(data);
+                break;
+              case 'notifications':
+                this.handlers.onDbNotification?.(data);
+                break;
+              case 'call_sessions':
+                this.handlers.onDbCallSession?.(data);
+                break;
+              case 'call_signals':
+                this.handlers.onDbCallSignal?.(data);
+                break;
+              case 'stories':
+              case 'story_reactions':
+                this.handlers.onDbStoryChange?.(data);
+                break;
+              case 'rooms':
+              case 'room_messages':
+                this.handlers.onDbRoomChange?.(data);
+                break;
+              case 'crossed_paths':
+                this.handlers.onDbCrossedPathChange?.(data);
+                break;
+              case 'double_takes':
+              case 'double_take_answers':
+                this.handlers.onDbDoubleTakeChange?.(data);
+                break;
             }
           }
         } catch {

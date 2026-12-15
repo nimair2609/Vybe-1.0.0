@@ -27,7 +27,12 @@ import {
   SupportTicketItem,
   SupportTicketMessageItem,
   ModerationAppealItem,
-  ModerationAppealTargetType
+  ModerationAppealTargetType,
+  ReportCategory,
+  ReportTargetType,
+  ReportStatus,
+  DoubleTakePrompt,
+  DoubleTakeAnswer
 } from '../types';
 import { vybeCache, CACHE_TTL } from '../utils/indexedDbCache';
 import { vybeDiagnostics } from '../utils/performanceDiagnostics';
@@ -1206,10 +1211,10 @@ export async function fetchLiveStories(
     try {
       const hdrs = await getOptionalRestHeaders(false);
       const nowIso = encodeURIComponent(new Date().toISOString());
-      let url = `${SUPABASE_URL}/rest/v1/stories?expires_at=gt.${nowIso}&select=${encodeURIComponent(STORY_SELECT_COLUMNS)}&order=created_at.desc&limit=40`;
+      let url = `${SUPABASE_URL}/rest/v1/stories?expires_at=gt.${nowIso}&select=${encodeURIComponent(STORY_SELECT_COLUMNS)}&order=created_at.asc&limit=80`;
       let res = await fetch(url, { headers: hdrs });
       if (res.status === 400) {
-        url = `${SUPABASE_URL}/rest/v1/stories?expires_at=gt.${nowIso}&select=${encodeURIComponent(LEGACY_STORY_SELECT_COLUMNS)}&order=created_at.desc&limit=40`;
+        url = `${SUPABASE_URL}/rest/v1/stories?expires_at=gt.${nowIso}&select=${encodeURIComponent(LEGACY_STORY_SELECT_COLUMNS)}&order=created_at.asc&limit=80`;
         res = await fetch(url, { headers: hdrs });
       }
       const duration = Date.now() - startTime;
@@ -1223,9 +1228,25 @@ export async function fetchLiveStories(
       vybeDiagnostics.recordNetworkRequest(url, duration, 200, JSON.stringify(data).length);
 
       if (Array.isArray(data)) {
-        const stories = data.map(row => mapSupabaseStory(row, userMap));
-        vybeCache.set(cacheKey, stories, CACHE_TTL.STORIES);
-        return stories;
+        const mappedStories = data.map(row => mapSupabaseStory(row, userMap));
+        const signedStories = await Promise.all(
+          mappedStories.map(async story => {
+            const signedMedia =
+              story.mediaUrl && !story.mediaUrl.startsWith('text://')
+                ? await signStoryMediaUrlIfNeeded(story.mediaUrl)
+                : story.mediaUrl;
+            const signedAudio = story.audioTrackUrl
+              ? await signStoryMediaUrlIfNeeded(story.audioTrackUrl)
+              : story.audioTrackUrl;
+            return {
+              ...story,
+              mediaUrl: signedMedia,
+              audioTrackUrl: signedAudio
+            };
+          })
+        );
+        vybeCache.set(cacheKey, signedStories, CACHE_TTL.STORIES);
+        return signedStories;
       }
     } catch (err) {
       lastErr = err;
@@ -1855,16 +1876,19 @@ export async function toggleBlockUserInSupabase(params: {
 
 export async function submitModerationReportInSupabase(params: {
   reporterId: string;
-  targetType: 'USER' | 'POST';
+  targetType: ReportTargetType;
   targetId: string;
+  category?: ReportCategory;
   reason: string;
-}): Promise<{ ok: boolean; error?: string }> {
+  details?: string;
+}): Promise<{ ok: boolean; error?: string; duplicate?: boolean }> {
   if (!UUID_REGEX.test(params.reporterId) || !UUID_REGEX.test(params.targetId)) {
     return { ok: false, error: 'Valid account and target required to submit report.' };
   }
   const cleanReason = (params.reason || '').trim().slice(0, 300) || 'Policy violation report';
+  const cleanDetails = (params.details || '').trim().slice(0, 1000);
   try {
-    const res = await authedFetch(
+    let res = await authedFetch(
       `${SUPABASE_URL}/rest/v1/reports`,
       {
         method: 'POST',
@@ -1872,19 +1896,291 @@ export async function submitModerationReportInSupabase(params: {
           reporter_id: params.reporterId,
           target_type: params.targetType,
           target_id: params.targetId,
+          category: params.category || 'OTHER',
           reason: cleanReason,
-          status: 'PENDING'
+          details: cleanDetails || null,
+          status: 'SUBMITTED'
         })
       },
       { 'Prefer': 'return=minimal' }
     );
+    if (res.status === 400) {
+      // Fallback if target environment has older columns
+      res = await authedFetch(
+        `${SUPABASE_URL}/rest/v1/reports`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            reporter_id: params.reporterId,
+            target_type: params.targetType === 'USER' ? 'USER' : 'POST',
+            target_id: params.targetId,
+            reason: cleanDetails ? `${cleanReason}: ${cleanDetails}` : cleanReason,
+            status: 'SUBMITTED'
+          })
+        },
+        { 'Prefer': 'return=minimal' }
+      );
+    }
+    if (res.status === 409) {
+      return {
+        ok: false,
+        duplicate: true,
+        error: 'You already have an active report submitted for this item. Moderators are reviewing it.'
+      };
+    }
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
+      if (String(errJson?.code || '') === '23505') {
+        return {
+          ok: false,
+          duplicate: true,
+          error: 'You already have an active report submitted for this item. Moderators are reviewing it.'
+        };
+      }
       return { ok: false, error: parseSupabaseError(errJson, 'Failed to submit moderation report.') };
     }
     return { ok: true };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Network error submitting moderation report.' };
+  }
+}
+
+export async function fetchUserPrivacyAndSafetyContext(userId: string): Promise<{
+  hiddenPostIds: string[];
+  mutedUserIds: string[];
+  restrictedUserIds: string[];
+  vybeMatchIds: string[];
+  storyReactionsByStoryId: Record<string, VybeReaction>;
+  viewedStoryIds: string[];
+}> {
+  const empty = {
+    hiddenPostIds: [],
+    mutedUserIds: [],
+    restrictedUserIds: [],
+    vybeMatchIds: [],
+    storyReactionsByStoryId: {},
+    viewedStoryIds: []
+  };
+  if (!UUID_REGEX.test(userId)) return empty;
+  const token = await getValidWebAccessToken();
+  if (!token) return empty;
+  const hdrs = {
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': `Bearer ${token}`
+  };
+  try {
+    const [hiddenRes, mutedRes, restrictedRes, matchesRes, storyReactRes, storyViewsRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/hidden_posts?user_id=eq.${encodeURIComponent(userId)}&select=post_id`, { headers: hdrs }).catch(() => null),
+      fetch(`${SUPABASE_URL}/rest/v1/muted_users?user_id=eq.${encodeURIComponent(userId)}&select=muted_user_id`, { headers: hdrs }).catch(() => null),
+      fetch(`${SUPABASE_URL}/rest/v1/user_restrictions?restrictor_id=eq.${encodeURIComponent(userId)}&select=restricted_id`, { headers: hdrs }).catch(() => null),
+      fetch(
+        `${SUPABASE_URL}/rest/v1/vybe_matches?or=${encodeURIComponent(`(user_id.eq.${userId},matched_user_id.eq.${userId})`)}&select=user_id,matched_user_id`,
+        { headers: hdrs }
+      ).catch(() => null),
+      fetch(`${SUPABASE_URL}/rest/v1/story_reactions?user_id=eq.${encodeURIComponent(userId)}&select=story_id,reaction_type`, { headers: hdrs }).catch(() => null),
+      fetch(`${SUPABASE_URL}/rest/v1/story_views?viewer_id=eq.${encodeURIComponent(userId)}&select=story_id`, { headers: hdrs }).catch(() => null)
+    ]);
+
+    const hiddenRows = hiddenRes?.ok ? await hiddenRes.json().catch(() => []) : [];
+    const mutedRows = mutedRes?.ok ? await mutedRes.json().catch(() => []) : [];
+    const restrictedRows = restrictedRes?.ok ? await restrictedRes.json().catch(() => []) : [];
+    const matchRows = matchesRes?.ok ? await matchesRes.json().catch(() => []) : [];
+    const reactRows = storyReactRes?.ok ? await storyReactRes.json().catch(() => []) : [];
+    const viewRows = storyViewsRes?.ok ? await storyViewsRes.json().catch(() => []) : [];
+
+    const vybeMatchIds: string[] = [];
+    if (Array.isArray(matchRows)) {
+      for (const m of matchRows) {
+        if (m.user_id === userId && m.matched_user_id) vybeMatchIds.push(m.matched_user_id);
+        else if (m.matched_user_id === userId && m.user_id) vybeMatchIds.push(m.user_id);
+      }
+    }
+
+    const storyReactionsByStoryId: Record<string, VybeReaction> = {};
+    if (Array.isArray(reactRows)) {
+      for (const r of reactRows) {
+        if (r?.story_id && r?.reaction_type) {
+          storyReactionsByStoryId[r.story_id] = normalizeVybeReaction(r.reaction_type);
+        }
+      }
+    }
+
+    return {
+      hiddenPostIds: Array.isArray(hiddenRows) ? hiddenRows.map((r: any) => r.post_id).filter(Boolean) : [],
+      mutedUserIds: Array.isArray(mutedRows) ? mutedRows.map((r: any) => r.muted_user_id).filter(Boolean) : [],
+      restrictedUserIds: Array.isArray(restrictedRows) ? restrictedRows.map((r: any) => r.restricted_id).filter(Boolean) : [],
+      vybeMatchIds: Array.from(new Set(vybeMatchIds)),
+      storyReactionsByStoryId,
+      viewedStoryIds: Array.isArray(viewRows) ? viewRows.map((r: any) => r.story_id).filter(Boolean) : []
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export async function hidePostInSupabase(userId: string, postId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(userId) || !UUID_REGEX.test(postId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/hidden_posts?on_conflict=user_id,post_id`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ user_id: userId, post_id: postId })
+      },
+      { Prefer: 'resolution=ignore-duplicates,return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function unhidePostInSupabase(userId: string, postId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(userId) || !UUID_REGEX.test(postId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/hidden_posts?user_id=eq.${encodeURIComponent(userId)}&post_id=eq.${encodeURIComponent(postId)}`,
+      { method: 'DELETE' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function muteUserInSupabase(userId: string, mutedUserId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(userId) || !UUID_REGEX.test(mutedUserId) || userId === mutedUserId) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/muted_users?on_conflict=user_id,muted_user_id`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ user_id: userId, muted_user_id: mutedUserId })
+      },
+      { Prefer: 'resolution=ignore-duplicates,return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function unmuteUserInSupabase(userId: string, mutedUserId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(userId) || !UUID_REGEX.test(mutedUserId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/muted_users?user_id=eq.${encodeURIComponent(userId)}&muted_user_id=eq.${encodeURIComponent(mutedUserId)}`,
+      { method: 'DELETE' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleRestrictUserInSupabase(params: {
+  restrictorId: string;
+  restrictedId: string;
+  shouldRestrict: boolean;
+}): Promise<boolean> {
+  if (!UUID_REGEX.test(params.restrictorId) || !UUID_REGEX.test(params.restrictedId)) return false;
+  try {
+    if (!params.shouldRestrict) {
+      const res = await authedFetch(
+        `${SUPABASE_URL}/rest/v1/user_restrictions?restrictor_id=eq.${encodeURIComponent(params.restrictorId)}&restricted_id=eq.${encodeURIComponent(params.restrictedId)}`,
+        { method: 'DELETE' }
+      );
+      return res.ok;
+    }
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/user_restrictions?on_conflict=restrictor_id,restricted_id`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ restrictor_id: params.restrictorId, restricted_id: params.restrictedId })
+      },
+      { Prefer: 'resolution=ignore-duplicates,return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function removeFollowerInSupabase(myUserId: string, followerUserId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(myUserId) || !UUID_REGEX.test(followerUserId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/follows?follower_id=eq.${encodeURIComponent(followerUserId)}&followed_id=eq.${encodeURIComponent(myUserId)}`,
+      { method: 'DELETE' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deletePostInSupabase(postId: string, authorId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(postId) || !UUID_REGEX.test(authorId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(postId)}&author_id=eq.${encodeURIComponent(authorId)}`,
+      { method: 'DELETE' }
+    );
+    if (res.ok) {
+      await vybeCache.delete('live_posts_first_page_20');
+      await vybeCache.delete('live_posts_first_page_50');
+    }
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteStoryInSupabase(storyId: string, authorId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(storyId) || !UUID_REGEX.test(authorId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/stories?id=eq.${encodeURIComponent(storyId)}&author_id=eq.${encodeURIComponent(authorId)}`,
+      { method: 'DELETE' }
+    );
+    if (res.ok) {
+      await vybeCache.delete('live_stories_v3');
+    }
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleStoryReactionInSupabase(params: {
+  storyId: string;
+  userId: string;
+  reactionType: VybeReaction | null;
+}): Promise<boolean> {
+  if (!UUID_REGEX.test(params.storyId) || !UUID_REGEX.test(params.userId)) return false;
+  try {
+    if (!params.reactionType) {
+      const res = await authedFetch(
+        `${SUPABASE_URL}/rest/v1/story_reactions?story_id=eq.${encodeURIComponent(params.storyId)}&user_id=eq.${encodeURIComponent(params.userId)}`,
+        { method: 'DELETE' }
+      );
+      return res.ok;
+    }
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/story_reactions?on_conflict=story_id,user_id`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          story_id: params.storyId,
+          user_id: params.userId,
+          reaction_type: vybeReactionToWire(params.reactionType)
+        })
+      },
+      { Prefer: 'resolution=merge-duplicates,return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -1943,9 +2239,14 @@ export async function fetchConversationsForUser(myUserId: string): Promise<{
   if (!UUID_REGEX.test(myUserId)) return { conversations: [] };
 
   try {
-    const myMembershipsRes = await authedFetch(
-      `${SUPABASE_URL}/rest/v1/conversation_members?user_id=eq.${encodeURIComponent(myUserId)}&select=conversation_id,is_muted,is_hidden,chat_theme,conversations(id,is_group,group_name,created_at,updated_at)`
+    let myMembershipsRes = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/conversation_members?user_id=eq.${encodeURIComponent(myUserId)}&select=conversation_id,is_muted,is_hidden,is_deleted,cleared_before,chat_theme,conversations(id,is_group,group_name,created_at,updated_at)`
     );
+    if (myMembershipsRes.status === 400) {
+      myMembershipsRes = await authedFetch(
+        `${SUPABASE_URL}/rest/v1/conversation_members?user_id=eq.${encodeURIComponent(myUserId)}&select=conversation_id,is_muted,is_hidden,chat_theme,conversations(id,is_group,group_name,created_at,updated_at)`
+      );
+    }
 
     if (!myMembershipsRes.ok) {
       const err = await myMembershipsRes.json().catch(() => ({}));
@@ -1960,8 +2261,8 @@ export async function fetchConversationsForUser(myUserId: string): Promise<{
       return { conversations: [] };
     }
 
-    const visibleMemberships = memberships.filter((m: any) => !m.is_hidden && UUID_REGEX.test(String(m.conversation_id || '')));
-    const convIds = visibleMemberships.map((m: any) => m.conversation_id);
+    const activeMemberships = memberships.filter((m: any) => UUID_REGEX.test(String(m.conversation_id || '')));
+    const convIds = activeMemberships.map((m: any) => m.conversation_id);
     if (convIds.length === 0) return { conversations: [] };
 
     const inList = `(${convIds.join(',')})`;
@@ -2009,6 +2310,14 @@ export async function fetchConversationsForUser(myUserId: string): Promise<{
       }
     }
 
+    const clearedBeforeByConv = new Map<string, number>();
+    for (const mem of activeMemberships) {
+      if (mem.cleared_before) {
+        const ms = Date.parse(mem.cleared_before);
+        if (!Number.isNaN(ms)) clearedBeforeByConv.set(mem.conversation_id, ms);
+      }
+    }
+
     const msgsByConvId = new Map<string, DirectMessage[]>();
     if (Array.isArray(msgRows)) {
       const resolvedUrls = await Promise.all(
@@ -2018,6 +2327,11 @@ export async function fetchConversationsForUser(myUserId: string): Promise<{
         const m = msgRows[i];
         const cid = m.conversation_id;
         if (!cid) continue;
+        const clearedMs = clearedBeforeByConv.get(cid);
+        const msgMs = m.created_at ? Date.parse(m.created_at) : 0;
+        if (clearedMs !== undefined && msgMs > 0 && msgMs <= clearedMs) {
+          continue;
+        }
         const list = msgsByConvId.get(cid) || [];
         const isMe = String(m.sender_id || '').toLowerCase() === myUserId.toLowerCase();
         list.push({
@@ -2037,14 +2351,20 @@ export async function fetchConversationsForUser(myUserId: string): Promise<{
     }
 
     const conversations: Conversation[] = [];
-    for (const mem of visibleMemberships) {
+    for (const mem of activeMemberships) {
       const cid = mem.conversation_id;
+      const messages = (msgsByConvId.get(cid) || []).slice().reverse();
+      // Keep deleted/hidden chats hidden unless a post-delete message arrived after cleared_before
+      const isSoftDeleted = Boolean(mem.is_deleted || mem.is_hidden);
+      if (isSoftDeleted && messages.length === 0) {
+        continue;
+      }
+
       const convMeta = mem.conversations || {};
       const peer = peerByConvId.get(cid);
       if (!peer && !convMeta.is_group) continue;
 
       const resolvedPeer = peer || buildFallbackMinimalUser(cid, convMeta.group_name || 'Group Chat');
-      const messages = (msgsByConvId.get(cid) || []).slice().reverse();
       const latest = messages[messages.length - 1];
       const unreadCount = messages.filter(m => !m.isMe && !readMsgIdSet.has(m.id)).length;
 
@@ -2082,6 +2402,56 @@ export async function fetchConversationsForUser(myUserId: string): Promise<{
     return { conversations };
   } catch (err: any) {
     return { conversations: [], error: err?.message || 'Unable to load direct messages.' };
+  }
+}
+
+export async function deleteConversationInSupabase(conversationId: string, userId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(conversationId) || !UUID_REGEX.test(userId)) return false;
+  try {
+    const rpcRes = await authedFetch(`${SUPABASE_URL}/rest/v1/rpc/delete_conversation_for_user`, {
+      method: 'POST',
+      body: JSON.stringify({ p_conversation_id: conversationId })
+    }).catch(() => null);
+    if (rpcRes && rpcRes.ok) return true;
+
+    const nowIso = new Date().toISOString();
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/conversation_members?conversation_id=eq.${encodeURIComponent(conversationId)}&user_id=eq.${encodeURIComponent(userId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          is_deleted: true,
+          is_hidden: true,
+          deleted_at: nowIso,
+          cleared_before: nowIso
+        })
+      },
+      { Prefer: 'return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleMuteConversationInSupabase(
+  conversationId: string,
+  userId: string,
+  isMuted: boolean
+): Promise<boolean> {
+  if (!UUID_REGEX.test(conversationId) || !UUID_REGEX.test(userId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/conversation_members?conversation_id=eq.${encodeURIComponent(conversationId)}&user_id=eq.${encodeURIComponent(userId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ is_muted: isMuted })
+      },
+      { Prefer: 'return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -2516,32 +2886,553 @@ export async function fetchLiveUnloadRooms(): Promise<UnloadRoom[]> {
   }
 }
 
-export async function fetchLiveCrossedPaths(): Promise<CrossedPathEncounter[]> {
+export async function createUnloadRoomInSupabase(params: {
+  hostId: string;
+  title: string;
+  description: string;
+  topicTag: string;
+  mode: 'VOICE_AND_TEXT' | 'VOICE_ONLY' | 'TEXT_ONLY';
+}): Promise<UnloadRoom | null> {
+  if (!UUID_REGEX.test(params.hostId) || !params.title.trim()) return null;
+  try {
+    const roomCode = `VYB-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/rooms?select=id,room_code,host_id,title,description,category,mode,joiner_message`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          host_id: params.hostId,
+          room_code: roomCode,
+          title: params.title.trim().slice(0, 100),
+          description: params.description.trim().slice(0, 300),
+          category: params.topicTag.trim() || 'Support',
+          mode: params.mode,
+          is_active: true
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    if (!r?.id) return null;
+    return {
+      id: r.id,
+      roomCode: r.room_code || roomCode,
+      title: r.title,
+      description: r.description || '',
+      topicTag: r.category || params.topicTag,
+      mode: r.mode === 'VOICE_ONLY' ? 'Voice Only' : r.mode === 'TEXT_ONLY' ? 'Text Only' : 'Voice & Text',
+      activeListenersCount: 1,
+      isHostOnline: true,
+      recentMessages: [],
+      hostName: 'You',
+      safetyNotice: r.joiner_message || 'Zero-recording anonymous support space. Be kind and respectful.'
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRoomMessagesInSupabase(roomId: string, myUserId?: string): Promise<Array<{
+  id: string;
+  senderName: string;
+  isAnonymous: boolean;
+  text: string;
+  timestamp: string;
+  isMe: boolean;
+}>> {
+  if (!UUID_REGEX.test(roomId)) return [];
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/room_messages?room_id=eq.${encodeURIComponent(roomId)}&select=id,sender_id,content,is_anonymous,created_at,profiles:sender_id(username,display_name)&order=created_at.asc&limit=80`
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.map((m: any) => ({
+      id: m.id,
+      senderName: m.is_anonymous ? 'Anonymous Listener' : m.profiles?.display_name || m.profiles?.username || 'Listener',
+      isAnonymous: Boolean(m.is_anonymous),
+      text: m.content || '',
+      timestamp: formatRelativeTime(m.created_at),
+      isMe: Boolean(myUserId && m.sender_id === myUserId)
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function sendRoomMessageInSupabase(params: {
+  roomId: string;
+  senderId: string;
+  content: string;
+  isAnonymous: boolean;
+}): Promise<boolean> {
+  if (!UUID_REGEX.test(params.roomId) || !UUID_REGEX.test(params.senderId) || !params.content.trim()) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/room_messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          room_id: params.roomId,
+          sender_id: params.senderId,
+          content: params.content.trim().slice(0, 600),
+          is_anonymous: params.isAnonymous
+        })
+      },
+      { Prefer: 'return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchLiveCrossedPaths(myUserId?: string): Promise<CrossedPathEncounter[]> {
+  try {
+    const hdrs = await getOptionalRestHeaders(false);
+    const [pathsRes, reqRes] = await Promise.all([
+      fetch(
+        `${SUPABASE_URL}/rest/v1/crossed_paths?select=id,creator_id,neighborhood_or_venue,description,time_window,encounter_type,title,broad_location,venue_name,photo_url,is_anonymous,expires_at,created_at,profiles:creator_id(${STORY_PROFILE_COLUMNS})&order=created_at.desc&limit=40`,
+        { headers: hdrs }
+      ),
+      myUserId && UUID_REGEX.test(myUserId)
+        ? authedFetch(
+            `${SUPABASE_URL}/rest/v1/crossed_path_requests?sender_id=eq.${encodeURIComponent(myUserId)}&select=crossed_path_id,status`
+          ).catch(() => null)
+        : Promise.resolve(null)
+    ]);
+    if (!pathsRes.ok) return [];
+    const rows = await pathsRes.json();
+    if (!Array.isArray(rows)) return [];
+    const reqStatusById = new Map<string, 'PENDING' | 'ACCEPTED' | 'DECLINED'>();
+    if (reqRes && reqRes.ok) {
+      const reqs = await reqRes.json().catch(() => []);
+      if (Array.isArray(reqs)) {
+        for (const q of reqs) {
+          if (q?.crossed_path_id) {
+            reqStatusById.set(q.crossed_path_id, (String(q.status || 'PENDING').toUpperCase() as any));
+          }
+        }
+      }
+    }
+    const nowMs = Date.now();
+    return rows
+      .filter((r: any) => !r.expires_at || Date.parse(r.expires_at) > nowMs)
+      .map((r: any) => {
+        const reqStatus = reqStatusById.get(r.id);
+        const remHours = r.expires_at
+          ? Math.max(1, Math.ceil((Date.parse(r.expires_at) - nowMs) / 3600000))
+          : 72;
+        return {
+          id: r.id,
+          type: (r.encounter_type || 'MISSED_CONNECTION') as any,
+          title: r.title || r.neighborhood_or_venue || 'Crossed Path',
+          description: r.description || '',
+          broadLocation: r.broad_location || r.neighborhood_or_venue || 'Nearby',
+          venueOrEventName: r.venue_name || undefined,
+          encounterDate: r.time_window || formatRelativeTime(r.created_at),
+          poster: r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(r.creator_id),
+          isAnonymous: Boolean(r.is_anonymous),
+          expiresHoursRemaining: remHours,
+          potentialMatchesCount: 1,
+          hasSentRequest: Boolean(reqStatus),
+          requestStatus: reqStatus || 'PENDING',
+          tags: [],
+          photoUrl: r.photo_url ? resolveMediaUrl(r.photo_url) : undefined
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+export async function createCrossedPathInSupabase(params: {
+  creatorId: string;
+  title: string;
+  description: string;
+  broadLocation: string;
+  venueOrEventName?: string;
+  type: 'MISSED_CONNECTION' | 'VENUE_EVENT' | 'BROAD_NEARBY';
+  isAnonymous: boolean;
+}): Promise<CrossedPathEncounter | null> {
+  if (!UUID_REGEX.test(params.creatorId) || !params.title.trim()) return null;
+  try {
+    const expiresAt = new Date(Date.now() + 72 * 3600000).toISOString();
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/crossed_paths?select=id,creator_id,neighborhood_or_venue,description,time_window,encounter_type,title,broad_location,venue_name,is_anonymous,expires_at,created_at,profiles:creator_id(${STORY_PROFILE_COLUMNS})`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          creator_id: params.creatorId,
+          encounter_type: params.type,
+          title: params.title.trim(),
+          description: params.description.trim(),
+          broad_location: params.broadLocation.trim() || 'Nearby',
+          neighborhood_or_venue: params.venueOrEventName || params.broadLocation.trim() || 'Nearby',
+          venue_name: params.venueOrEventName || null,
+          time_window: 'Today',
+          is_anonymous: params.isAnonymous,
+          expires_at: expiresAt
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    if (!r?.id) return null;
+    return {
+      id: r.id,
+      type: (r.encounter_type || params.type) as any,
+      title: r.title || params.title,
+      description: r.description || params.description,
+      broadLocation: r.broad_location || params.broadLocation,
+      venueOrEventName: r.venue_name || undefined,
+      encounterDate: 'Just now',
+      poster: r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(params.creatorId),
+      isAnonymous: Boolean(r.is_anonymous),
+      expiresHoursRemaining: 72,
+      potentialMatchesCount: 1,
+      hasSentRequest: false,
+      requestStatus: 'PENDING',
+      tags: []
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function sendCrossedPathRequestInSupabase(params: {
+  crossedPathId: string;
+  senderId: string;
+}): Promise<boolean> {
+  if (!UUID_REGEX.test(params.crossedPathId) || !UUID_REGEX.test(params.senderId)) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/crossed_path_requests`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          crossed_path_id: params.crossedPathId,
+          sender_id: params.senderId,
+          status: 'PENDING'
+        })
+      },
+      { Prefer: 'resolution=ignore-duplicates,return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchLiveDoubleTakes(myUserId?: string): Promise<DoubleTakePrompt[]> {
   try {
     const hdrs = await getOptionalRestHeaders(false);
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/crossed_paths?select=id,creator_id,neighborhood_or_venue,description,time_window,encounter_type,title,broad_location,venue_name,photo_url,expires_at,created_at,profiles:creator_id(${STORY_PROFILE_COLUMNS})&order=created_at.desc&limit=30`,
+      `${SUPABASE_URL}/rest/v1/double_takes?select=id,creator_id,prompt_text,category,expires_at,created_at,creator:creator_id(${STORY_PROFILE_COLUMNS}),answers:double_take_answers(id,prompt_id,user_id,answer_text,created_at,author:user_id(${STORY_PROFILE_COLUMNS}))&order=created_at.desc&limit=25`,
       { headers: hdrs }
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r: any) => {
+      const answers: DoubleTakeAnswer[] = Array.isArray(r.answers)
+        ? r.answers.map((a: any) => ({
+            id: a.id,
+            promptId: a.prompt_id || r.id,
+            author: a.author ? mapSupabaseProfileToUser(a.author) : buildFallbackMinimalUser(a.user_id),
+            answerText: a.answer_text || '',
+            createdAtIso: a.created_at || new Date().toISOString(),
+            timestamp: formatRelativeTime(a.created_at)
+          }))
+        : [];
+      const mine = myUserId ? answers.find(a => a.author.id === myUserId) : undefined;
+      return {
+        id: r.id,
+        creatorId: r.creator_id,
+        creator: r.creator ? mapSupabaseProfileToUser(r.creator) : undefined,
+        promptText: r.prompt_text || '',
+        category: r.category || 'Reflection',
+        expiresAtIso: r.expires_at || undefined,
+        createdAtIso: r.created_at || new Date().toISOString(),
+        answersCount: answers.length,
+        answers,
+        myAnswerText: mine?.answerText
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function createDoubleTakeInSupabase(params: {
+  creatorId: string;
+  promptText: string;
+  category?: string;
+}): Promise<DoubleTakePrompt | null> {
+  if (!UUID_REGEX.test(params.creatorId) || !params.promptText.trim()) return null;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/double_takes?select=id,creator_id,prompt_text,category,expires_at,created_at`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          creator_id: params.creatorId,
+          prompt_text: params.promptText.trim().slice(0, 280),
+          category: params.category || 'Reflection',
+          expires_at: new Date(Date.now() + 24 * 3600000).toISOString()
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    if (!r?.id) return null;
+    return {
+      id: r.id,
+      creatorId: r.creator_id,
+      promptText: r.prompt_text,
+      category: r.category || 'Reflection',
+      expiresAtIso: r.expires_at || undefined,
+      createdAtIso: r.created_at || new Date().toISOString(),
+      answersCount: 0,
+      answers: []
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function submitDoubleTakeAnswerInSupabase(params: {
+  promptId: string;
+  userId: string;
+  answerText: string;
+}): Promise<boolean> {
+  if (!UUID_REGEX.test(params.promptId) || !UUID_REGEX.test(params.userId) || !params.answerText.trim()) return false;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/double_take_answers`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt_id: params.promptId,
+          user_id: params.userId,
+          answer_text: params.answerText.trim().slice(0, 500)
+        })
+      },
+      { Prefer: 'return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function createTimeCapsuleInSupabase(params: {
+  creatorId: string;
+  title: string;
+  recipientSummary: string;
+  sealedMessage: string;
+  unlockDateIso: string;
+}): Promise<TimeCapsule | null> {
+  if (!UUID_REGEX.test(params.creatorId) || !params.title.trim() || !params.sealedMessage.trim()) return null;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/time_capsules?select=id,creator_id,title,recipient_summary,sealed_message,unlock_date,is_unlocked,created_at,profiles:creator_id(${STORY_PROFILE_COLUMNS})`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          creator_id: params.creatorId,
+          title: params.title.trim().slice(0, 120),
+          recipient_summary: params.recipientSummary.trim() || 'To Myself',
+          sealed_message: params.sealedMessage.trim(),
+          unlock_date: params.unlockDateIso,
+          is_unlocked: false
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const c = Array.isArray(rows) ? rows[0] : rows;
+    if (!c?.id) return null;
+    const unlockMs = c.unlock_date ? Date.parse(c.unlock_date) : Date.now();
+    return {
+      id: c.id,
+      title: c.title,
+      sender: c.profiles ? mapSupabaseProfileToUser(c.profiles) : buildFallbackMinimalUser(params.creatorId),
+      recipientSummary: c.recipient_summary || params.recipientSummary,
+      sealedMessage: c.sealed_message || params.sealedMessage,
+      unlockDateFormatted: c.unlock_date ? new Date(c.unlock_date).toLocaleDateString() : 'Future',
+      unlockTimestampMs: Number.isNaN(unlockMs) ? Date.now() : unlockMs,
+      isUnlocked: false,
+      createdAtFormatted: 'Just now',
+      categoryTheme: 'Reflection'
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchIceServersConfig(): Promise<RTCIceServer[]> {
+  try {
+    const token = await getValidWebAccessToken();
+    const res = await fetch('/api/v1/calls/ice-servers', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    }).catch(() => null);
+    if (res && res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json?.iceServers) && json.iceServers.length > 0) {
+        return json.iceServers;
+      }
+    }
+  } catch {
+    // fallback STUN
+  }
+  return [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ];
+}
+
+export async function checkCalleeBusyRpc(targetUserId: string): Promise<boolean> {
+  if (!UUID_REGEX.test(targetUserId)) return false;
+  try {
+    const res = await authedFetch(`${SUPABASE_URL}/rest/v1/rpc/check_callee_busy`, {
+      method: 'POST',
+      body: JSON.stringify({ p_target_user_id: targetUserId })
+    });
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => false);
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
+export async function createCallSessionInSupabase(params: {
+  callerId: string;
+  calleeId: string;
+  callType: 'AUDIO' | 'VIDEO';
+  conversationId?: string;
+}): Promise<{ id: string } | null> {
+  if (!UUID_REGEX.test(params.callerId) || !UUID_REGEX.test(params.calleeId)) return null;
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/call_sessions?select=id,status`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          caller_id: params.callerId,
+          callee_id: params.calleeId,
+          call_type: params.callType,
+          conversation_id: params.conversationId && UUID_REGEX.test(params.conversationId) ? params.conversationId : null,
+          status: 'RINGING',
+          ring_timeout_sec: 45
+        })
+      },
+      { Prefer: 'return=representation' }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    return row?.id ? { id: row.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateCallSessionStatusInSupabase(params: {
+  sessionId: string;
+  status: 'RINGING' | 'ACCEPTED' | 'REJECTED' | 'ENDED' | 'MISSED' | 'BUSY';
+  endReason?: string;
+}): Promise<boolean> {
+  if (!UUID_REGEX.test(params.sessionId)) return false;
+  try {
+    const patch: Record<string, any> = {
+      status: params.status,
+      ...(params.endReason ? { end_reason: params.endReason } : {})
+    };
+    if (params.status === 'ACCEPTED') {
+      patch.answered_at = new Date().toISOString();
+    } else if (['ENDED', 'REJECTED', 'MISSED', 'BUSY'].includes(params.status)) {
+      patch.ended_at = new Date().toISOString();
+    }
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/call_sessions?id=eq.${encodeURIComponent(params.sessionId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      },
+      { Prefer: 'return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendCallSignalInSupabase(params: {
+  sessionId: string;
+  senderId: string;
+  receiverId: string;
+  signalType: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE' | 'HANGUP';
+  payload: Record<string, any>;
+}): Promise<boolean> {
+  if (
+    !UUID_REGEX.test(params.sessionId) ||
+    !UUID_REGEX.test(params.senderId) ||
+    !UUID_REGEX.test(params.receiverId)
+  ) {
+    return false;
+  }
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/call_signals`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: params.sessionId,
+          sender_id: params.senderId,
+          receiver_id: params.receiverId,
+          signal_type: params.signalType,
+          payload: params.payload
+        })
+      },
+      { Prefer: 'return=minimal' }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchCallSignalsForSession(sessionId: string): Promise<Array<{
+  id: string;
+  senderId: string;
+  receiverId: string;
+  signalType: string;
+  payload: Record<string, any>;
+}>> {
+  if (!UUID_REGEX.test(sessionId)) return [];
+  try {
+    const res = await authedFetch(
+      `${SUPABASE_URL}/rest/v1/call_signals?session_id=eq.${encodeURIComponent(sessionId)}&select=id,sender_id,receiver_id,signal_type,payload,created_at&order=created_at.asc&limit=100`
     );
     if (!res.ok) return [];
     const rows = await res.json();
     if (!Array.isArray(rows)) return [];
     return rows.map((r: any) => ({
       id: r.id,
-      type: (r.encounter_type || 'MISSED_CONNECTION') as any,
-      title: r.title || r.neighborhood_or_venue || 'Crossed Path',
-      description: r.description || '',
-      broadLocation: r.broad_location || r.neighborhood_or_venue || 'Nearby',
-      venueOrEventName: r.venue_name || undefined,
-      encounterDate: r.time_window || formatRelativeTime(r.created_at),
-      poster: r.profiles ? mapSupabaseProfileToUser(r.profiles) : buildFallbackMinimalUser(r.creator_id),
-      isAnonymous: false,
-      expiresHoursRemaining: 48,
-      potentialMatchesCount: 1,
-      hasSentRequest: false,
-      requestStatus: 'PENDING',
-      tags: [],
-      photoUrl: r.photo_url ? resolveMediaUrl(r.photo_url) : undefined
+      senderId: r.sender_id,
+      receiverId: r.receiver_id,
+      signalType: r.signal_type,
+      payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload || {}
     }));
   } catch {
     return [];
@@ -2788,6 +3679,73 @@ export async function signChatMediaUrlIfNeeded(rawUrl?: string | null): Promise<
   return resolveMediaUrl(trimmed);
 }
 
+const storyMediaSignedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
+
+export async function signStoryMediaUrlIfNeeded(rawUrl?: string | null): Promise<string> {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('text://')) return trimmed;
+  if (trimmed.includes('/storage/v1/object/sign/') && trimmed.includes('token=')) {
+    return trimmed;
+  }
+
+  let objectPath = '';
+  if (trimmed.startsWith('stories/')) {
+    objectPath = trimmed.slice('stories/'.length);
+  } else {
+    const match = trimmed.match(/\/storage\/v1\/object\/(?:public\/|authenticated\/|sign\/)?stories\/([^?#]+)/i);
+    if (match?.[1]) {
+      objectPath = decodeURIComponent(match[1]);
+    }
+  }
+
+  if (!objectPath) {
+    return resolveMediaUrl(trimmed);
+  }
+
+  const cached = storyMediaSignedUrlCache.get(objectPath);
+  if (cached && cached.expiresAtMs > Date.now()) {
+    return cached.url;
+  }
+
+  const token = await getValidWebAccessToken();
+  if (!token) {
+    return resolveMediaUrl(trimmed);
+  }
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/stories/${objectPath}`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ expiresIn: 86400 })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const signedPath = json?.signedURL || json?.signedUrl || '';
+      if (signedPath) {
+        const fullSigned = signedPath.startsWith('http')
+          ? signedPath
+          : signedPath.startsWith('/storage/v1')
+            ? `${SUPABASE_URL}${signedPath}`
+            : `${SUPABASE_URL}/storage/v1${signedPath}`;
+        storyMediaSignedUrlCache.set(objectPath, {
+          url: fullSigned,
+          expiresAtMs: Date.now() + 3 * 3600 * 1000
+        });
+        return fullSigned;
+      }
+    }
+  } catch {
+    // ignore sign failure
+  }
+
+  return resolveMediaUrl(trimmed);
+}
+
 export async function signPrivateResumeUrlIfNeeded(rawUrl?: string | null): Promise<string> {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return '';
@@ -2807,7 +3765,7 @@ export async function signPrivateResumeUrlIfNeeded(rawUrl?: string | null): Prom
   }
   if (!objectPath) return trimmed;
 
-  const token = (await getValidWebAccessToken()) || localStorage.getItem('vybe_admin_jwt') || '';
+  const token = (await getValidWebAccessToken()) || '';
   if (!token) return trimmed;
 
   try {
@@ -2845,14 +3803,13 @@ export function resolveMediaUrl(rawUrl: string): string {
     rawUrl.startsWith('posts/') ||
     rawUrl.startsWith('avatars/') ||
     rawUrl.startsWith('banners/') ||
-    rawUrl.startsWith('stories/') ||
     rawUrl.startsWith('projects/') ||
     rawUrl.startsWith('program-covers/') ||
     rawUrl.startsWith('circle-resources/')
   ) {
     return `${SUPABASE_URL}/storage/v1/object/public/${rawUrl}`;
   }
-  if (rawUrl.startsWith('chat-media/') || rawUrl.startsWith('resumes/')) {
+  if (rawUrl.startsWith('chat-media/') || rawUrl.startsWith('resumes/') || rawUrl.startsWith('stories/')) {
     return `${SUPABASE_URL}/storage/v1/object/authenticated/${rawUrl}`;
   }
   return rawUrl;
@@ -2881,7 +3838,7 @@ export async function uploadMediaBlobToStorage(
   originalSizeBytes?: number,
   options: UploadStorageOptions = {}
 ): Promise<{ publicUrl: string; storagePath: string } | null> {
-  const token = (await getValidWebAccessToken()) || localStorage.getItem('vybe_admin_jwt') || '';
+  const token = (await getValidWebAccessToken()) || '';
   if (!token || !token.startsWith('eyJ')) {
     console.warn('[Supabase Storage] Upload aborted: authenticated user JWT required.');
     return null;
@@ -2917,7 +3874,7 @@ export async function uploadMediaBlobToStorage(
   const storagePath = `${uid}/${uniqueName}`;
   const targetUrl = `${SUPABASE_URL}/storage/v1/object/${bucket}/${storagePath}`;
 
-  const isRestricted = Boolean(options.isPrivate || bucket === 'chat-media' || bucket === 'resumes');
+  const isRestricted = Boolean(options.isPrivate || bucket === 'chat-media' || bucket === 'resumes' || bucket === 'stories');
   const cacheControlHeader =
     options.cacheControl ||
     (isRestricted ? 'private, max-age=0, must-revalidate' : 'public, max-age=31536000, immutable');
@@ -3017,12 +3974,14 @@ export async function adminSignInWithPassword(
     }
 
     const data = await res.json();
-    const token = data.access_token;
+    const token = String(data.access_token || '').trim();
+    const refreshToken = String(data.refresh_token || '').trim();
     const user = data.user;
 
     const adminRoles = new Set(['ADMIN', 'SUPER_ADMIN', 'OWNER_ADMIN', 'MODERATOR', 'SUPPORT_ADMIN', 'ANALYST']);
     let roleCheckSucceeded = false;
     let isAuthorizedAdmin = false;
+    let resolvedAdminRole = 'MODERATOR';
 
     try {
       const adminUserRes = await fetch(
@@ -3044,6 +4003,7 @@ export async function adminSignInWithPassword(
           !adminRec?.user_id || String(adminRec.user_id).toLowerCase() === String(user.id).toLowerCase();
         if (adminRec && adminRec.is_active === true && matchesUser && adminRoles.has(adminRole)) {
           isAuthorizedAdmin = true;
+          resolvedAdminRole = adminRole;
         }
       }
     } catch {
@@ -3065,8 +4025,12 @@ export async function adminSignInWithPassword(
     }
 
     localStorage.setItem('vybe_admin_jwt', token);
+    if (refreshToken) {
+      localStorage.setItem('vybe_admin_refresh_token', refreshToken);
+    }
     localStorage.setItem('vybe_admin_email', email.trim().toLowerCase());
     localStorage.setItem('vybe_admin_user_id', user.id);
+    localStorage.setItem('vybe_admin_role', resolvedAdminRole);
 
     return { success: true, token, user };
   } catch (err: any) {
@@ -3074,23 +4038,133 @@ export async function adminSignInWithPassword(
   }
 }
 
-export function getStoredAdminSession(): { token: string | null; email: string | null } {
+function isAdminJwtValid(token: string): boolean {
+  if (!token || !token.startsWith('eyJ')) return false;
+  const payload = decodeJwtPayload(token);
+  if (!payload || typeof payload.exp !== 'number') return false;
+  return payload.exp * 1000 > Date.now() + 5_000;
+}
+
+export async function refreshAdminAccessToken(): Promise<string | null> {
+  try {
+    const refreshToken = localStorage.getItem('vybe_admin_refresh_token') || '';
+    if (!refreshToken) return null;
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    if (!res.ok) {
+      if (res.status === 400 || res.status === 401) {
+        adminSignOut();
+      }
+      return null;
+    }
+    const data = await res.json();
+    const token = String(data?.access_token || '').trim();
+    const nextRefresh = String(data?.refresh_token || '').trim();
+    if (!token.startsWith('eyJ')) return null;
+    localStorage.setItem('vybe_admin_jwt', token);
+    if (nextRefresh) localStorage.setItem('vybe_admin_refresh_token', nextRefresh);
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyAdminSessionRemote(): Promise<{
+  valid: boolean;
+  role?: string;
+  email?: string;
+  token?: string;
+}> {
+  let token = '';
+  try {
+    token = localStorage.getItem('vybe_admin_jwt') || '';
+  } catch {
+    return { valid: false };
+  }
+  if (!token.startsWith('eyJ')) return { valid: false };
+  if (!isAdminJwtValid(token)) {
+    const refreshed = await refreshAdminAccessToken();
+    if (!refreshed) {
+      adminSignOut();
+      return { valid: false };
+    }
+    token = refreshed;
+  }
+
+  try {
+    const res = await fetch('/api/v1/admin/session', {
+      headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => null);
+    if (res && res.ok) {
+      const json = await res.json();
+      if (json?.authenticated && json?.admin?.role) {
+        localStorage.setItem('vybe_admin_role', String(json.admin.role));
+        return {
+          valid: true,
+          role: String(json.admin.role),
+          email: json.admin.email || localStorage.getItem('vybe_admin_email') || undefined,
+          token
+        };
+      }
+      if (json && json.authenticated === false) {
+        adminSignOut();
+        return { valid: false };
+      }
+    }
+    if (res && (res.status === 401 || res.status === 403)) {
+      adminSignOut();
+      return { valid: false };
+    }
+  } catch {
+    // fallback if backend proxy not reachable
+  }
+
   return {
-    token: localStorage.getItem('vybe_admin_jwt'),
-    email: localStorage.getItem('vybe_admin_email')
+    valid: isAdminJwtValid(token),
+    role: localStorage.getItem('vybe_admin_role') || undefined,
+    email: localStorage.getItem('vybe_admin_email') || undefined,
+    token
   };
 }
 
+export function getStoredAdminSession(): { token: string | null; email: string | null; role: string | null } {
+  try {
+    const token = localStorage.getItem('vybe_admin_jwt') || '';
+    if (!isAdminJwtValid(token)) {
+      return { token: null, email: localStorage.getItem('vybe_admin_email'), role: null };
+    }
+    return {
+      token,
+      email: localStorage.getItem('vybe_admin_email'),
+      role: localStorage.getItem('vybe_admin_role')
+    };
+  } catch {
+    return { token: null, email: null, role: null };
+  }
+}
+
 export function adminSignOut(): void {
-  localStorage.removeItem('vybe_admin_jwt');
-  localStorage.removeItem('vybe_admin_email');
-  localStorage.removeItem('vybe_admin_user_id');
+  try {
+    localStorage.removeItem('vybe_admin_jwt');
+    localStorage.removeItem('vybe_admin_refresh_token');
+    localStorage.removeItem('vybe_admin_email');
+    localStorage.removeItem('vybe_admin_user_id');
+    localStorage.removeItem('vybe_admin_role');
+  } catch {
+    // ignore
+  }
 }
 
 export function isVerifiedAdminSession(_user?: User | null): boolean {
   try {
     const adminJwt = typeof localStorage !== 'undefined' ? localStorage.getItem('vybe_admin_jwt') || '' : '';
-    return adminJwt.startsWith('eyJ');
+    return isAdminJwtValid(adminJwt);
   } catch {
     return false;
   }
@@ -3099,7 +4173,7 @@ export function isVerifiedAdminSession(_user?: User | null): boolean {
 export function getAdminAuthHeaders(): { headers: Record<string, string>; token: string; adminId: string; adminEmail: string } | null {
   try {
     const token = localStorage.getItem('vybe_admin_jwt') || '';
-    if (!token || !token.startsWith('eyJ')) return null;
+    if (!isAdminJwtValid(token)) return null;
     const adminId = localStorage.getItem('vybe_admin_user_id') || extractUserIdFromJwt(token) || '';
     const adminEmail = localStorage.getItem('vybe_admin_email') || 'admin';
     return {
@@ -3222,8 +4296,12 @@ export interface LiveReportItem {
   reporterUsername: string;
   targetType: string;
   targetId: string;
+  category?: string;
   reason: string;
+  details?: string;
   status: string;
+  resolutionAction?: string;
+  reviewedAt?: string;
   adminNotes: string;
   createdAt: string;
 }
@@ -3321,11 +4399,17 @@ export async function fetchLiveReports(): Promise<LiveReportItem[]> {
   if (!auth) return [];
   try {
     const selectCols =
-      'id,reporter_id,target_type,target_id,reason,status,admin_notes,created_at,reporter:reporter_id(id,username,display_name)';
-    const resp = await fetch(
+      'id,reporter_id,target_type,target_id,category,reason,details,status,resolution_action,reviewed_at,admin_notes,created_at,reporter:reporter_id(id,username,display_name)';
+    let resp = await fetch(
       `${SUPABASE_URL}/rest/v1/reports?select=${encodeURIComponent(selectCols)}&order=created_at.desc&limit=100`,
       { headers: auth.headers }
     );
+    if (resp.status === 400) {
+      resp = await fetch(
+        `${SUPABASE_URL}/rest/v1/reports?select=${encodeURIComponent('id,reporter_id,target_type,target_id,reason,status,admin_notes,created_at,reporter:reporter_id(id,username,display_name)')}&order=created_at.desc&limit=100`,
+        { headers: auth.headers }
+      );
+    }
     if (!resp.ok) return [];
     const rows = await resp.json();
     if (!Array.isArray(rows)) return [];
@@ -3335,8 +4419,12 @@ export async function fetchLiveReports(): Promise<LiveReportItem[]> {
       reporterUsername: r.reporter?.username ? `@${r.reporter.username}` : r.reporter_id || 'member',
       targetType: String(r.target_type || 'POST').toUpperCase(),
       targetId: String(r.target_id || ''),
+      category: r.category || undefined,
       reason: r.reason || 'Policy violation report',
-      status: String(r.status || 'OPEN').toUpperCase(),
+      details: r.details || undefined,
+      status: String(r.status || 'SUBMITTED').toUpperCase(),
+      resolutionAction: r.resolution_action || undefined,
+      reviewedAt: r.reviewed_at || undefined,
       adminNotes: r.admin_notes || '',
       createdAt: r.created_at ? new Date(r.created_at).toLocaleString() : 'Recently'
     }));
@@ -3348,8 +4436,9 @@ export async function fetchLiveReports(): Promise<LiveReportItem[]> {
 
 export async function updateReportStatusInSupabase(params: {
   reportId: string;
-  status: 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'DISMISSED';
+  status: ReportStatus;
   adminNotes?: string;
+  resolutionAction?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const auth = getAdminAuthHeaders();
   if (!auth) return { ok: false, error: 'Administrator session required.' };
@@ -3360,7 +4449,12 @@ export async function updateReportStatusInSupabase(params: {
     const gwRes = await fetch(`${apiBase}/admin/report-action`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reportId: params.reportId, action: params.status, notes: params.adminNotes })
+      body: JSON.stringify({
+        reportId: params.reportId,
+        action: params.status,
+        notes: params.adminNotes,
+        resolutionAction: params.resolutionAction
+      })
     }).catch(() => null);
     if (gwRes && gwRes.ok) return { ok: true };
     if (gwRes && (gwRes.status === 401 || gwRes.status === 403)) {

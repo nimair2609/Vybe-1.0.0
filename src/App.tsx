@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Lock, Loader2, Smartphone, Download, ExternalLink, WifiOff, AlertTriangle, Megaphone, ShieldAlert } from 'lucide-react';
+import { X, Lock, Loader2, Smartphone, Download, ExternalLink, WifiOff, AlertTriangle, Megaphone, ShieldAlert, Undo2 } from 'lucide-react';
 import { useVybe } from './context/VybeContext';
 import { isVerifiedAdminSession } from './services/supabaseService';
 import { Navbar } from './components/Navbar';
@@ -8,6 +8,7 @@ import { PostCard } from './components/PostCard';
 import { AuthModal } from './components/AuthModal';
 import { VybeAvatar } from './components/OptimizedImage';
 import { VybeClapOverlay } from './components/VybeClapOverlay';
+import { ReportModal } from './components/ReportModal';
 
 // Views
 import { FeedView } from './views/FeedView';
@@ -62,6 +63,11 @@ export const App: React.FC = () => {
     refreshFromDatabase,
     inAppNotificationBanner,
     dismissBanner,
+    undoBanner,
+    dismissUndoBanner,
+    reportModalTarget,
+    closeReportModal,
+    reportContentOrUser,
     clapOverlayEvent,
     dismissClapEffect,
     platformConfig,
@@ -197,7 +203,7 @@ export const App: React.FC = () => {
       )}
 
       {/* In-App Confirmation Banner */}
-      {inAppNotificationBanner && (
+      {inAppNotificationBanner && !undoBanner && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-border)] shadow-2xl flex items-center gap-3 text-xs font-semibold text-[var(--vybe-text)] max-w-[92vw]">
           <span className="truncate">{inAppNotificationBanner}</span>
           <button
@@ -209,8 +215,39 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Undo Banner for Hide Post / Mute Creator */}
+      {undoBanner && (
+        <div
+          role="status"
+          data-testid="vybe_undo_banner"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[65] px-4 py-2.5 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-accent)]/50 shadow-2xl flex items-center gap-3 text-xs font-semibold text-[var(--vybe-text)] max-w-[92vw]"
+        >
+          <span className="truncate">{undoBanner.message}</span>
+          <button
+            type="button"
+            data-testid="vybe_undo_action_btn"
+            onClick={async () => {
+              await undoBanner.onUndo();
+              dismissUndoBanner();
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold shrink-0 hover:opacity-95"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            <span>{undoBanner.undoLabel || 'Undo'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={dismissUndoBanner}
+            aria-label="Dismiss undo banner"
+            className="p-1 rounded-lg text-[var(--vybe-text-secondary)] hover:text-[var(--vybe-text)] shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Incoming Call Floating Banner */}
-      {callState.isActive && callState.isIncoming && callState.peerUser && (
+      {callState.isActive && callState.isIncoming && callState.peerUser && activeModal !== 'CALL_SCREEN' && (
         <div className="fixed top-16 inset-x-4 z-50 max-w-md mx-auto p-4 rounded-2xl bg-[var(--vybe-surface)] border border-[var(--vybe-accent)] shadow-2xl flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <VybeAvatar
@@ -316,6 +353,20 @@ export const App: React.FC = () => {
       {activeModal === 'VERIFICATION_CENTER' && <VerificationCenterModal />}
       {activeModal === 'QR_CODE' && <QrCodeModal />}
       {activeModal === 'NOTIFICATIONS' && <NotificationsModal />}
+
+      {/* Unified 11-Category Moderation Report Modal */}
+      {reportModalTarget && (
+        <ReportModal
+          open={Boolean(reportModalTarget)}
+          targetType={reportModalTarget.targetType}
+          targetId={reportModalTarget.targetId}
+          targetLabel={reportModalTarget.targetLabel}
+          onClose={closeReportModal}
+          onSubmit={({ targetType, targetId, category, reason, details }) =>
+            reportContentOrUser(targetType, targetId, reason, category, details)
+          }
+        />
+      )}
 
       {/* Signature Kinetic 3D VYBE CLAP Full-Screen Overlay */}
       <VybeClapOverlay event={clapOverlayEvent} onDismiss={dismissClapEffect} />

@@ -199,6 +199,31 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // 1b. Skip DM push notifications if the recipient muted this conversation
+    if (!isBroadcast && conversationId && ['DM', 'MESSAGE', 'DIRECT_MESSAGE'].includes(String(type || '').toUpperCase())) {
+      const { data: memberRow } = await supabaseAdmin
+        .from('conversation_members')
+        .select('is_muted')
+        .eq('conversation_id', conversationId)
+        .eq('user_id', recipientId)
+        .maybeSingle();
+      if (memberRow?.is_muted === true) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            skipped: true,
+            reason: 'Conversation muted by recipient',
+            notificationId,
+            eventKey: canonicalEventKey,
+            attempted: 0,
+            delivered: 0,
+            failed: 0,
+          }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
     // 2. Fetch active FCM registration tokens
     const tokenQuery = supabaseAdmin
       .from('user_device_tokens')
@@ -248,7 +273,7 @@ Deno.serve(async (req: Request) => {
       stringData.actor_id = String(isCallerAdmin ? (body.actorId || body.actor_id || callerId) : callerId);
       if (recipientId) stringData.recipient_id = String(recipientId);
       stringData.event_key = canonicalEventKey;
-      stringData.channel_id = String(channelId);
+      stringData.channel_id = String(channelId || 'vybe_activity_high_v2');
       if (notificationId) stringData.notification_id = notificationId;
       if (targetId) stringData.target_id = String(targetId);
       if (conversationId) stringData.conversation_id = String(conversationId);
@@ -259,7 +284,9 @@ Deno.serve(async (req: Request) => {
       ? tokens.map((t) => ({ token: t }))
       : (isBroadcast ? [{ topic: 'vybe_all_users' }] : []);
 
-    // Data-only high-priority Direct-Boot-enabled FCM HTTP v1 payload prevents OS + app duplicates and wakes locked phones
+    // Strict data-only high-priority Direct-Boot-enabled FCM HTTP v1 payload guarantees
+    // VybeFirebaseMessagingService.onMessageReceived runs in foreground, background & killed states
+    // with zero OS-level duplicate notifications.
     for (const target of fcmTargets) {
       const stringData = buildStringPayload();
       const fcmResp = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
@@ -271,26 +298,11 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           message: {
             ...(target.token ? { token: target.token } : { topic: target.topic }),
-            notification: {
-              title: String(title),
-              body: String(message),
-            },
             data: stringData,
             android: {
               priority: 'HIGH',
               ttl: '86400s',
               direct_boot_ok: true,
-              notification: {
-                title: String(title),
-                body: String(message),
-                channel_id: String(channelId || 'vybe_activity_high_v2'),
-                icon: 'ic_vybe_notification',
-                color: '#7B2CBF',
-                visibility: 'PUBLIC',
-                default_sound: true,
-                default_vibrate_timings: true,
-                notification_priority: 'PRIORITY_MAX',
-              },
             },
           },
         }),

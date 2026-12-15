@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +47,8 @@ import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybeMatchesManagerDialog
 import com.example.ui.components.VybeMoodOutlineIcon
 import com.example.ui.components.VybeNotificationBellButton
+import com.example.ui.components.VybePullToRefreshBox
+import com.example.ui.components.rememberVybePullToRefreshState
 import com.example.ui.theme.*
 import com.example.util.FeedAudioController
 import kotlinx.coroutines.delay
@@ -70,6 +71,9 @@ fun FeedScreen(viewModel: VybeViewModel) {
   val liveStreams by viewModel.liveStreams.collectAsState()
   val hasMoreFeedPosts by viewModel.hasMoreFeedPosts.collectAsState()
   val isLoadingMorePosts by viewModel.isLoadingMorePosts.collectAsState()
+  val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
+  val loadMoreError by viewModel.loadMoreError.collectAsState()
   val isFeedAudioEnabled by viewModel.isFeedAudioEnabled.collectAsState()
   val targetFeedPostId by viewModel.targetFeedPostId.collectAsState()
   val coroutineScope = rememberCoroutineScope()
@@ -77,11 +81,14 @@ fun FeedScreen(viewModel: VybeViewModel) {
   var feedTab by remember { mutableStateOf("For You") }
   val feedTabs = listOf("For You", "LINKED", "Discover")
 
-  var isRefreshing by remember { mutableStateOf(false) }
   var showStoryCreateSheet by remember { mutableStateOf(false) }
   var showVybeMatchesDialog by remember { mutableStateOf(false) }
   var storyCreatedFeedback by remember { mutableStateOf<String?>(null) }
   var highlightedPostId by remember { mutableStateOf<String?>(null) }
+
+  val ptrState = rememberVybePullToRefreshState(
+    onRefresh = { viewModel.refreshFeedModule() }
+  )
 
   val filteredPosts = remember(posts, selectedMood, feedTab, followingUserIds, currentUser?.id) {
     var list = posts.filter { it.belongsToMainFeed() && it.matchesMoodFilter(selectedMood) }
@@ -112,16 +119,6 @@ fun FeedScreen(viewModel: VybeViewModel) {
       .map { it.id }
       .toSet()
     videoPostIds + musicPostIds
-  }
-
-  fun triggerRefresh() {
-    if (isRefreshing) return
-    isRefreshing = true
-    viewModel.refreshAllData()
-    coroutineScope.launch {
-      delay(650)
-      isRefreshing = false
-    }
   }
 
   val listState = rememberLazyListState()
@@ -214,10 +211,10 @@ fun FeedScreen(viewModel: VybeViewModel) {
   }
 
   LaunchedEffect(Unit) {
-    viewModel.refreshAllData()
+    viewModel.refreshFeedModule()
     viewModel.feedRefreshTrigger.collect {
       listState.animateScrollToItem(0)
-      triggerRefresh()
+      ptrState.triggerRefresh()
     }
   }
 
@@ -284,9 +281,10 @@ fun FeedScreen(viewModel: VybeViewModel) {
       )
     }
   ) { paddingValues ->
-    PullToRefreshBox(
-      isRefreshing = isRefreshing,
-      onRefresh = { triggerRefresh() },
+    VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshFeedModule() },
+      state = ptrState,
+      testTagPrefix = "feed_ptr",
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
@@ -437,7 +435,30 @@ fun FeedScreen(viewModel: VybeViewModel) {
           }
         }
 
-        if (filteredPosts.isEmpty()) {
+        if (filteredPosts.isEmpty() && isSyncingFeed) {
+          item(key = "feed_loading_state") {
+            com.example.ui.components.VybeSectionLoader(
+              message = androidx.compose.ui.res.stringResource(R.string.loading_feed),
+              onRetry = { viewModel.triggerFeedRefresh() },
+              testTag = "feed_initial_loader"
+            )
+          }
+        } else if (filteredPosts.isEmpty() && !feedSyncError.isNullOrBlank() && posts.isEmpty()) {
+          item(key = "feed_sync_error_state") {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+              contentAlignment = Alignment.Center
+            ) {
+              com.example.ui.components.VybeLoadingErrorCard(
+                message = feedSyncError.orEmpty(),
+                onRetry = { viewModel.triggerFeedRefresh() },
+                testTag = "feed_sync_error_card"
+              )
+            }
+          }
+        } else if (filteredPosts.isEmpty()) {
           item(key = "feed_empty_state") {
             Box(
               modifier = Modifier
@@ -527,37 +548,41 @@ fun FeedScreen(viewModel: VybeViewModel) {
                 .padding(vertical = 16.dp),
               contentAlignment = Alignment.Center
             ) {
-              CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+              com.example.ui.components.VybeInlineSpinner(
+                size = 24.dp,
+                testTag = "feed_pagination_orbital"
+              )
+            }
+          }
+        } else if (!loadMoreError.isNullOrBlank()) {
+          item(key = "feed_pagination_error") {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+              contentAlignment = Alignment.Center
+            ) {
+              TextButton(
+                onClick = { viewModel.loadMoreFeedPosts() },
+                modifier = Modifier
+                  .heightIn(min = 48.dp)
+                  .testTag("feed_load_more_retry_btn")
+              ) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = "${loadMoreError.orEmpty()} • Tap to Retry",
+                  color = palette.accent,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold
+                )
+              }
             }
           }
         }
 
         item(key = "feed_bottom_spacer") {
           Spacer(modifier = Modifier.height(84.dp))
-        }
-      }
-
-      AnimatedVisibility(
-        visible = isRefreshing,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = Modifier
-          .align(Alignment.TopCenter)
-          .padding(top = 10.dp)
-      ) {
-        Surface(
-          color = palette.accent,
-          shape = RoundedCornerShape(VybeTokens.Radius.pill),
-          shadowElevation = 8.dp
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Syncing latest VYBE feed...", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-          }
         }
       }
 

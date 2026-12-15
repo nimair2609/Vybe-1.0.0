@@ -193,10 +193,7 @@ fun UploadStatusBanner(
               horizontalArrangement = Arrangement.SpaceBetween
             ) {
               Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                CircularProgressIndicator(
-                  modifier = Modifier.size(16.dp),
-                  strokeWidth = 2.dp
-                )
+                VybeInlineSpinner(size = 16.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
                   text = uploadStatus.label,
@@ -242,7 +239,7 @@ fun UploadStatusBanner(
               horizontalArrangement = Arrangement.SpaceBetween
             ) {
               Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                VybeInlineSpinner(size = 16.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
                   text = uploadStatus.label,

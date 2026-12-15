@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +50,7 @@ import com.example.ui.components.VybeFeedSkeleton
 import com.example.ui.components.VybeMatchesManagerDialog
 import com.example.ui.components.VybeModeSwitch
 import com.example.ui.components.VybeNotificationBellButton
+import com.example.ui.components.VybePullToRefreshBox
 import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
 import kotlinx.coroutines.launch
@@ -81,22 +81,12 @@ fun HomeScreen(
   val mutedCreatorIds by viewModel.mutedCreatorIds.collectAsState()
   val isSpiritual by viewModel.isSpiritualMode.collectAsState()
   val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
   val coroutineScope = rememberCoroutineScope()
 
   var showMatchesDialog by remember { mutableStateOf(false) }
   var showStoryCreateSheet by remember { mutableStateOf(false) }
   var showLivePulseDialog by remember { mutableStateOf(false) }
-  var isPullRefreshing by remember { mutableStateOf(false) }
-
-  fun triggerRefresh() {
-    if (isPullRefreshing) return
-    isPullRefreshing = true
-    viewModel.refreshAllData()
-    coroutineScope.launch {
-      kotlinx.coroutines.delay(650L)
-      isPullRefreshing = false
-    }
-  }
 
   val unreadNotificationsCount = remember(notifications) {
     notifications.count { !it.isRead }
@@ -185,9 +175,9 @@ fun HomeScreen(
       }
     }
   ) { paddingValues ->
-    PullToRefreshBox(
-      isRefreshing = isPullRefreshing || isSyncingFeed,
-      onRefresh = { triggerRefresh() },
+    VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshFeedModule() },
+      testTagPrefix = "home_ptr",
       modifier = Modifier
         .fillMaxSize()
         .background(palette.canvas)
@@ -1033,7 +1023,21 @@ fun HomeScreen(
 
       if (modePosts.isEmpty() && isSyncingFeed) {
         item(key = "home_feed_skeleton") {
-          VybeFeedSkeleton()
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_feed),
+            onRetry = { viewModel.refreshAllData() },
+            testTag = "home_feed_orbital_loader"
+          )
+        }
+      } else if (modePosts.isEmpty() && !feedSyncError.isNullOrBlank() && posts.isEmpty()) {
+        item(key = "home_feed_error") {
+          Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            com.example.ui.components.VybeLoadingErrorCard(
+              message = feedSyncError.orEmpty(),
+              onRetry = { viewModel.refreshAllData() },
+              testTag = "home_feed_error_card"
+            )
+          }
         }
       } else if (modePosts.isEmpty()) {
         item(key = "home_feed_empty") {

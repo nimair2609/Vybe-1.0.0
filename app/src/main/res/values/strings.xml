@@ -24,5 +24,29 @@
     <string name="admin_controls_tab">Controls</string>
     <string name="registration_closed_notice">New account registrations are currently paused by VYBE Administration.</string>
     <string name="registration_invite_notice">VYBE is currently in Invite-Only registration mode.</string>
+
+    <!-- VYBE Animated Loading System -->
+    <string name="loading_default">Loading…</string>
+    <string name="loading_feed">Syncing your VYBE feed…</string>
+    <string name="loading_explore">Discovering creators &amp; spaces…</string>
+    <string name="loading_reels">Loading VYBE Reels…</string>
+    <string name="loading_inbox">Syncing messages…</string>
+    <string name="loading_profile">Loading profile…</string>
+    <string name="loading_tracks">Loading audio tracks…</string>
+    <string name="loading_notifications">Loading notifications…</string>
+    <string name="loading_slow_connection_hint">Still connecting… Taking longer than usual</string>
+    <string name="loading_error_title">Connection Issue</string>
+    <string name="loading_error_sync_message">Unable to sync with VYBE right now. Check your connection and try again.</string>
+    <string name="loading_retry_cta">Retry</string>
+    <string name="loading_logo_cd">VYBE Loading Logo</string>
+
+    <!-- VYBE Pull-to-Refresh -->
+    <string name="ptr_pull_to_refresh_cd">Pull down to refresh</string>
+    <string name="ptr_release_to_refresh_cd">Release to refresh</string>
+    <string name="ptr_refreshing_cd">Refreshing content</string>
+    <string name="ptr_success_cd">Content updated</string>
+    <string name="ptr_error_default">Could not refresh right now. Check your connection.</string>
+    <string name="ptr_retry_cta">Retry</string>
+    <string name="ptr_dismiss_error_cd">Dismiss refresh error</string>
 </resources>
 

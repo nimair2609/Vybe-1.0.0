@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import com.example.ui.components.VybeBrandHeaderLogo
 import com.example.ui.components.VybeEmptyState
 import com.example.ui.components.VybeExploreSkeleton
 import com.example.ui.components.VybeNotificationBellButton
+import com.example.ui.components.VybePullToRefreshBox
 import com.example.ui.components.VybeSearchBar
 import com.example.ui.components.contrastingContentColor
 import com.example.ui.theme.*
@@ -65,6 +65,7 @@ fun ExploreScreen(
   val dismissedSuggestionIds by viewModel.dismissedSuggestionUserIds.collectAsState()
   val blockedUserIds by viewModel.blockedUserIds.collectAsState()
   val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
   val isSearchingExplore by viewModel.isSearchingExplore.collectAsState()
   val exploreSearchError by viewModel.exploreSearchError.collectAsState()
   val currentUser by viewModel.currentUser.collectAsState()
@@ -74,17 +75,6 @@ fun ExploreScreen(
   val notifications by viewModel.notifications.collectAsState()
   val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
   val coroutineScope = rememberCoroutineScope()
-  var isPullRefreshing by remember { mutableStateOf(false) }
-
-  fun triggerRefresh() {
-    if (isPullRefreshing) return
-    isPullRefreshing = true
-    viewModel.refreshAllData()
-    coroutineScope.launch {
-      delay(650L)
-      isPullRefreshing = false
-    }
-  }
 
   val filterPills = remember(platformConfig.circlesEnabled) {
     buildList {
@@ -271,9 +261,9 @@ fun ExploreScreen(
       }
     }
   ) { paddingValues ->
-    PullToRefreshBox(
-      isRefreshing = isPullRefreshing || isSyncingFeed,
-      onRefresh = { triggerRefresh() },
+    VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshExploreModule() },
+      testTagPrefix = "explore_ptr",
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
@@ -502,7 +492,8 @@ fun ExploreScreen(
 
         if (isSearchingExplore) {
           item(key = "search_loading_indicator") {
-            VybeExploreSkeleton(
+            com.example.ui.components.VybeSectionLoader(
+              message = "Searching VYBE...",
               modifier = Modifier
                 .fillMaxWidth()
                 .testTag("explore_search_loading")
@@ -1055,7 +1046,17 @@ fun ExploreScreen(
             if (recommendedPosts.isEmpty()) {
               item(key = "recommended_empty_or_loading") {
                 if (isSyncingFeed) {
-                  VybeExploreSkeleton()
+                  com.example.ui.components.VybeSectionLoader(
+                    message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_explore),
+                    onRetry = { viewModel.refreshAllData() },
+                    testTag = "explore_recommended_loader"
+                  )
+                } else if (!feedSyncError.isNullOrBlank() && posts.isEmpty()) {
+                  com.example.ui.components.VybeLoadingErrorCard(
+                    message = feedSyncError.orEmpty(),
+                    onRetry = { viewModel.refreshAllData() },
+                    testTag = "explore_error_card"
+                  )
                 } else {
                   VybeEmptyState(
                     icon = Icons.Outlined.Explore,

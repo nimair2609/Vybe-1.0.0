@@ -173,7 +173,12 @@ fun ProfileQrCodeDialog(
                 modifier = Modifier.fillMaxSize()
               )
             } else {
-              CircularProgressIndicator(color = palette.accent)
+              VybeOrbitalLoader(
+                size = VybeLoaderSize.MEDIUM,
+                showLogo = true,
+                showWordmark = false,
+                darkSurfaceContext = false
+              )
             }
           }
 

@@ -228,9 +228,8 @@ fun CreatePostScreen(viewModel: VybeViewModel) {
               .testTag("publish_post_button")
           ) {
             if (isSubmitting) {
-              CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
+              com.example.ui.components.VybeInlineSpinner(
+                size = 16.dp,
                 color = palette.accent
               )
               Spacer(modifier = Modifier.width(6.dp))

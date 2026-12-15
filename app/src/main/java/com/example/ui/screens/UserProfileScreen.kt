@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -344,26 +343,16 @@ fun UserProfileScreen(
   }
 
   val isSyncingFeed by viewModel.isSyncingFeed.collectAsState()
-  var isPullRefreshing by remember { mutableStateOf(false) }
-
-  fun triggerRefresh() {
-    if (isPullRefreshing) return
-    isPullRefreshing = true
-    viewModel.refreshAllData()
-    coroutineScope.launch {
-      delay(650L)
-      isPullRefreshing = false
-    }
-  }
+  val feedSyncError by viewModel.feedSyncError.collectAsState()
 
   Scaffold(
     snackbarHost = { SnackbarHost(snackbarHostState) },
     containerColor = palette.canvas,
     contentWindowInsets = WindowInsets(0.dp)
   ) { paddingValues ->
-    PullToRefreshBox(
-      isRefreshing = isPullRefreshing || isSyncingFeed,
-      onRefresh = { triggerRefresh() },
+    com.example.ui.components.VybePullToRefreshBox(
+      onRefresh = { viewModel.refreshProfileModule(user.id) },
+      testTagPrefix = "profile_ptr",
       modifier = Modifier
         .fillMaxSize()
         .padding(paddingValues)
@@ -1152,6 +1141,24 @@ fun UserProfileScreen(
             )
           }
         }
+      } else if (displayedTabPosts.isEmpty() && isSyncingFeed) {
+        item(key = "tab_loading_state") {
+          com.example.ui.components.VybeSectionLoader(
+            message = androidx.compose.ui.res.stringResource(com.example.R.string.loading_profile),
+            onRetry = { viewModel.refreshAllData() },
+            testTag = "profile_posts_orbital_loader"
+          )
+        }
+      } else if (displayedTabPosts.isEmpty() && !feedSyncError.isNullOrBlank() && posts.isEmpty()) {
+        item(key = "tab_error_state") {
+          Box(modifier = Modifier.padding(20.dp)) {
+            com.example.ui.components.VybeLoadingErrorCard(
+              message = feedSyncError.orEmpty(),
+              onRetry = { viewModel.refreshAllData() },
+              testTag = "profile_posts_error_card"
+            )
+          }
+        }
       } else if (displayedTabPosts.isEmpty()) {
         item(key = "tab_empty_state") {
           Box(modifier = Modifier.padding(20.dp)) {
@@ -1383,9 +1390,8 @@ fun UserProfileScreen(
                 .testTag("edit_profile_save_btn")
             ) {
               if (isSavingProfile) {
-                CircularProgressIndicator(
-                  modifier = Modifier.size(16.dp),
-                  strokeWidth = 2.dp,
+                com.example.ui.components.VybeInlineSpinner(
+                  size = 16.dp,
                   color = saveContentColor
                 )
               } else {
