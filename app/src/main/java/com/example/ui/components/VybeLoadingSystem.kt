@@ -466,14 +466,9 @@ fun VybeLoadingOverlay(
 ) {
   val isDelayed = rememberDelayedLoadingFlag(isLoading = visible, thresholdMs = slowDelayMs)
 
-  AnimatedVisibility(
-    visible = visible,
-    enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
-    exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)),
-    modifier = modifier
-  ) {
+  if (visible) {
     Box(
-      modifier = Modifier
+      modifier = modifier
         .fillMaxSize()
         .background(VybeBackdropMidnight.copy(alpha = 0.95f))
         .clickable(

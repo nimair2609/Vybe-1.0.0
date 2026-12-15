@@ -233,7 +233,7 @@ export const App: React.FC = () => {
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--vybe-accent)] text-[var(--vybe-on-accent)] font-bold shrink-0 hover:opacity-95"
           >
             <Undo2 className="w-3.5 h-3.5" />
-            <span>{undoBanner.undoLabel || 'Undo'}</span>
+            <span>{undoBanner.undoLabel || undoBanner.actionLabel || 'Undo'}</span>
           </button>
           <button
             type="button"

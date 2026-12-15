@@ -1199,6 +1199,7 @@ export interface UndoBannerState {
   id: string;
   message: string;
   actionLabel: string;
+  undoLabel?: string;
   onUndo: () => Promise<void> | void;
 }
 

@@ -167,7 +167,7 @@ class VybeLoadingSystemTest {
 
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("overlay_test").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("overlay_test_orbital").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Connecting...").assertIsDisplayed()
   }
 
   @Test
