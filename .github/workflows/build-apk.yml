@@ -42,6 +42,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
@@ -108,13 +111,13 @@ jobs:
             cp .ci-keystore/debug.keystore debug.keystore
           elif [ ! -f debug.keystore ]; then
             echo "Generating initial persistent debug.keystore for repository..."
-            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            "$JAVA_HOME/bin/keytool" -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
             cp debug.keystore .ci-keystore/debug.keystore
           else
             cp debug.keystore .ci-keystore/debug.keystore
           fi
           echo "Verifying debug.keystore fingerprint:"
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
+          "$JAVA_HOME/bin/keytool" -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
       - name: Stamp Monotonic Release Version
         id: version
